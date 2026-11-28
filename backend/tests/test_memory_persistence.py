@@ -17,7 +17,7 @@ class MemoryQuery:
         return self
 
     def eq(self, key, value):
-        self.filters.append((key, value))
+        self.filters.append(("eq", key, value))
         return self
 
     def limit(self, value):
@@ -42,6 +42,14 @@ class MemoryQuery:
         self.operation = "delete"
         return self
 
+    def or_(self, expression):
+        self.or_expression = expression
+        return self
+
+    def lt(self, key, value):
+        self.filters.append(("lt", key, value))
+        return self
+
     def execute(self):
         if self.table == "profiles":
             row = self.client.profile
@@ -49,17 +57,11 @@ class MemoryQuery:
                 row.update(self.payload)
             return SimpleNamespace(data=[row] if row and self._matches(row) else [])
 
-        if self.table != "coach_memories":
+        if self.table != "ai_conversations":
             raise AssertionError(f"Unexpected table: {self.table}")
 
         rows = self.client.rows
         if self.operation == "insert":
-            if any(
-                row["user_id"] == self.payload["user_id"]
-                and row["fact_normalized"] == self.payload["fact_normalized"]
-                for row in rows
-            ):
-                raise RuntimeError("duplicate key violates unique constraint")
             saved = {**self.payload, "created_at": "2026-11-28T10:00:00Z"}
             rows.append(saved)
             return SimpleNamespace(data=[{"id": saved["id"]}])
@@ -75,7 +77,7 @@ class MemoryQuery:
         return SimpleNamespace(data=matched[:getattr(self, "limit_value", len(matched))])
 
     def _matches(self, row):
-        return all(row.get(key) == value for key, value in self.filters)
+        return all(row.get(key) == value for _op, key, value in self.filters if _op == "eq")
 
 
 class MemorySupabase:
@@ -85,6 +87,22 @@ class MemorySupabase:
 
     def table(self, name):
         return MemoryQuery(self, name)
+
+
+def _memory_row(memory_id, user_id, fact, category="general", created_at="2026-11-28T10:00:00Z"):
+    return {
+        "id": memory_id,
+        "user_id": user_id,
+        "session_id": memory_client.MEMORY_SESSION_ID,
+        "role": "assistant",
+        "content": fact,
+        "metadata": {
+            "kind": "coach_memory",
+            "category": category,
+            "fact_normalized": " ".join(fact.casefold().split()),
+        },
+        "created_at": created_at,
+    }
 
 
 def test_memory_facts_are_persisted_and_deduplicated_per_user(monkeypatch):
@@ -98,25 +116,20 @@ def test_memory_facts_are_persisted_and_deduplicated_per_user(monkeypatch):
     assert duplicate_id == first_id
     assert len(client.rows) == 1
     assert client.rows[0]["user_id"] == "athlete-1"
+    assert client.rows[0]["session_id"] == memory_client.MEMORY_SESSION_ID
+    assert client.rows[0]["metadata"]["kind"] == "coach_memory"
 
 
 def test_memory_recall_and_list_are_user_scoped(monkeypatch):
     client = MemorySupabase()
     client.rows.extend([
+        _memory_row("m1", "athlete-1", "I train after work.", "schedule"),
+        _memory_row("m2", "athlete-1", "I prefer vegetarian meals.", "food_preference", "2026-11-27T10:00:00Z"),
+        _memory_row("m3", "athlete-2", "I train at 6am.", "schedule"),
         {
-            "id": "m1", "user_id": "athlete-1", "fact": "I train after work.",
-            "fact_normalized": "i train after work.", "category": "schedule",
-            "created_at": "2026-11-28T10:00:00Z",
-        },
-        {
-            "id": "m2", "user_id": "athlete-1", "fact": "I prefer vegetarian meals.",
-            "fact_normalized": "i prefer vegetarian meals.", "category": "food_preference",
-            "created_at": "2026-11-27T10:00:00Z",
-        },
-        {
-            "id": "m3", "user_id": "athlete-2", "fact": "I train at 6am.",
-            "fact_normalized": "i train at 6am.", "category": "schedule",
-            "created_at": "2026-11-28T11:00:00Z",
+            "id": "chat-1", "user_id": "athlete-1", "session_id": None,
+            "role": "assistant", "content": "Normal chat turn.", "metadata": {},
+            "created_at": "2026-11-28T12:00:00Z",
         },
     ])
     monkeypatch.setattr(memory_client, "_get_supabase", lambda: client)
@@ -127,13 +140,14 @@ def test_memory_recall_and_list_are_user_scoped(monkeypatch):
     assert {row["id"] for row in facts} == {"m1", "m2"}
     assert "I train after work." in recalled
     assert "I train at 6am." not in recalled
+    assert "Normal chat turn." not in recalled
 
 
 def test_memory_delete_requires_both_fact_and_user_id(monkeypatch):
     client = MemorySupabase()
     client.rows.extend([
-        {"id": "m1", "user_id": "athlete-1", "fact": "I train after work."},
-        {"id": "m2", "user_id": "athlete-2", "fact": "I train at 6am."},
+        _memory_row("m1", "athlete-1", "I train after work."),
+        _memory_row("m2", "athlete-2", "I train at 6am."),
     ])
     monkeypatch.setattr(memory_client, "_get_supabase", lambda: client)
 
@@ -153,3 +167,30 @@ def test_memory_consent_still_defaults_off_and_is_saved_in_profile(monkeypatch):
     assert memory_client.get_auto_memory_enabled("athlete-1") is True
     memory_client.set_auto_memory_enabled("athlete-1", False)
     assert memory_client.get_auto_memory_enabled("athlete-1") is False
+
+
+def test_prior_chat_loader_excludes_hidden_memory_records(monkeypatch):
+    from api.routes import coach as coach_routes
+
+    client = MemorySupabase()
+    client.rows.extend([
+        _memory_row("m1", "athlete-1", "I train after work."),
+        {
+            "id": "c1", "user_id": "athlete-1", "session_id": None,
+            "role": "user", "content": "What should I train?", "metadata": {},
+            "created_at": "2026-11-28T12:00:00Z",
+        },
+        {
+            "id": "c2", "user_id": "athlete-1", "session_id": None,
+            "role": "assistant", "content": "Let's review your plan.", "metadata": {},
+            "created_at": "2026-11-28T12:01:00Z",
+        },
+    ])
+    monkeypatch.setattr(coach_routes, "get_supabase", lambda: client)
+
+    result = coach_routes._load_prior_messages("athlete-1")
+
+    assert [row["content"] for row in result] == [
+        "What should I train?",
+        "Let's review your plan.",
+    ]
