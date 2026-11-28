@@ -133,7 +133,7 @@ export async function syncWellnessReminders(settings: WellnessReminderSettings):
         hour,
         minute,
         '/(tabs)/nutrition',
-      ));
+      );
     }
   }
   if (settings.protein) {
@@ -147,7 +147,7 @@ export async function syncWellnessReminders(settings: WellnessReminderSettings):
         hour,
         minute,
         '/(tabs)/nutrition',
-      ));
+      );
     }
   }
   if (settings.sleep && validTime(settings.bedtime)) {
@@ -159,7 +159,7 @@ export async function syncWellnessReminders(settings: WellnessReminderSettings):
       hour,
       minute,
       '/(tabs)/coach',
-    ));
+    );
   }
   await Promise.all(jobs);
 }
