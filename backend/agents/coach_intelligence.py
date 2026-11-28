@@ -311,9 +311,15 @@ def _session_constraints_from_answer(question_key: str | None, answer: str) -> d
     if question_key in {"training_setup", "training_location", "available_equipment"}:
         if _has_any(text, ("home bodyweight", "bodyweight only at home", "at home", "home workout", "no equipment")):
             return {"gym_or_home": "home", "equipment": [], "confirmed_for_session": True}
-        if _has_any(text, ("home dumbbells only", "home dumbbell only", "dumbbells only at home")):
+        if _has_any(text, (
+            "home dumbbells only", "home dumbbell only", "dumbbells only at home",
+            "home with dumbbells", "home dumbbells",
+        )):
             return {"gym_or_home": "home", "equipment": ["dumbbell"], "confirmed_for_session": True}
-        if _has_any(text, ("resistance bands only", "home bands only", "bands only")):
+        if _has_any(text, (
+            "resistance bands only", "home bands only", "bands only",
+            "home with bands", "home resistance bands",
+        )):
             return {"gym_or_home": "home", "equipment": ["resistance_bands"], "confirmed_for_session": True}
         if _has_any(text, ("full gym", "gym access", "at a gym")):
             return {
