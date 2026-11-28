@@ -1131,3 +1131,77 @@ def test_successful_empty_weight_tool_is_not_reported_as_unavailable():
 
     assert state["weight_trend"]["available"] is True
     assert state["weight_trend"]["has_data"] is False
+
+
+def test_workout_setup_follow_up_is_suppressed_when_approved_plan_exists():
+    from agents.coach_agent import _ensure_workout_setup_follow_up
+
+    intent = {
+        "primary_intent": "workout_plan",
+        "required_tools": ["get_profile_constraints", "get_active_training_plan"],
+        "required_follow_up": None,
+        "session_constraints": {},
+    }
+    state = {
+        "coach_intelligence": intent,
+        "user_profile": {"gym_or_home": None, "equipment": []},
+        "agent_tool_context": [{
+            "tool": "get_active_training_plan",
+            "available": True,
+            "result": json.dumps({
+                "available": True,
+                "has_active_plan": True,
+                "plan_state": "approved",
+                "schedule": {"mon": "push"},
+                "workouts_by_day": {"mon": {"workout_type": "push"}},
+            }),
+        }],
+    }
+
+    result = _ensure_workout_setup_follow_up(state)
+
+    assert result["required_follow_up"] is None
+    assert result["primary_intent"] == "workout_plan"
+
+
+def test_workout_setup_follow_up_asks_when_no_profile_or_approved_plan_exists():
+    from agents.coach_agent import _ensure_workout_setup_follow_up
+
+    state = {
+        "coach_intelligence": {
+            "primary_intent": "workout_plan",
+            "required_tools": ["get_profile_constraints", "get_active_training_plan"],
+            "required_follow_up": None,
+            "session_constraints": {},
+        },
+        "user_profile": {"gym_or_home": None, "equipment": []},
+        "agent_tool_context": [{
+            "tool": "get_active_training_plan",
+            "available": True,
+            "result": '{"available": true, "has_active_plan": false, "plan_state": "none"}',
+        }],
+    }
+
+    result = _ensure_workout_setup_follow_up(state)
+
+    assert result["required_follow_up"]["key"] == "training_setup"
+    assert len(result["required_follow_up"]["options"]) >= 3
+
+
+def test_home_bodyweight_profile_uses_safe_default_without_question():
+    from agents.coach_agent import _ensure_workout_setup_follow_up
+
+    state = {
+        "coach_intelligence": {
+            "primary_intent": "workout_plan",
+            "required_tools": ["get_active_training_plan"],
+            "required_follow_up": None,
+            "session_constraints": {},
+        },
+        "user_profile": {"gym_or_home": "home", "equipment": []},
+        "agent_tool_context": [],
+    }
+
+    result = _ensure_workout_setup_follow_up(state)
+
+    assert result["required_follow_up"] is None
