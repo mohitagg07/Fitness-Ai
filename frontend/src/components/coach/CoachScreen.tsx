@@ -226,11 +226,59 @@ function TipRow({ text, accent = COLORS.recoveryHigh }: { text: string; accent?:
   );
 }
 
+// Resolve common catalogue labels to the same small set of muscles used by
+// the 3D figure. Explicit exercise metadata always wins over name inference.
+function muscleTargetsForExercise(exercise: any): string[] {
+  const supplied = exercise?.muscle_groups ?? exercise?.target_muscles ?? exercise?.primary_muscles;
+  const known = new Set(['chest', 'shoulders', 'triceps', 'biceps', 'back', 'lats', 'core', 'quads', 'hamstrings', 'glutes', 'calves']);
+  const normalise = (value: unknown): string | null => {
+    const raw = String(value || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
+    if (!raw) return null;
+    if (/chest|pectoral/.test(raw)) return 'chest';
+    if (/shoulder|deltoid/.test(raw)) return 'shoulders';
+    if (/tricep/.test(raw)) return 'triceps';
+    if (/bicep/.test(raw)) return 'biceps';
+    if (/latissimus|\blats\b/.test(raw)) return 'lats';
+    if (/back|rhomboid|trap/.test(raw)) return 'back';
+    if (/abdom|core|oblique/.test(raw)) return 'core';
+    if (/quad/.test(raw)) return 'quads';
+    if (/hamstring/.test(raw)) return 'hamstrings';
+    if (/glute/.test(raw)) return 'glutes';
+    if (/calf|calves|gastrocnemius/.test(raw)) return 'calves';
+    return known.has(raw) ? raw : null;
+  };
+
+  if (Array.isArray(supplied)) {
+    const explicit = [...new Set(supplied.map(normalise).filter(Boolean))] as string[];
+    if (explicit.length) return explicit;
+  }
+
+  const name = String(exercise?.name || '').toLowerCase();
+  if (/bench press|push.?up|chest press|chest fly|pec deck/.test(name)) return ['chest', 'triceps', 'shoulders'];
+  if (/overhead press|shoulder press|lateral raise|front raise|rear delt/.test(name)) return ['shoulders', 'triceps'];
+  if (/row|pull.?up|chin.?up|lat pulldown|pulldown|deadlift/.test(name)) return ['back', 'lats', 'biceps'];
+  if (/bicep|hammer curl|preacher curl/.test(name)) return ['biceps'];
+  if (/tricep|pushdown|skull crusher|overhead extension/.test(name)) return ['triceps'];
+  if (/squat|leg press|lunge|step.?up|leg extension/.test(name)) return ['quads', 'glutes'];
+  if (/romanian deadlift|\brdl\b|leg curl|good morning/.test(name)) return ['hamstrings', 'glutes'];
+  if (/hip thrust|glute bridge|kickback/.test(name)) return ['glutes', 'hamstrings'];
+  if (/plank|crunch|sit.?up|hollow hold|woodchop/.test(name)) return ['core'];
+  if (/calf raise/.test(name)) return ['calves'];
+  return [];
+}
+
+const MUSCLE_LABELS: Record<string, string> = {
+  chest: 'Chest', shoulders: 'Delts', triceps: 'Triceps', biceps: 'Biceps',
+  back: 'Back', lats: 'Lats', core: 'Core', quads: 'Quads',
+  hamstrings: 'Hamstrings', glutes: 'Glutes', calves: 'Calves',
+};
+
 // ─── 1. Workout Plan Card ─────────────────────────────────────────────────────
 function WorkoutCard({ sd, onStartWorkout, onSaveDraft }: { sd: any; onStartWorkout?: (plan: any) => void; onSaveDraft?: (plan: any) => void }) {
   const exercises = sd.exercises || [];
   const summary   = sd.summary   || {};
   const tips      = sd.tips      || [];
+  const targetMuscles = [...new Set(exercises.flatMap(muscleTargetsForExercise))].slice(0, 6);
 
   const intColor = (i: string) => {
     if (!i) return COLORS.textMuted;
@@ -278,6 +326,34 @@ function WorkoutCard({ sd, onStartWorkout, onSaveDraft }: { sd: any; onStartWork
           after a session is actually logged), so showing one here would be
           a made-up number rather than a real prediction. */}
 
+      {/* One session-level anatomical map, rather than a decorative icon tile
+          on every exercise. Highlighted regions are derived from each movement. */}
+      <View style={C.muscleFocus}>
+        <View style={C.muscleFocusCopy}>
+          <Text style={C.muscleFocusEyebrow}>MOVEMENT MAP</Text>
+          <Text style={C.muscleFocusTitle}>Muscles in focus</Text>
+          <Text style={C.muscleFocusSub}>
+            {targetMuscles.length
+              ? 'Highlighted areas match the movements in this plan.'
+              : 'The plan does not specify target muscles for these movements.'}
+          </Text>
+          <View style={C.muscleTags}>
+            {targetMuscles.slice(0, 4).map((muscle, index) => (
+              <View key={muscle} style={[C.muscleTag, index % 2 === 0 ? C.muscleTagPrimary : C.muscleTagSecondary]}>
+                <Text style={[C.muscleTagText, { color: index % 2 === 0 ? COLORS.primaryGreen : COLORS.primaryBlue }]}>
+                  {MUSCLE_LABELS[muscle] || muscle}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        <View style={C.muscleFigureWrap}>
+          <Suspense fallback={<View style={C.muscleFigureFallback}><ActivityIndicator size="small" color={COLORS.primaryBlue} /></View>}>
+            <ExerciseMuscleScene muscles={targetMuscles} size={124} />
+          </Suspense>
+        </View>
+      </View>
+
       {/* Exercise list — one self-contained row per exercise (big demo
           tile, name, focus cue) with sets/reps/load/rest as a metric
           strip underneath. Previously this was a rigid 5-column table;
@@ -287,17 +363,12 @@ function WorkoutCard({ sd, onStartWorkout, onSaveDraft }: { sd: any; onStartWork
           just shrinking the font. */}
       <View style={C.tableWrap}>
         {exercises.map((ex: any, i: number) => {
-          const visual = exerciseVisual(ex.name);
           return (
             <View key={i} style={[C.exRow, i % 2 === 1 && C.tableRowAlt]}>
               <View style={C.exHeaderRow}>
-                <LinearGradient
-                  colors={[alpha(visual.from, 0.35), visual.to]}
-                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                  style={[C.exThumb, { borderColor: alpha(visual.from, 0.5) }]}
-                >
-                  <AnimatedPictogram pose={visual.pose} color={visual.from} />
-                </LinearGradient>
+                <View style={C.exNumberBadge}>
+                  <Text style={C.exNumberText}>{String(i + 1).padStart(2, '0')}</Text>
+                </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={C.exName} numberOfLines={2}>{ex.name}</Text>
                   {ex.focus ? <Text style={C.exFocus} numberOfLines={1}>{ex.focus}</Text> : null}
