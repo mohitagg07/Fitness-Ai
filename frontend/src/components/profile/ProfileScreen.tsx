@@ -252,69 +252,71 @@ export default function ProfileScreen() {
         style={styles.container}
         contentContainerStyle={{ width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: responsive.gutter * 2 }}
       >
-        <Reveal delay={20}><View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+        <Reveal delay={20}><View style={[styles.header, { paddingTop: insets.top + 15 }]}>
           <View style={styles.logoBar}>
-            <Logo size="sm" />
+            <Logo size="md" />
           </View>
           <View style={styles.profileIntro}>
             <Text style={styles.profileEyebrow}>YOUR ACCOUNT</Text>
-            <Text style={styles.profileIntroTitle}>Your profile.</Text>
+            <Text style={styles.profileIntroTitle}>Your training profile.</Text>
             <Text style={styles.profileIntroText}>
-              Keep your goals, training setup, injuries and food preferences current so VYRN can tailor your experience.
+              Goals, training setup, equipment and preferences — all in one place.
             </Text>
           </View>
 
-          <PressableScale style={styles.avatarWrap} onPress={pickAvatar} disabled={uploadingAvatar}>
-            {profile.avatar_url ? (
-              <Image
-                source={{ uri: profile.avatar_url }}
-                style={styles.avatarImg}
-                cachePolicy="disk"
-                transition={150}
-              />
-            ) : (
-              <View style={styles.avatarFallback}>
-                <Text style={styles.avatarText}>
-                  {(user?.full_name || profile?.full_name || 'A').charAt(0).toUpperCase()}
-                </Text>
-              </View>
-            )}
-            <View style={styles.avatarEditBadge}>
-              {uploadingAvatar ? (
-                <ActivityIndicator size="small" color={COLORS.background} />
+          <View style={styles.identityRow}>
+            <PressableScale style={styles.avatarWrap} onPress={pickAvatar} disabled={uploadingAvatar}>
+              {profile.avatar_url ? (
+                <Image
+                  source={{ uri: profile.avatar_url }}
+                  style={styles.avatarImg}
+                  cachePolicy="disk"
+                  transition={150}
+                />
               ) : (
-                <Ionicons name="camera" size={14} color={COLORS.background} />
+                <View style={styles.avatarFallback}>
+                  <Text style={styles.avatarText}>
+                    {(user?.full_name || profile?.full_name || 'A').charAt(0).toUpperCase()}
+                  </Text>
+                </View>
               )}
+              <View style={styles.avatarEditBadge}>
+                {uploadingAvatar ? (
+                  <ActivityIndicator size="small" color={COLORS.background} />
+                ) : (
+                  <Ionicons name="camera" size={13} color={COLORS.background} />
+                )}
+              </View>
+            </PressableScale>
+
+            <View style={styles.identityCopy}>
+              <Text style={styles.name} numberOfLines={1}>{user?.full_name || profile?.full_name || 'Athlete'}</Text>
+              <Text style={styles.email} numberOfLines={1}>{user?.email}</Text>
+              {profile?.goal ? (
+                <View style={[styles.goalBadge, { backgroundColor: alpha(COLORS.primaryBlue, 0.09) }]}>
+                  <Text style={[styles.goalText, { color: COLORS.primaryBlue }]}>
+                    {profile.goal.toUpperCase()} · {(profile.experience_level || '—').toUpperCase()}
+                  </Text>
+                </View>
+              ) : null}
             </View>
-          </PressableScale>
 
-          <Text style={styles.name}>{user?.full_name || profile?.full_name || 'Athlete'}</Text>
-          <Text style={styles.email}>{user?.email}</Text>
-
-          {profile?.goal && (
-            <View style={[styles.goalBadge, { backgroundColor: (GOAL_COLORS[profile.goal] || COLORS.textMuted) + '22' }]}>
-              <Text style={[styles.goalText, { color: GOAL_COLORS[profile.goal] || COLORS.textMuted }]}>
-                {profile.goal.toUpperCase()} PHASE · {(profile.experience_level || '—').toUpperCase()}
-              </Text>
-            </View>
-          )}
-
-          <PressableScale style={styles.editBtn} onPress={() => setEditVisible(true)}>
-            <Ionicons name="create-outline" size={14} color={COLORS.primaryGreen} />
-            <Text style={styles.editBtnText}>Edit Profile</Text>
-          </PressableScale>
+            <PressableScale style={styles.editIconBtn} onPress={() => setEditVisible(true)} accessibilityRole="button" accessibilityLabel="Edit profile">
+              <Ionicons name="create-outline" size={18} color={COLORS.primaryGreen} />
+            </PressableScale>
+          </View>
 
           {(workoutStreak != null || sessionsThisWeek != null) && (
             <View style={styles.streakStrip}>
               {workoutStreak != null && (
                 <View style={styles.streakChip}>
-                  <Ionicons name="flame" size={12} color={COLORS.recoveryLow} />
+                  <Ionicons name="flame" size={13} color={COLORS.primaryBlue} />
                   <Text style={styles.streakChipText}>{workoutStreak} day streak</Text>
                 </View>
               )}
               {sessionsThisWeek != null && (
                 <View style={styles.streakChip}>
-                  <Ionicons name="checkmark-done" size={12} color={COLORS.primaryGreen} />
+                  <Ionicons name="checkmark-done" size={13} color={COLORS.primaryGreen} />
                   <Text style={styles.streakChipText}>{sessionsThisWeek} this week</Text>
                 </View>
               )}
@@ -717,37 +719,39 @@ function SegmentedRow({ options, value, onChange, wrapLabels }: { options: strin
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   center: { flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center' },
-  header: { alignItems: 'center', paddingBottom: 20, paddingHorizontal: 20 },
-  logoBar: { alignSelf: 'stretch', marginBottom: 20 },
-  profileIntro: { alignSelf: 'stretch', alignItems: 'flex-start', marginBottom: 20 },
-  profileEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.4, marginBottom: 5 },
-  profileIntroTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 33, letterSpacing: -0.6 },
+  header: { alignItems: 'stretch', paddingBottom: 18, paddingHorizontal: 18 },
+  logoBar: { alignSelf: 'stretch', marginBottom: 17 },
+  profileIntro: { alignSelf: 'stretch', alignItems: 'flex-start', marginBottom: 15 },
+  profileEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.25, marginBottom: 5 },
+  profileIntroTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 33, letterSpacing: -0.65 },
   profileIntroText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 13, lineHeight: 19, marginTop: 5, maxWidth: 400 },
-
-  avatarWrap: { width: 92, height: 92, marginBottom: 14 },
-  avatarImg: { width: 92, height: 92, borderRadius: 24, backgroundColor: COLORS.cardElevated },
+  identityRow: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12, borderRadius: 17, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
+  identityCopy: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 3 },
+  editIconBtn: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.primaryGreen, 0.08), borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.22) },
+  avatarWrap: { width: 70, height: 70, borderRadius: 35 },
+  avatarImg: { width: 70, height: 70, borderRadius: 35, backgroundColor: COLORS.cardElevated },
   avatarFallback: {
-    width: 92, height: 92, borderRadius: 24,
-    backgroundColor: COLORS.cardElevated, borderWidth: 2, borderColor: COLORS.primaryGreen,
+    width: 70, height: 70, borderRadius: 35,
+    backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.primaryBlue,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { color: COLORS.primaryGreen, fontFamily: FONTS.numericBold, fontSize: 34, fontWeight: '700' },
+  avatarText: { color: COLORS.primaryBlue, fontFamily: FONTS.numericBold, fontSize: 28, fontWeight: '700' },
   avatarEditBadge: {
     position: 'absolute', bottom: 0, right: 0,
-    width: 28, height: 28, borderRadius: 14,
+    width: 23, height: 23, borderRadius: 12,
     backgroundColor: COLORS.primaryGreen, alignItems: 'center', justifyContent: 'center',
     borderWidth: 3, borderColor: COLORS.background,
   },
 
-  name: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 27, fontWeight: '600', marginBottom: 4, letterSpacing: -0.5 },
-  email: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, marginBottom: 12 },
-  goalBadge: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, marginBottom: 16 },
-  goalText: { fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 0.9 },
+  name: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17, fontWeight: '600', letterSpacing: -0.25, maxWidth: '100%' },
+  email: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, marginBottom: 2, maxWidth: '100%' },
+  goalBadge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5, marginTop: 2 },
+  goalText: { fontFamily: FONTS.bold, fontSize: 9, fontWeight: '700', letterSpacing: 0.45 },
 
   editBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: COLORS.primaryGreen + '50', borderRadius: 16, paddingHorizontal: 17, paddingVertical: 10, backgroundColor: COLORS.primaryGreen + '12' },
   editBtnText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 12, fontWeight: '600' },
 
-  streakStrip: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  streakStrip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   streakChip: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7,
@@ -757,8 +761,8 @@ const styles = StyleSheet.create({
 
   statsRow: {
     flexDirection: 'row', justifyContent: 'space-around',
-    marginHorizontal: 16, marginBottom: 16,
-    backgroundColor: COLORS.cardElevated, borderRadius: 23, padding: 18,
+    marginHorizontal: 14, marginBottom: 13,
+    backgroundColor: COLORS.card, borderRadius: 17, paddingVertical: 14, paddingHorizontal: 8,
     borderWidth: 1, borderColor: COLORS.border,
   },
   stat: { alignItems: 'center' },
@@ -766,18 +770,18 @@ const styles = StyleSheet.create({
   statLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, marginTop: 3, letterSpacing: 0.7 },
 
   card: {
-    backgroundColor: COLORS.cardElevated, borderRadius: 22,
-    padding: 18, marginHorizontal: 16, marginBottom: 14,
+    backgroundColor: COLORS.card, borderRadius: 17,
+    padding: 16, marginHorizontal: 14, marginBottom: 11,
     borderWidth: 1, borderColor: COLORS.border,
   },
-  cardLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1.1 },
+  cardLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1.0 },
   cardLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
 
   detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   detailLabel: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12 },
   detailValue: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, fontWeight: '600' },
 
-  emptyHint: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
+  emptyHint: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
 
   prRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   prName: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 12 },

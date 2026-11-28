@@ -420,7 +420,6 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
 
   const tabs: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { key: 'body', label: 'Body', icon: 'body-outline' },
-    { key: 'nutrition', label: 'Nutrition', icon: 'nutrition-outline' },
     { key: 'recovery', label: 'Recovery', icon: 'pulse-outline' },
     { key: 'review', label: 'Review', icon: 'document-text-outline' },
     { key: 'analytics', label: 'Analytics', icon: 'analytics-outline' },
@@ -551,29 +550,14 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
               <Text style={styles.hubSubheading}>Log a new entry or open a section to review your training data.</Text>
             </View>
             <ProgressHubCard
-              icon="restaurant-outline"
-              title="Log food"
-              description="Search a meal or add a custom food entry."
-              accent={COLORS.calories}
-              onPress={() => setLogFoodVisible(true)}
-              wide
-            />
-            <ProgressHubCard
               icon="body-outline"
-              title="See progress"
-              description="Weight history, strength, consistency and personal records."
+              title="Body & strength"
+              description="Weight history, training consistency and personal records."
               accent={COLORS.primaryGreen}
               onPress={() => selectTab('body')}
               wide
             />
             <View style={styles.hubGrid}>
-              <ProgressHubCard
-                icon="nutrition-outline"
-                title="Nutrition"
-                description="Daily calories, protein and macros."
-                accent={COLORS.carbs}
-                onPress={() => selectTab('nutrition')}
-              />
               <ProgressHubCard
                 icon="pulse-outline"
                 title="Recovery"
@@ -711,13 +695,13 @@ const styles = StyleSheet.create({
   overviewBack: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 12, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
   overviewBackText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10 },
   hubScroll: { flex: 1 },
-  hubContent: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 36, gap: 11 },
+  hubContent: { paddingHorizontal: 18, paddingTop: 17, paddingBottom: 36, gap: 12 },
   hubIntro: { gap: 5, marginBottom: 7 },
-  hubEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.35 },
+  hubEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.25 },
   hubHeading: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 25, lineHeight: 31, letterSpacing: -0.6 },
   hubSubheading: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18, maxWidth: 360 },
   hubGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 1 },
-  hubCard: { width: '48.5%', minHeight: 112, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, paddingVertical: 14, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, marginBottom: 0 },
+  hubCard: { width: '48.5%', minHeight: 112, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, paddingVertical: 14, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, marginBottom: 0 },
   hubCardWide: { width: '100%', minHeight: 78, backgroundColor: COLORS.cardElevated },
   hubIcon: { width: 38, height: 38, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   hubCopy: { flex: 1, minWidth: 0, gap: 4 },

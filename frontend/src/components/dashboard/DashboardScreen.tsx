@@ -26,6 +26,7 @@ import AmbientGlow from '../shared/AmbientGlow';
 import PressableScale from '../ui/PressableScale';
 import RecoveryCheckInModal, { RecoveryCheckInValues } from './RecoveryCheckInModal';
 import ProgramEvolutionCard from './ProgramEvolutionCard';
+import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
 
 interface DashboardSummary {
   mission?: string;
@@ -200,11 +201,17 @@ export default function DashboardScreen() {
   const score = rawScore === null ? null : Math.max(0, Math.min(100, rawScore));
   const scoreColor = score === null ? COLORS.textMuted : recoveryColor(score);
 
+  const now = new Date();
   const dateLabel = new Intl.DateTimeFormat('en-IN', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-  }).format(new Date());
+  }).format(now);
+  const greeting = now.getHours() < 12
+    ? 'Good morning'
+    : now.getHours() < 17
+      ? 'Good afternoon'
+      : 'Good evening';
 
   const workoutType = summary?.workout_today?.type?.trim() || null;
   const coachMessage = summary?.proactive_brief?.coach_message
@@ -212,6 +219,9 @@ export default function DashboardScreen() {
     || summary?.mission_text
     || null;
   const errorMessage = error ? describeApiError(error).message : null;
+  const workoutTitle = workoutType
+    ? workoutType.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+    : null;
 
   const onRefresh = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
@@ -273,172 +283,113 @@ export default function DashboardScreen() {
         }
       >
         <View style={styles.topline}>
-          <View style={styles.homeHeading}>
-            <View style={styles.brandHeaderLine}>
-              <Logo size="sm" />
-              <View style={styles.brandTitleCopy}>
-                <Text style={styles.brandSub}>YOUR TRAINING SPACE</Text>
-                <Text style={styles.brandName}>Today</Text>
-              </View>
-            </View>
-            <Text style={styles.dateLabel}>{dateLabel}</Text>
-          </View>
+          <Logo size="md" />
           <ProfileAvatar size={44} onPress={() => router.push('/(tabs)/profile')} />
         </View>
+        <View style={styles.pageHeading}>
+          <Text style={styles.brandName}>{greeting}, {firstName}.</Text>
+          <Text style={styles.dateLabel}>{dateLabel}</Text>
+        </View>
 
-        {/* Training photo: Redd Francisco on Unsplash, free under the Unsplash License. */}
         <ImageBackground
-          source={{ uri: 'https://images.unsplash.com/photo-1709315957145-a4bad1feef28?auto=format&fit=crop&w=1200&q=85' }}
+          source={HOME_HERO_IMAGE}
           resizeMode="cover"
-          style={[styles.heroCard, { minHeight: responsive.width < 360 ? 370 : 390 }]}
+          style={[styles.heroCard, { minHeight: responsive.width < 360 ? 326 : 344 }]}
           imageStyle={styles.heroImage}
-          accessibilityLabel="Athlete training with a barbell in a dark gym"
+          accessibilityLabel="Athlete training with weights in a strength gym"
         >
           <LinearGradient
-            colors={['rgba(5,9,13,0.12)', 'rgba(5,9,13,0.52)', 'rgba(5,9,13,0.97)']}
-            locations={[0, 0.42, 1]}
+            colors={['rgba(5,9,13,0.08)', 'rgba(5,9,13,0.36)', 'rgba(5,9,13,0.94)']}
+            locations={[0, 0.40, 1]}
             style={StyleSheet.absoluteFillObject}
           />
-          <LinearGradient
-            colors={[
-              alpha(COLORS.coachPurple, 0.34),
-              alpha(COLORS.coachCyan, 0.11),
-              alpha(COLORS.coachCoral, 0),
-            ]}
-            locations={[0, 0.58, 1]}
-            start={{ x: 0.08, y: 0.08 }}
-            end={{ x: 0.94, y: 1 }}
-            style={styles.heroAura}
-            pointerEvents="none"
-          />
-          <View style={[styles.heroContent, { minHeight: responsive.width < 360 ? 370 : 390, padding: responsive.width < 360 ? 16 : 20 }]}>
+          <View style={[styles.heroContent, { minHeight: responsive.width < 360 ? 326 : 344, padding: responsive.width < 360 ? 16 : 19 }]}>
             <View style={styles.heroTopline}>
               <View style={styles.heroEyebrow}>
                 <View style={styles.heroLiveDot} />
-                <Text style={styles.heroEyebrowText}>TODAY'S COACH PLAN</Text>
+                <Text style={styles.heroEyebrowText}>TODAY'S FOCUS</Text>
               </View>
               <View style={styles.heroStatus}>
                 <Text style={styles.heroStatusText}>
                   {summary?.recovery?.action === 'pain_review'
                     ? 'PAIN REVIEW'
                     : summary?.recovery?.action === 'check_in'
-                      ? 'NEEDS CHECK-IN'
-                      : score === null ? 'BUILDING BASELINE' : score >= 67 ? 'READY' : score >= 34 ? 'MEASURED' : 'RECOVER'}
+                      ? 'CHECK-IN'
+                      : score === null ? 'BASELINE' : score >= 67 ? 'READY' : score >= 34 ? 'MEASURED' : 'RECOVER'}
                 </Text>
               </View>
             </View>
 
             <View style={styles.heroCopy}>
-              <Text style={styles.heroKicker}>THE PRIORITY</Text>
+              <Text style={styles.heroKicker}>YOUR TRAINING, TODAY</Text>
               <Text style={styles.heroTitle}>
                 {summary?.recovery?.action === 'pain_review'
-                  ? 'Review pain before training.'
+                  ? 'Review before you train.'
                   : summary?.recovery?.action === 'rest'
-                    ? 'Recovery day.'
-                    : summary?.mission
-                      ? summary.mission
-                      : workoutType
-                        ? `${workoutType.replace(/_/g, ' ')} day.`
-                        : 'Build your training plan.'}
+                    ? 'Make room to recover.'
+                    : workoutTitle || 'Build your next session.'}
               </Text>
-              <Text style={styles.heroDescription} numberOfLines={3}>
+              <Text style={styles.heroDescription} numberOfLines={2}>
                 {summary?.proactive_brief?.todays_focus
                   || summary?.proactive_brief?.recommendation
                   || summary?.workout_today?.message
-                  || 'Your coach is reviewing your training history and readiness.'}
+                  || 'A clear session, built around your training history and the time you have today.'}
               </Text>
               {summary?.workout_today?.rescheduled ? (
                 <View style={styles.heroScheduleNotice}>
                   <Ionicons name="calendar-outline" size={13} color="#FFFFFF" />
                   <Text style={styles.heroScheduleNoticeText}>
-                    Missed-session adjustment suggested. Your approved weekly schedule remains unchanged until you approve a change.
+                    A schedule adjustment is suggested. Your approved plan stays unchanged until you approve it.
                   </Text>
-                </View>
-              ) : null}
-              {summary?.proactive_brief?.why_summary ? (
-                <View style={styles.heroWhy}>
-                  <Text style={styles.heroWhyLabel}>WHY THIS RECOMMENDATION</Text>
-                  <Text style={styles.heroWhyText}>{summary.proactive_brief.why_summary}</Text>
                 </View>
               ) : null}
             </View>
 
-            <View style={styles.heroMetaRow}>
-              <View style={styles.heroMeta}>
-                <Ionicons name="time-outline" size={16} color={COLORS.primaryGreen} />
-                <View style={styles.heroMetaCopy}>
-                  <Text style={styles.heroMetaLabel}>
-                    {summary?.training_time?.source === 'training_history' ? 'USUAL START TIME' : 'PREFERRED WINDOW'}
-                  </Text>
-                  <Text style={styles.heroMetaValue}>
-                    {summary?.training_time?.display_label || 'Not set'}
-                  </Text>
+            <View style={styles.heroFooter}>
+              <View style={styles.heroMetaRow}>
+                <View style={styles.heroMeta}>
+                  <Ionicons name="time-outline" size={16} color={COLORS.primaryGreen} />
+                  <View style={styles.heroMetaCopy}>
+                    <Text style={styles.heroMetaLabel}>TRAINING WINDOW</Text>
+                    <Text style={styles.heroMetaValue} numberOfLines={1}>
+                      {summary?.training_time?.display_label || 'Not set'}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.heroMetaDivider} />
+                <View style={styles.heroMeta}>
+                  <Ionicons name="pulse-outline" size={16} color={scoreColor} />
+                  <View style={styles.heroMetaCopy}>
+                    <Text style={styles.heroMetaLabel}>READINESS</Text>
+                    <Text style={styles.heroMetaValue}>{score === null ? 'Not enough data' : `${Math.round(score)} / 100`}</Text>
+                  </View>
                 </View>
               </View>
-              <View style={styles.heroMetaDivider} />
-              <View style={styles.heroMeta}>
-                <Ionicons name="pulse-outline" size={16} color={scoreColor} />
-                <View style={styles.heroMetaCopy}>
-                  <Text style={styles.heroMetaLabel}>READINESS</Text>
-                  <Text style={styles.heroMetaValue}>{score === null ? '—' : `${Math.round(score)} / 100`}</Text>
-                </View>
-              </View>
-            </View>
-            <Text style={styles.heroFootnote}>
-              {summary?.training_time?.display_label
-                ? (summary?.training_time?.note || 'Suggested from your profile preference · not a booked appointment')
-                : 'Set your preferred training time in Profile'}
-            </Text>
-            <Text style={styles.heroDataNote}>
-              {summary?.recovery?.data_completeness_pct != null
-                ? `READINESS DATA COVERAGE · ${Math.round(summary.recovery.data_completeness_pct)}%${summary.recovery.missing_signals?.length ? ` · NOT REPORTED: ${summary.recovery.missing_signals.join(', ').toUpperCase()}` : ' · TRACKED SIGNALS AVAILABLE'}`
-                : 'READINESS SCORE UNAVAILABLE UNTIL ENOUGH RECOVERY DATA IS REPORTED'}
-            </Text>
-            {!summary?.training_time?.display_label ? (
               <PressableScale
-                style={styles.heroSetTime}
-                onPress={() => router.push('/(tabs)/profile')}
+                style={styles.heroButton}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+                  router.push(
+                    summary?.recovery?.action === 'rest' || summary?.recovery?.action === 'pain_review'
+                      ? '/(tabs)/coach'
+                      : '/(tabs)/workout'
+                  );
+                }}
                 accessibilityRole="button"
-                accessibilityLabel="Set preferred training time in Profile"
+                accessibilityLabel="Review today's training in Train"
               >
-                <Text style={styles.heroSetTimeText}>Set training window</Text>
-                <Ionicons name="arrow-forward" size={13} color={COLORS.primaryGreen} />
+                <Text style={styles.heroButtonText}>
+                  {summary?.recovery?.action === 'pain_review'
+                    ? 'Review Coach guidance'
+                    : summary?.recovery?.action === 'rest'
+                      ? 'Open recovery guidance'
+                      : workoutType ? 'Review session in Train' : 'Open Train'}
+                </Text>
+                <Ionicons name="arrow-forward" size={17} color={COLORS.background} />
               </PressableScale>
-            ) : null}
-
-            <PressableScale
-              style={styles.heroButton}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-                router.push(
-                  summary?.recovery?.action === 'rest' || summary?.recovery?.action === 'pain_review'
-                    ? '/(tabs)/coach'
-                    : '/(tabs)/workout'
-                );
-              }}
-            >
-              <Text style={styles.heroButtonText}>
-                {summary?.recovery?.action === 'pain_review'
-                  ? 'Review Coach guidance'
-                  : summary?.recovery?.action === 'rest'
-                    ? 'Open Coach guidance'
-                    : workoutType ? 'Review today’s session' : 'Open training'}
-              </Text>
-              <Ionicons name="arrow-forward" size={18} color={COLORS.background} />
-            </PressableScale>
+            </View>
           </View>
         </ImageBackground>
-
-        {summary?.recovery?.action === 'check_in' ? (
-          <PressableScale
-            style={styles.recoveryCheckInButton}
-            onPress={() => setRecoveryCheckInVisible(true)}
-          >
-            <Ionicons name="clipboard-outline" size={16} color={COLORS.primaryGreen} />
-            <Text style={styles.recoveryCheckInText}>Complete today's recovery check-in</Text>
-            <Ionicons name="arrow-forward" size={15} color={COLORS.primaryGreen} />
-          </PressableScale>
-        ) : null}
 
         <View style={styles.sectionHeading}>
           <View>
@@ -650,80 +601,58 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 22,
+    marginBottom: 13,
+    minHeight: 42,
   },
-  homeHeading: { gap: 4 },
-  brandHeaderLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandTitleCopy: { gap: 0 },
+  pageHeading: { marginBottom: 17, gap: 5 },
   brandName: {
     color: COLORS.text,
     fontFamily: FONTS.numericSemibold,
     fontSize: 27,
-    lineHeight: 32,
-    letterSpacing: -0.8,
+    lineHeight: 33,
+    letterSpacing: -0.75,
   },
-  brandSub: {
-    color: COLORS.primaryGreen,
-    fontFamily: FONTS.bold,
-    fontSize: 9,
-    letterSpacing: 1.5,
-  },
-  pageHeading: { marginBottom: 23, gap: 6 },
   dateLabel: {
-    color: COLORS.textMuted,
-    fontFamily: FONTS.semibold,
-    fontSize: 10,
-    letterSpacing: 1.1,
+    color: COLORS.textSecondary,
+    fontFamily: FONTS.medium,
+    fontSize: 12,
+    lineHeight: 17,
+    letterSpacing: 0.15,
   },
   greeting: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 },
   greetingSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
   heroCard: {
-    minHeight: 390,
-    borderRadius: 28,
+    minHeight: 344,
+    borderRadius: 23,
     overflow: 'hidden',
-    backgroundColor: COLORS.card,
-    marginBottom: 25,
+    backgroundColor: '#101922',
+    marginBottom: 22,
     justifyContent: 'flex-end',
     borderWidth: 1,
-    borderColor: COLORS.borderLight,
+    borderColor: '#31404B',
   },
-  heroImage: { borderRadius: 28 },
-  heroAura: {
-    position: 'absolute',
-    width: 250,
-    height: 250,
-    borderRadius: 125,
-    top: -105,
-    right: -62,
-    opacity: 0.82,
-  },
-  heroContent: { flex: 1, justifyContent: 'space-between', padding: 20, minHeight: 390 },
+  heroImage: { borderRadius: 23 },
+  heroContent: { flex: 1, justifyContent: 'space-between', minHeight: 344 },
   heroTopline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(4,8,12,0.56)', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
+  heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(4,8,12,0.72)', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)' },
   heroLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   heroEyebrowText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 10, letterSpacing: 1.15 },
-  heroStatus: { backgroundColor: 'rgba(5,9,13,0.58)', borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 9, paddingVertical: 6 },
+  heroStatus: { backgroundColor: 'rgba(5,9,13,0.72)', borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)', paddingHorizontal: 10, paddingVertical: 7 },
   heroStatusText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 9, letterSpacing: 0.8 },
-  heroCopy: { marginTop: 48 },
+  heroCopy: { marginTop: 18, paddingRight: 4 },
   heroKicker: { fontFamily: FONTS.bold, color: COLORS.primaryGreen, fontSize: 11, letterSpacing: 1.55, marginBottom: 8 },
-  heroTitle: { fontFamily: FONTS.numericBold, color: '#FFFFFF', fontSize: 33, lineHeight: 39, letterSpacing: -0.9, marginBottom: 9, maxWidth: '96%' },
-  heroDescription: { fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.86)', fontSize: 13, lineHeight: 20, maxWidth: 340 },
+  heroTitle: { fontFamily: FONTS.numericBold, color: '#FFFFFF', fontSize: 30, lineHeight: 35, letterSpacing: -0.75, marginBottom: 7, maxWidth: '96%' },
+  heroDescription: { fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.94)', fontSize: 13, lineHeight: 19, maxWidth: 340 },
   heroScheduleNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 9, marginTop: 11, borderRadius: 11, backgroundColor: 'rgba(5,9,13,0.66)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   heroScheduleNoticeText: { flex: 1, color: 'rgba(255,255,255,0.88)', fontFamily: FONTS.regular, fontSize: 9, lineHeight: 14 },
-  heroWhy: { marginTop: 11, gap: 3 },
-  heroWhyLabel: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1 },
-  heroWhyText: { color: 'rgba(255,255,255,0.8)', fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  heroMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 17 },
+  heroFooter: { gap: 10, paddingTop: 15 },
+  heroMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   heroMeta: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   heroMetaCopy: { flex: 1, minWidth: 0 },
-  heroMetaLabel: { color: 'rgba(255,255,255,0.62)', fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.8, marginBottom: 3 },
-  heroMetaValue: { color: '#FFFFFF', fontFamily: FONTS.numericSemibold, fontSize: 12 },
+  heroMetaLabel: { color: 'rgba(255,255,255,0.82)', fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7, marginBottom: 3 },
+  heroMetaValue: { color: '#FFFFFF', fontFamily: FONTS.numericSemibold, fontSize: 13, lineHeight: 17 },
   heroMetaDivider: { width: 1, height: 28, backgroundColor: 'rgba(255,255,255,0.24)' },
-  heroFootnote: { color: 'rgba(255,255,255,0.62)', fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14, marginTop: 8 },
-  heroDataNote: { color: 'rgba(255,255,255,0.72)', fontFamily: FONTS.semibold, fontSize: 9, lineHeight: 13, letterSpacing: 0.45, marginTop: 8 },
-  heroSetTime: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingTop: 6 },
-  heroSetTimeText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 10 },
-  heroButton: { minHeight: 50, marginTop: 15, borderRadius: 16, paddingHorizontal: 16, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroButton: { minHeight: 48, borderRadius: 15, paddingHorizontal: 15, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heroButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 12, letterSpacing: 0.1 },
   snapshotCaption: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 3 },
   snapshotLiveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.primaryGreen },

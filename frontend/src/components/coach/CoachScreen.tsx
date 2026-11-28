@@ -32,10 +32,11 @@ import { FONTS } from '../../theme/typography';
 import { RADIUS } from '../../theme/spacing';
 import ProfileAvatar from '../shared/ProfileAvatar';
 import Logo from '../shared/Logo';
+
+const ExerciseMuscleScene = React.lazy(() => import('./ExerciseMuscleScene'));
 import AmbientGlow from '../shared/AmbientGlow';
 
 import CoachMemoryModal from './CoachMemoryModal';
-const CoachOrbScene = React.lazy(() => import('./CoachOrbScene'));
 import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -206,8 +207,8 @@ function CardShell({
   children: React.ReactNode;
 }) {
   return (
-    <View style={[C.shell, { borderColor: accent + '40', backgroundColor: color }]}>
-      <View style={[C.shellHeader, { borderBottomColor: accent + '25' }]}>
+    <View style={[C.shell, { borderColor: COLORS.border, backgroundColor: color }]}>
+      <View style={[C.shellHeader, { borderBottomColor: COLORS.border }]}>
         <Ionicons name={icon as any} size={13} color={accent} />
         <Text style={[C.shellLabel, { color: accent }]}>{label}</Text>
       </View>
@@ -225,11 +226,66 @@ function TipRow({ text, accent = COLORS.recoveryHigh }: { text: string; accent?:
   );
 }
 
+// Resolve common catalogue labels to the same small set of muscles used by
+// the 3D figure. Explicit exercise metadata always wins over name inference.
+function muscleTargetsForExercise(exercise: any): string[] {
+  const supplied = exercise?.muscle_groups ?? exercise?.target_muscles ?? exercise?.primary_muscles;
+  const known = new Set(['chest', 'shoulders', 'triceps', 'biceps', 'back', 'lats', 'core', 'quads', 'hamstrings', 'glutes', 'calves']);
+  const normalise = (value: unknown): string | null => {
+    const raw = String(value || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
+    if (!raw) return null;
+    if (/chest|pectoral/.test(raw)) return 'chest';
+    if (/shoulder|deltoid/.test(raw)) return 'shoulders';
+    if (/tricep/.test(raw)) return 'triceps';
+    if (/bicep/.test(raw)) return 'biceps';
+    if (/latissimus|\blats\b/.test(raw)) return 'lats';
+    if (/back|rhomboid|trap/.test(raw)) return 'back';
+    if (/abdom|core|oblique/.test(raw)) return 'core';
+    if (/quad/.test(raw)) return 'quads';
+    if (/hamstring/.test(raw)) return 'hamstrings';
+    if (/glute/.test(raw)) return 'glutes';
+    if (/calf|calves|gastrocnemius/.test(raw)) return 'calves';
+    return known.has(raw) ? raw : null;
+  };
+
+  if (Array.isArray(supplied)) {
+    const explicit = [...new Set(supplied.map(normalise).filter(Boolean))] as string[];
+    if (explicit.length) return explicit;
+  }
+
+  const name = String(exercise?.name || '').toLowerCase();
+  if (/bench press|push.?up|chest press|chest fly|pec deck/.test(name)) return ['chest', 'triceps', 'shoulders'];
+  if (/overhead press|shoulder press|lateral raise|front raise|rear delt/.test(name)) return ['shoulders', 'triceps'];
+  if (/row|pull.?up|chin.?up|lat pulldown|pulldown|deadlift/.test(name)) return ['back', 'lats', 'biceps'];
+  if (/bicep|hammer curl|preacher curl/.test(name)) return ['biceps'];
+  if (/tricep|pushdown|skull crusher|overhead extension/.test(name)) return ['triceps'];
+  if (/squat|leg press|lunge|step.?up|leg extension/.test(name)) return ['quads', 'glutes'];
+  if (/romanian deadlift|\brdl\b|leg curl|good morning/.test(name)) return ['hamstrings', 'glutes'];
+  if (/hip thrust|glute bridge|kickback/.test(name)) return ['glutes', 'hamstrings'];
+  if (/plank|crunch|sit.?up|hollow hold|woodchop/.test(name)) return ['core'];
+  if (/calf raise/.test(name)) return ['calves'];
+  return [];
+}
+
+const MUSCLE_LABELS: Record<string, string> = {
+  chest: 'Chest', shoulders: 'Delts', triceps: 'Triceps', biceps: 'Biceps',
+  back: 'Back', lats: 'Lats', core: 'Core', quads: 'Quads',
+  hamstrings: 'Hamstrings', glutes: 'Glutes', calves: 'Calves',
+};
+
 // ─── 1. Workout Plan Card ─────────────────────────────────────────────────────
 function WorkoutCard({ sd, onStartWorkout, onSaveDraft }: { sd: any; onStartWorkout?: (plan: any) => void; onSaveDraft?: (plan: any) => void }) {
   const exercises = sd.exercises || [];
   const summary   = sd.summary   || {};
   const tips      = sd.tips      || [];
+  const targetMuscles: string[] = Array.from(
+    new Set<string>(
+      (exercises as any[]).reduce<string[]>(
+        (all, exercise) => all.concat(muscleTargetsForExercise(exercise)),
+        []
+      )
+    )
+  ).slice(0, 6);
 
   const intColor = (i: string) => {
     if (!i) return COLORS.textMuted;
@@ -240,7 +296,7 @@ function WorkoutCard({ sd, onStartWorkout, onSaveDraft }: { sd: any; onStartWork
   const ic = intColor(summary.intensity);
 
   return (
-    <CardShell color={COLORS.card} icon="barbell-outline" label="TODAY'S WORKOUT" accent={COLORS.recoveryHigh}>
+    <CardShell color={COLORS.card} icon="barbell-outline" label="WORKOUT PLAN" accent={COLORS.primaryGreen}>
       {/* Intensity + meta row — plain icon+text pairs separated by a thin
           divider line, no filled pill/box backgrounds (matches the
           reference: label pairs in a row, not colored badges). */}
@@ -277,6 +333,34 @@ function WorkoutCard({ sd, onStartWorkout, onSaveDraft }: { sd: any; onStartWork
           after a session is actually logged), so showing one here would be
           a made-up number rather than a real prediction. */}
 
+      {/* One session-level anatomical map, rather than a decorative icon tile
+          on every exercise. Highlighted regions are derived from each movement. */}
+      <View style={C.muscleFocus}>
+        <View style={C.muscleFocusCopy}>
+          <Text style={C.muscleFocusEyebrow}>MOVEMENT MAP</Text>
+          <Text style={C.muscleFocusTitle}>Muscles in focus</Text>
+          <Text style={C.muscleFocusSub}>
+            {targetMuscles.length
+              ? 'Highlighted areas match the movements in this plan.'
+              : 'The plan does not specify target muscles for these movements.'}
+          </Text>
+          <View style={C.muscleTags}>
+            {targetMuscles.slice(0, 4).map((muscle, index) => (
+              <View key={muscle} style={[C.muscleTag, index % 2 === 0 ? C.muscleTagPrimary : C.muscleTagSecondary]}>
+                <Text style={[C.muscleTagText, { color: index % 2 === 0 ? COLORS.primaryGreen : COLORS.primaryBlue }]}>
+                  {MUSCLE_LABELS[muscle] || muscle}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+        <View style={C.muscleFigureWrap}>
+          <Suspense fallback={<View style={C.muscleFigureFallback}><ActivityIndicator size="small" color={COLORS.primaryBlue} /></View>}>
+            <ExerciseMuscleScene muscles={targetMuscles} size={124} />
+          </Suspense>
+        </View>
+      </View>
+
       {/* Exercise list — one self-contained row per exercise (big demo
           tile, name, focus cue) with sets/reps/load/rest as a metric
           strip underneath. Previously this was a rigid 5-column table;
@@ -286,17 +370,12 @@ function WorkoutCard({ sd, onStartWorkout, onSaveDraft }: { sd: any; onStartWork
           just shrinking the font. */}
       <View style={C.tableWrap}>
         {exercises.map((ex: any, i: number) => {
-          const visual = exerciseVisual(ex.name);
           return (
             <View key={i} style={[C.exRow, i % 2 === 1 && C.tableRowAlt]}>
               <View style={C.exHeaderRow}>
-                <LinearGradient
-                  colors={[alpha(visual.from, 0.35), visual.to]}
-                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                  style={[C.exThumb, { borderColor: alpha(visual.from, 0.5) }]}
-                >
-                  <AnimatedPictogram pose={visual.pose} color={visual.from} />
-                </LinearGradient>
+                <View style={C.exNumberBadge}>
+                  <Text style={C.exNumberText}>{String(i + 1).padStart(2, '0')}</Text>
+                </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={C.exName} numberOfLines={2}>{ex.name}</Text>
                   {ex.focus ? <Text style={C.exFocus} numberOfLines={1}>{ex.focus}</Text> : null}
@@ -854,9 +933,9 @@ export default function CoachScreen() {
   // same summary endpoint the Dashboard uses, so the two screens never
   // disagree about "how am I today". No fabricated Sleep/Readiness rings
   // here since the backend doesn't return those as distinct scores.
-  const [brief, setBrief] = useState<{ recoveryScore: number; cnsFatigue: number; message: string } | null>(null);
+  const [brief, setBrief] = useState<{ recoveryScore: number | null; cnsFatigue: number | null; message: string } | null>(null);
   const [todaysPrescription, setTodaysPrescription] = useState<any | null>(null);
-  const [trainingPlanLoaded, setTrainingPlanLoaded] = useState(false);
+
   const [savingCoachDraft, setSavingCoachDraft] = useState(false);
   const flatListRef = useRef<FlashListRef<any>>(null);
   // Selector form — see src/store/index.ts. CoachScreen needs chatHistory/
@@ -920,15 +999,20 @@ export default function CoachScreen() {
   useEffect(() => {
     if (!missionSummary) return;
     setBrief({
-      recoveryScore: missionSummary.recovery?.score_pct ?? (missionSummary.recovery?.score ?? 0) * 10,
-      cnsFatigue: (missionSummary.cns_fatigue ?? 0) * 10,
+      recoveryScore: missionSummary.recovery?.score_pct != null
+        ? missionSummary.recovery.score_pct
+        : missionSummary.recovery?.score != null
+          ? missionSummary.recovery.score * 10
+          : null,
+      cnsFatigue: missionSummary.cns_fatigue != null
+        ? missionSummary.cns_fatigue * 10
+        : null,
       message: missionSummary.recovery?.message || "Recovery data will show up here once you've logged a session.",
     });
   }, [missionSummary]);
 
   useEffect(() => {
     let cancelled = false;
-    setTrainingPlanLoaded(false);
     trainingPlanApi.getActive()
       .then((response) => {
         if (cancelled) return;
@@ -944,7 +1028,6 @@ export default function CoachScreen() {
         const singlePrescription = !Object.keys(schedule).length ? snapshot.workout || null : null;
         const prescription = workoutType === 'rest' ? null : (dayPrescription || singlePrescription);
         setTodaysPrescription(prescription);
-        setTrainingPlanLoaded(true);
 
         // Local reminders are rebuilt only from an approved weekly plan and
         // the athlete's selected time preference. The helper no-ops on web,
@@ -963,8 +1046,7 @@ export default function CoachScreen() {
       .catch(() => {
         if (!cancelled) {
           setTodaysPrescription(null);
-          setTrainingPlanLoaded(true);
-        }
+          }
       });
     return () => { cancelled = true; };
   }, [missionSummary?.generated_at, missionSummary?.workout_today?.type, profile?.workout_time_preference]);
@@ -1208,15 +1290,10 @@ export default function CoachScreen() {
       {/* Header */}
       <View style={[S.header, { paddingTop: insets.top + 12 }]}>
         <View style={S.headerTopRow}>
-          <Logo size="sm" />
+          <Logo size="md" />
           <View style={S.headerTitleCol}>
-            <View style={S.headerTitleRow}>
-              <Text style={S.headerTitle}>Coach</Text>
-              <View style={S.proBadge}>
-                <Text style={S.proBadgeText}>VYRN INTELLIGENCE</Text>
-              </View>
-            </View>
-            <Text style={S.headerSub}>Your training, in context</Text>
+            <Text style={S.headerTitle}>Coach</Text>
+            <Text style={S.headerSub}>Training · technique · recovery</Text>
           </View>
           <View style={S.headerIcons}>
             <ProfileAvatar size={36} onPress={() => router.push('/(tabs)/profile')} />
@@ -1234,25 +1311,18 @@ export default function CoachScreen() {
         {brief && (
           <View style={S.briefCard}>
             <Ionicons name="pulse-outline" size={14} color={COLORS.recoveryHigh} />
-            <Text style={S.briefContextTitle}>TODAY'S CONTEXT</Text>
+            <Text style={S.briefContextTitle}>TODAY'S SIGNALS</Text>
             <View style={S.briefDividerVertical} />
-            <Text style={S.briefMetricInline}>Recovery <Text style={{ color: recoveryColor(brief.recoveryScore) }}>{Math.round(brief.recoveryScore)}</Text></Text>
+            <Text style={S.briefMetricInline}>Recovery <Text style={{ color: brief.recoveryScore == null ? COLORS.textMuted : recoveryColor(brief.recoveryScore) }}>{brief.recoveryScore == null ? '—' : Math.round(brief.recoveryScore)}</Text></Text>
             <View style={S.briefDividerVertical} />
-            <Text style={S.briefMetricInline}>CNS load <Text style={{ color: brief.cnsFatigue <= 30 ? COLORS.recoveryHigh : brief.cnsFatigue <= 60 ? COLORS.recoveryMed : COLORS.recoveryLow }}>{Math.round(brief.cnsFatigue)}</Text></Text>
+            <Text style={S.briefMetricInline}>CNS load <Text style={{ color: brief.cnsFatigue == null ? COLORS.textMuted : brief.cnsFatigue <= 30 ? COLORS.recoveryHigh : brief.cnsFatigue <= 60 ? COLORS.recoveryMed : COLORS.recoveryLow }}>{brief.cnsFatigue == null ? '—' : Math.round(brief.cnsFatigue)}</Text></Text>
           </View>
         )}
         <View style={S.dailyBriefCard}>
-          <LinearGradient
-            pointerEvents="none"
-            colors={[alpha(COLORS.coachPurple, 0.30), alpha(COLORS.coachCyan, 0.11), alpha(COLORS.coachDeep, 0.02)]}
-            start={{ x: 0.0, y: 0.0 }}
-            end={{ x: 1.0, y: 1.0 }}
-            style={StyleSheet.absoluteFillObject}
-          />
           <View style={S.dailyBriefTop}>
             <View style={S.dailyBriefEyebrowRow}>
               <View style={S.dailyBriefLiveDot} />
-              <Text style={S.dailyBriefEyebrow}>YOUR COACH · DAILY BRIEF</Text>
+              <Text style={S.dailyBriefEyebrow}>TODAY'S SESSION</Text>
             </View>
             <Text style={S.dailyBriefStatus}>
               {missionSummary?.recovery?.action === 'pain_review'
@@ -1262,93 +1332,32 @@ export default function CoachScreen() {
                   : trainingWindowStatus((missionSummary as any)?.training_time)}
             </Text>
           </View>
-          <View style={S.dailyBriefHeroRow}>
-            <View style={S.dailyBriefHeroCopy}>
-              <Text style={S.dailyBriefTitle}>
-                {(missionSummary as any)?.mission
-                  || (missionSummary as any)?.workout_today?.type?.replace(/_/g, ' ')?.replace(/\b\w/g, (m: string) => m.toUpperCase())
-                  || 'Your training direction'}
-              </Text>
-              <Text style={S.dailyBriefMessage} numberOfLines={3}>
-                {(missionSummary as any)?.proactive_brief?.coach_message
-                  || (missionSummary as any)?.proactive_brief?.todays_focus
-                  || (missionSummary as any)?.workout_today?.message
-                  || 'Your coach will update this briefing when your training and recovery data is available.'}
-              </Text>
-            </View>
-            <View style={S.dailyBriefOrbWrap}>
-              <Suspense fallback={<View style={S.dailyBriefOrbFallback}><ActivityIndicator color={COLORS.coachLavender} /></View>}>
-                <CoachOrbScene size={chatHistory.length === 0 ? 118 : 88} />
-              </Suspense>
-            </View>
-          </View>
-          {(missionSummary as any)?.workout_today?.rescheduled ? (
-            <View style={S.dailyBriefScheduleNotice}>
-              <Ionicons name="calendar-outline" size={14} color={COLORS.recoveryMed} />
-              <Text style={S.dailyBriefScheduleNoticeText}>
-                This recommendation accounts for a missed session. Your approved weekly schedule has not been changed; any adjustment still needs your approval.
-              </Text>
-            </View>
-          ) : null}
-          {(missionSummary as any)?.proactive_brief?.why_summary ? (
-            <View style={S.dailyBriefWhy}>
-              <Text style={S.dailyBriefWhyLabel}>WHY THIS RECOMMENDATION</Text>
-              <Text style={S.dailyBriefWhyText}>{(missionSummary as any).proactive_brief.why_summary}</Text>
-            </View>
-          ) : null}
 
-          <View style={S.dailyBriefSchedule}>
-            <View style={S.dailyBriefScheduleIcon}>
-              <Ionicons name="time-outline" size={16} color={COLORS.primaryGreen} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={S.dailyBriefScheduleLabel}>
-                {(missionSummary as any)?.training_time?.source === 'training_history'
-                  ? 'USUAL START TIME'
-                  : 'PREFERRED TRAINING WINDOW'}
-              </Text>
-              <Text style={S.dailyBriefScheduleTime}>
-                {(missionSummary as any)?.training_time?.display_label || 'Not set in your profile'}
-              </Text>
-              <Text style={S.dailyBriefScheduleNote}>
-                {(missionSummary as any)?.training_time?.display_label
-                  ? (missionSummary as any)?.training_time?.note
-                    || 'A suggested window based on your profile preference, not a booked appointment.'
-                  : 'Choose morning, afternoon or evening in your profile to personalise timing.'}
-              </Text>
-              {!(missionSummary as any)?.training_time?.display_label ? (
-                <PressableScale
-                  style={S.dailyBriefSetTime}
-                  onPress={() => router.push('/(tabs)/profile')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Set preferred training time in Profile"
-                >
-                  <Text style={S.dailyBriefSetTimeText}>Set training window</Text>
-                  <Ionicons name="arrow-forward" size={13} color={COLORS.primaryGreen} />
-                </PressableScale>
-              ) : null}
-            </View>
-          </View>
+          <Text style={S.dailyBriefTitle}>
+            {(missionSummary as any)?.recovery?.action === 'pain_review'
+              ? 'Review before training.'
+              : (missionSummary as any)?.recovery?.action === 'rest'
+                ? 'Make room to recover.'
+                : (missionSummary as any)?.workout_today?.type
+                  ? String((missionSummary as any).workout_today.type).replace(/[_-]+/g, ' ').replace(/\b\w/g, (m: string) => m.toUpperCase())
+                  : 'Your next session'}
+          </Text>
+          <Text style={S.dailyBriefMessage} numberOfLines={2}>
+            {(missionSummary as any)?.proactive_brief?.todays_focus
+              || (missionSummary as any)?.proactive_brief?.coach_message
+              || (missionSummary as any)?.workout_today?.message
+              || 'Ask me to shape a session around your training history, equipment and time.'}
+          </Text>
 
-          {Array.isArray(todaysPrescription?.exercises) && todaysPrescription.exercises.length > 0 ? (
-            <View style={S.dailyBriefExercises}>
-              <Text style={S.dailyBriefExercisesTitle}>TODAY'S PRESCRIBED SESSION</Text>
-              {todaysPrescription.exercises.slice(0, 3).map((exercise: any, index: number) => (
-                <View key={exercise.exercise_id || exercise.name || index} style={S.dailyBriefExerciseRow}>
-                  <View style={S.dailyBriefExerciseIndex}><Text style={S.dailyBriefExerciseIndexText}>{String(index + 1).padStart(2, '0')}</Text></View>
-                  <Text style={S.dailyBriefExerciseName} numberOfLines={1}>{exercise.name}</Text>
-                  <Text style={S.dailyBriefExerciseTarget}>{exercise.sets} × {exercise.reps}</Text>
-                </View>
-              ))}
-              {todaysPrescription.exercises.length > 3 ? (
-                <Text style={S.dailyBriefMoreExercises}>+ {todaysPrescription.exercises.length - 3} more movements in your session</Text>
-              ) : null}
-            </View>
-          ) : trainingPlanLoaded && missionSummary?.workout_today?.type && missionSummary.workout_today.type !== 'rest' ? (
-            <Text style={S.dailyBriefPlanNote}>Your training day is set. Open Train to review the active prescription or prepare a session.</Text>
-          ) : null}
-
-          <View style={S.dailyBriefActions}>
+          <View style={S.dailyBriefFooter}>
+            <Text style={S.dailyBriefScheduleNote} numberOfLines={1}>
+              {Array.isArray(todaysPrescription?.exercises) && todaysPrescription.exercises.length > 0
+                ? `${todaysPrescription.exercises.length} movements`
+                : (missionSummary as any)?.training_time?.display_label || 'Training time not set'}
+              {(missionSummary as any)?.training_time?.display_label && Array.isArray(todaysPrescription?.exercises) && todaysPrescription.exercises.length > 0
+                ? ` · ${(missionSummary as any).training_time.display_label}`
+                : ''}
+            </Text>
             <PressableScale
               style={S.dailyBriefPrimary}
               onPress={() => {
@@ -1368,34 +1377,12 @@ export default function CoachScreen() {
                   : activeSession ? 'Continue current workout' : 'Review today’s training session'
               }
             >
-              <LinearGradient
-                colors={[COLORS.coachCyan, COLORS.primaryGreen]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFillObject}
-              />
-              <Ionicons
-                name={missionSummary?.recovery?.action === 'pain_review'
-                  ? 'shield-checkmark-outline'
-                  : activeSession ? 'play' : 'barbell-outline'}
-                size={15}
-                color={COLORS.background}
-              />
               <Text style={S.dailyBriefPrimaryText}>
                 {missionSummary?.recovery?.action === 'pain_review'
                   ? 'Read guidance'
                   : activeSession ? 'Continue session' : 'Review in Train'}
               </Text>
               <Ionicons name="arrow-forward" size={14} color={COLORS.background} />
-            </PressableScale>
-            <PressableScale
-              style={S.dailyBriefSecondary}
-              onPress={openNutritionFromCoach}
-              accessibilityRole="button"
-              accessibilityLabel="Open nutrition and log food"
-            >
-              <Ionicons name="nutrition-outline" size={15} color={COLORS.text} />
-              <Text style={S.dailyBriefSecondaryText}>Food</Text>
             </PressableScale>
           </View>
         </View>
@@ -1416,39 +1403,39 @@ export default function CoachScreen() {
       {chatHistory.length === 0 ? (
         <ScrollView style={S.emptyScroll} contentContainerStyle={S.emptyContent} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
           <Reveal distance={12} duration={520} style={S.emptyHero}>
-            <Text style={S.emptyEyebrow}>VYRN · LIVE INTELLIGENCE</Text>
-            <Text style={S.emptyTitle}>A smarter training day starts here.</Text>
+            <Text style={S.emptyEyebrow}>ASK YOUR COACH</Text>
+            <Text style={S.emptyTitle}>What are we working on today?</Text>
             <Text style={S.emptySubtitle}>
-              Your training context is ready. Ask for a plan, understand a signal or work through your next set with your coach.
+              Ask about your workout, exercise technique, strength progress or recovery. Your plan and training history stay in context.
             </Text>
           </Reveal>
           <View style={S.suggestionsHeading}>
             <View>
-              <Text style={S.suggestionsHeadingLabel}>YOUR COACHING STUDIO</Text>
-              <Text style={S.suggestionsSubheading}>Choose where to go deeper</Text>
+              <Text style={S.suggestionsHeadingLabel}>QUICK START</Text>
+              <Text style={S.suggestionsSubheading}>Useful starting points</Text>
             </View>
-            <View style={S.suggestionsCount}><Text style={S.suggestionsCountText}>11 TOPICS</Text></View>
+            <View style={S.suggestionsCount}><Text style={S.suggestionsCountText}>6 STARTERS</Text></View>
           </View>
           <View style={S.suggestions}>
-            {SUGGESTIONS.map((s, i) => (
-              <Reveal key={'suggestion-' + i} delay={i * 28} distance={9} style={S.suggestionReveal}>
-                <PressableScale
-                  style={[S.suggestion, { borderColor: alpha(s.color, 0.30) }]}
-                  onPress={() => sendMessage(s.prompt)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ask Coach: ${s.title}`}
-                >
-                  <View style={[S.suggestionIcon, { backgroundColor: alpha(s.color, 0.14), borderColor: alpha(s.color, 0.24) }]}>
-                    <Ionicons name={s.icon as any} size={19} color={s.color} />
-                  </View>
-                  <Text style={S.suggestionTitle} numberOfLines={2}>{s.title}</Text>
-                  <Text style={S.suggestionText} numberOfLines={2}>{s.description}</Text>
-                  <View style={S.suggestionArrow}>
-                    <Ionicons name="arrow-up-right-box" size={13} color={s.color} />
-                  </View>
-                </PressableScale>
-              </Reveal>
-            ))}
+            {SUGGESTIONS.slice(0, 6).map((suggestion, index) => {
+              const accent = index % 2 === 0 ? COLORS.primaryGreen : COLORS.primaryBlue;
+              return (
+                <Reveal key={`suggestion-${index}`} delay={index * 24} distance={7} style={S.suggestionReveal}>
+                  <PressableScale
+                    style={S.suggestion}
+                    onPress={() => sendMessage(suggestion.prompt)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ask Coach: ${suggestion.title}`}
+                  >
+                    <View style={[S.suggestionIcon, { backgroundColor: alpha(accent, 0.09), borderColor: alpha(accent, 0.24) }]}>
+                      <Ionicons name={suggestion.icon as any} size={17} color={accent} />
+                    </View>
+                    <Text style={S.suggestionTitle} numberOfLines={2}>{suggestion.title}</Text>
+                    <Text style={S.suggestionText} numberOfLines={2}>{suggestion.description}</Text>
+                  </PressableScale>
+                </Reveal>
+              );
+            })}
           </View>
         </ScrollView>
       ) : (
@@ -1484,30 +1471,25 @@ export default function CoachScreen() {
 
       {/* Input row */}
       <View style={[S.inputRow, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-        <LinearGradient
-          colors={[alpha(COLORS.coachCyan, 0.74), alpha(COLORS.coachPurple, 0.82), alpha(COLORS.coachCoral, 0.70)]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={S.inputGlowBorder}
-        >
+        <View style={S.inputGlowBorder}>
           <View style={S.inputField}>
-            <Ionicons name="sparkles" size={16} color={COLORS.coachLavender} />
+            <Ionicons name="chatbubble-ellipses-outline" size={16} color={COLORS.primaryBlue} />
             <TextInput
               style={S.input}
               value={input}
               onChangeText={setInput}
-              placeholder="Ask VYRN about training, food or recovery..."
-              placeholderTextColor={COLORS.textDim}
+              placeholder="Ask about a workout, movement or recovery..."
+              placeholderTextColor={COLORS.textSecondary}
               multiline
               maxLength={2000}
               onSubmitEditing={() => sendMessage()}
               blurOnSubmit={false}
-              keyboardAppearance="light"
-              selectionColor={COLORS.coachCyan}
+              keyboardAppearance="dark"
+              selectionColor={COLORS.primaryBlue}
               underlineColorAndroid="transparent"
             />
           </View>
-        </LinearGradient>
+        </View>
         <PressableScale
           style={[S.sendBtn, (!input.trim() || isStreaming || isEnrichingResponse) && S.sendBtnOff]}
           onPress={() => sendMessage()}
@@ -1515,14 +1497,7 @@ export default function CoachScreen() {
           accessibilityRole="button"
           accessibilityLabel="Send message to VYRN Coach"
         >
-          <LinearGradient
-            colors={input.trim() && !isStreaming && !isEnrichingResponse
-              ? [COLORS.coachCyan, COLORS.coachPurple, COLORS.coachCoral]
-              : [COLORS.cardElevated, COLORS.card]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
-          />
+
           <Ionicons
             name="arrow-up"
             size={19}
@@ -1537,12 +1512,10 @@ export default function CoachScreen() {
 // ─── Card styles (C) ──────────────────────────────────────────────────────────
 const C = StyleSheet.create({
   // Shell
-  shell:       { borderRadius: RADIUS.card, overflow: 'hidden', marginTop: 12, borderWidth: 1,
-                 shadowColor: COLORS.background, shadowOpacity: 0.14, shadowRadius: 14,
-                 shadowOffset: { width: 0, height: 6 }, elevation: 4 },
-  shellHeader: { flexDirection: 'row', alignItems: 'center', gap: 7,
-                 paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1 },
-  shellLabel: { fontFamily: FONTS.bold,  fontSize: 10, fontWeight: '700', letterSpacing: 1.6 },
+  shell:       { borderRadius: 18, overflow: 'hidden', marginTop: 12, borderWidth: 1 },
+  shellHeader: { flexDirection: 'row', alignItems: 'center', gap: 8,
+                 paddingHorizontal: 15, paddingVertical: 11, borderBottomWidth: 1 },
+  shellLabel: { fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1.25, color: COLORS.textSecondary },
 
   // Tips
   tipsBlock: { paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
@@ -1559,16 +1532,29 @@ const C = StyleSheet.create({
   metaItemText: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
   metaDivider:   { width: 1, height: 12, backgroundColor: 'rgba(255,255,255,0.10)' },
 
-  tableWrap:  { borderTopWidth: 1, borderTopColor: COLORS.border },
-  exRow:      { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
-  exHeaderRow:{ flexDirection: 'row', alignItems: 'center', gap: 12 },
-  tableRowAlt:{ backgroundColor: COLORS.backgroundTop },
-  exName: { fontFamily: FONTS.bold,  color: COLORS.text, fontSize: 14, fontWeight: '700', lineHeight: 18 },
-  exThumb:    { width: 56, height: 56, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  exFocus: { fontFamily: FONTS.regular,  color: COLORS.textMuted, fontSize: 11, marginTop: 3, fontStyle: 'italic' },
+  muscleFocus: { marginHorizontal: 14, marginBottom: 8, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.backgroundTop, paddingVertical: 5, paddingLeft: 12, paddingRight: 4, minHeight: 142, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  muscleFocusCopy: { flex: 1, minWidth: 0, gap: 5, paddingVertical: 9 },
+  muscleFocusEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.05 },
+  muscleFocusTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 19 },
+  muscleFocusSub: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
+  muscleTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, paddingTop: 2 },
+  muscleTag: { borderRadius: 8, borderWidth: 1, paddingHorizontal: 7, paddingVertical: 4 },
+  muscleTagPrimary: { borderColor: alpha(COLORS.primaryGreen, 0.28), backgroundColor: alpha(COLORS.primaryGreen, 0.06) },
+  muscleTagSecondary: { borderColor: alpha(COLORS.primaryBlue, 0.28), backgroundColor: alpha(COLORS.primaryBlue, 0.06) },
+  muscleTagText: { fontFamily: FONTS.semibold, fontSize: 9 },
+  muscleFigureWrap: { width: 126, height: 142, alignItems: 'center', justifyContent: 'center' },
+  muscleFigureFallback: { width: 120, height: 130, alignItems: 'center', justifyContent: 'center' },
+  tableWrap: { borderTopWidth: 1, borderTopColor: COLORS.border, marginTop: 2 },
+  exRow: { paddingHorizontal: 14, paddingVertical: 13, gap: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  exHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  tableRowAlt: { backgroundColor: 'transparent' },
+  exNumberBadge: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.primaryBlue, 0.08), borderWidth: 1, borderColor: alpha(COLORS.primaryBlue, 0.22) },
+  exNumberText: { color: COLORS.primaryBlue, fontFamily: FONTS.numericSemibold, fontSize: 12 },
+  exName: { fontFamily: FONTS.semibold, color: COLORS.text, fontSize: 14, fontWeight: '600', lineHeight: 19 },
+  exFocus: { fontFamily: FONTS.regular, color: COLORS.textSecondary, fontSize: 12, marginTop: 3 },
   exMetricRow: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 12, paddingVertical: 8,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: alpha(COLORS.text, 0.035),
+    borderRadius: 10, paddingVertical: 8,
   },
   exMetric: { flex: 1, alignItems: 'center', gap: 2 },
   exMetricValue: { fontFamily: FONTS.numericSemibold,  color: COLORS.text, fontSize: 13, fontWeight: '800' },
@@ -1641,74 +1627,40 @@ const S = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
 
   header: {
-    paddingHorizontal: 20, paddingBottom: 14,
+    paddingHorizontal: 18, paddingBottom: 12,
     backgroundColor: COLORS.background,
-    borderBottomWidth: 1, borderBottomColor: COLORS.border, gap: 13,
+    borderBottomWidth: 1, borderBottomColor: COLORS.border, gap: 10,
   },
-  headerTopRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerTitleCol: { flex: 1, minWidth: 0 },
-  headerTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  headerTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 21, fontWeight: '600', letterSpacing: -0.45 },
-  proBadge: {
-    backgroundColor: alpha(COLORS.coachPurple, 0.16), borderRadius: 7,
-    paddingHorizontal: 7, paddingVertical: 3, borderWidth: 1, borderColor: alpha(COLORS.coachCyan, 0.40),
-  },
-  proBadgeText: { color: COLORS.coachLavender, fontFamily: FONTS.bold, fontSize: 9, fontWeight: '800', letterSpacing: 0.85 },
-  headerSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, letterSpacing: 0.1, marginTop: 1 },
-  headerIcons: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  headerTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerTitleCol: { flex: 1, minWidth: 0, gap: 2 },
+  headerTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, fontWeight: '600', letterSpacing: -0.5 },
+  headerSub: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, letterSpacing: 0.05 },
+  headerIcons: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   notifDot: {
     position: 'absolute', top: -1, right: -1, width: 7, height: 7, borderRadius: 4,
     backgroundColor: COLORS.recoveryHigh, borderWidth: 1.5, borderColor: COLORS.background,
   },
   // Live training context stays secondary to the actual coaching actions.
-  briefCard: { minHeight: 38, paddingHorizontal: 12, paddingVertical: 8, marginTop: 2, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: alpha(COLORS.coachPurple, 0.10), borderRadius: 12, borderWidth: 1, borderColor: alpha(COLORS.coachPurple, 0.24) },
-  briefContextTitle: { fontFamily: FONTS.bold, color: COLORS.textMuted, fontSize: 10, letterSpacing: 0.8 },
-  briefDividerVertical: { width: 1, height: 15, backgroundColor: COLORS.border },
-  briefMetricInline: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10 },
+  briefCard: { minHeight: 36, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: alpha(COLORS.coachCyan, 0.055), borderRadius: 11, borderWidth: 1, borderColor: COLORS.border },
+  briefContextTitle: { fontFamily: FONTS.bold, color: COLORS.textSecondary, fontSize: 9, letterSpacing: 0.7 },
+  briefDividerVertical: { width: 1, height: 14, backgroundColor: COLORS.border },
+  briefMetricInline: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11 },
   dailyBriefCard: {
-    marginTop: 13, padding: 15, backgroundColor: COLORS.cardElevated,
-    borderRadius: 22, borderWidth: 1, borderColor: alpha(COLORS.coachPurple, 0.42),
-    gap: 11, overflow: 'hidden', position: 'relative',
-    shadowColor: COLORS.coachPurple, shadowOpacity: 0.20, shadowRadius: 22,
-    shadowOffset: { width: 0, height: 10 }, elevation: 7,
+    marginTop: 10, padding: 13, backgroundColor: COLORS.card,
+    borderRadius: 17, borderWidth: 1, borderColor: COLORS.border,
+    gap: 8, overflow: 'hidden',
   },
-  dailyBriefTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7 },
+  dailyBriefTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dailyBriefEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  dailyBriefLiveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.primaryGreen },
-  dailyBriefEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.15 },
-  dailyBriefStatus: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.65 },
-  dailyBriefHeroRow: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 120 },
-  dailyBriefHeroCopy: { flex: 1, minWidth: 0, gap: 8, paddingRight: 2 },
-  dailyBriefOrbWrap: { width: 118, height: 122, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
-  dailyBriefOrbFallback: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.coachPurple, 0.16), borderWidth: 1, borderColor: alpha(COLORS.coachCyan, 0.35) },
-  dailyBriefTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 23, lineHeight: 28, letterSpacing: -0.55 },
-  dailyBriefMessage: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
-  dailyBriefScheduleNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 12, backgroundColor: alpha(COLORS.recoveryMed, 0.08), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.2) },
-  dailyBriefScheduleNoticeText: { flex: 1, color: COLORS.recoveryMed, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  dailyBriefWhy: { gap: 4, paddingTop: 2 },
-  dailyBriefWhyLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.9 },
-  dailyBriefWhyText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  dailyBriefSchedule: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.backgroundTop, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 11, marginTop: 1 },
-  dailyBriefScheduleIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.primaryGreen, 0.12) },
-  dailyBriefScheduleLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.9 },
-  dailyBriefScheduleTime: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 14, marginTop: 2 },
-  dailyBriefScheduleNote: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 13, marginTop: 2 },
-  dailyBriefSetTime: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingTop: 7 },
-  dailyBriefSetTimeText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 10 },
-  dailyBriefExercises: { paddingTop: 3, gap: 7 },
-  dailyBriefExercisesTitle: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1, marginBottom: 1 },
-  dailyBriefExerciseRow: { minHeight: 35, flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: COLORS.border, paddingVertical: 5 },
-  dailyBriefExerciseIndex: { width: 25, height: 25, borderRadius: 8, backgroundColor: alpha(COLORS.primaryGreen, 0.10), alignItems: 'center', justifyContent: 'center' },
-  dailyBriefExerciseIndexText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 9 },
-  dailyBriefExerciseName: { color: COLORS.text, fontFamily: FONTS.medium, fontSize: 11, flex: 1 },
-  dailyBriefExerciseTarget: { color: COLORS.textSecondary, fontFamily: FONTS.numericSemibold, fontSize: 10 },
-  dailyBriefMoreExercises: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 9, paddingTop: 3 },
-  dailyBriefPlanNote: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  dailyBriefActions: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 3 },
-  dailyBriefPrimary: { flex: 1, minHeight: 44, borderRadius: 13, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 10, overflow: 'hidden' },
-  dailyBriefPrimaryText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, flex: 1 },
-  dailyBriefSecondary: { minWidth: 82, minHeight: 44, borderRadius: 13, backgroundColor: alpha(COLORS.coachCyan, 0.07), borderWidth: 1, borderColor: alpha(COLORS.coachCyan, 0.32), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 11 },
-  dailyBriefSecondaryText: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11 },
+  dailyBriefLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
+  dailyBriefEyebrow: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.1 },
+  dailyBriefStatus: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.35 },
+  dailyBriefTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 23, letterSpacing: -0.35 },
+  dailyBriefMessage: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17 },
+  dailyBriefFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 2 },
+  dailyBriefScheduleNote: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 14, flex: 1 },
+  dailyBriefPrimary: { minHeight: 36, borderRadius: 11, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 12 },
+  dailyBriefPrimaryText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11 },
   offlineBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: alpha(COLORS.recoveryMed, 0.10), paddingVertical: 9, paddingHorizontal: 16,
@@ -1717,28 +1669,26 @@ const S = StyleSheet.create({
   offlineBannerText: { fontFamily: FONTS.regular,  color: COLORS.recoveryMed, fontSize: 11, flex: 1, lineHeight: 16 },
 
   emptyScroll: { flex: 1 },
-  emptyContent: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24 },
-  emptyHero: { alignItems: 'flex-start', marginBottom: 22, paddingTop: 6 },
-  emptyEyebrow: { fontFamily: FONTS.bold, color: COLORS.coachCyan, fontSize: 9, fontWeight: '800', letterSpacing: 1.7, marginBottom: 9 },
-  emptyTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 33, fontWeight: '700', letterSpacing: -0.8, marginBottom: 8, maxWidth: 320 },
-  emptySubtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 19, maxWidth: 340 },
-  suggestionsHeading: { marginBottom: 13, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
-  suggestionsHeadingLabel: { fontFamily: FONTS.bold, color: COLORS.coachLavender, fontSize: 9, fontWeight: '800', letterSpacing: 1.35 },
-  suggestionsSubheading: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 17, marginTop: 4 },
-  suggestionsCount: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: alpha(COLORS.coachPurple, 0.34), backgroundColor: alpha(COLORS.coachPurple, 0.10) },
-  suggestionsCountText: { color: COLORS.coachLavender, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.8 },
-  suggestions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  emptyContent: { paddingHorizontal: 16, paddingTop: 15, paddingBottom: 16 },
+  emptyHero: { alignItems: 'flex-start', marginBottom: 13, paddingTop: 2 },
+  emptyEyebrow: { fontFamily: FONTS.bold, color: COLORS.primaryBlue, fontSize: 9, fontWeight: '800', letterSpacing: 1.25, marginBottom: 6 },
+  emptyTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 23, lineHeight: 28, fontWeight: '700', letterSpacing: -0.55, marginBottom: 5, maxWidth: 320 },
+  emptySubtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17, maxWidth: 340 },
+  suggestionsHeading: { marginBottom: 10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
+  suggestionsHeadingLabel: { fontFamily: FONTS.bold, color: COLORS.textSecondary, fontSize: 9, fontWeight: '800', letterSpacing: 1.05 },
+  suggestionsSubheading: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 15, marginTop: 3 },
+  suggestionsCount: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
+  suggestionsCountText: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.2 },
+  suggestions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
   suggestionReveal: { width: '48.5%' },
   suggestion: {
-    width: '100%', minHeight: 126, flexDirection: 'column', alignItems: 'flex-start',
-    gap: 8, backgroundColor: COLORS.card, borderRadius: 17, padding: 12,
+    width: '100%', minHeight: 98, flexDirection: 'column', alignItems: 'flex-start',
+    gap: 6, backgroundColor: COLORS.card, borderRadius: 14, padding: 10,
     borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden',
-    shadowColor: COLORS.coachPurple, shadowOpacity: 0.08, shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 }, elevation: 2,
   },
-  suggestionIcon: { width: 38, height: 38, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  suggestionTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 16 },
-  suggestionText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14, flex: 1 },
+  suggestionIcon: { width: 31, height: 31, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  suggestionTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 15 },
+  suggestionText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13, flex: 1 },
   suggestionArrow: { position: 'absolute', right: 10, top: 10, width: 23, height: 23, borderRadius: 8, backgroundColor: alpha(COLORS.text, 0.035), alignItems: 'center', justifyContent: 'center' },
 
   messageList: { padding: 16, paddingBottom: 12 },
@@ -1772,25 +1722,24 @@ const S = StyleSheet.create({
   thinkingText: { fontFamily: FONTS.regular,  color: COLORS.textMuted, fontSize: 13 },
 
   inputRow: {
-    flexDirection: 'row', alignItems: 'flex-end', gap: 10,
-    paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10,
-    backgroundColor: COLORS.background, borderTopWidth: 1, borderTopColor: alpha(COLORS.coachPurple, 0.22),
+    flexDirection: 'row', alignItems: 'flex-end', gap: 9,
+    paddingHorizontal: 14, paddingTop: 8, paddingBottom: 8,
+    backgroundColor: COLORS.background, borderTopWidth: 1, borderTopColor: COLORS.border,
   },
-  inputGlowBorder: { flex: 1, padding: 1.2, borderRadius: 18 },
+  inputGlowBorder: { flex: 1, padding: 1, borderRadius: 16, backgroundColor: COLORS.border },
   inputField: {
     minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 9,
-    backgroundColor: COLORS.inputBg, borderRadius: 17, paddingHorizontal: 12,
+    backgroundColor: COLORS.inputBg, borderRadius: 15, paddingHorizontal: 12,
   },
   input: {
     flex: 1, backgroundColor: 'transparent', borderRadius: 0,
-    paddingHorizontal: 0, paddingVertical: 11, color: COLORS.text,
-    fontFamily: FONTS.regular, fontSize: 13, maxHeight: 110,
+    paddingHorizontal: 0, paddingVertical: 10, color: COLORS.text,
+    fontFamily: FONTS.regular, fontSize: 14, maxHeight: 110,
   },
   sendBtn: {
-    width: 48, height: 48, borderRadius: 17,
-    backgroundColor: COLORS.coachPurple, alignItems: 'center', justifyContent: 'center',
-    overflow: 'hidden', shadowColor: COLORS.coachCyan, shadowOpacity: 0.22,
-    shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 5,
+    width: 46, height: 46, borderRadius: 15,
+    backgroundColor: COLORS.primaryGreen, alignItems: 'center', justifyContent: 'center',
+    overflow: 'hidden',
   },
-  sendBtnOff: { backgroundColor: COLORS.cardElevated, shadowOpacity: 0, elevation: 0 },
+  sendBtnOff: { backgroundColor: COLORS.cardElevated },
 });
