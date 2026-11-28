@@ -107,3 +107,78 @@ def test_performance_log_rejects_negative_weights_and_invalid_rpe():
             pass
         else:
             raise AssertionError("Invalid workout log unexpectedly passed validation")
+
+def test_nutrition_snapshot_accepts_only_structured_server_intake():
+    decision = StructuredDecision.model_validate({
+        "response_type": "nutrition_tip",
+        "coach_message": "I reviewed your logged food.",
+        "nutrition_today": {
+            "date": "2026-11-28",
+            "logged": True,
+            "consumed": {"calories": 450, "protein_g": 25, "carbs_g": 55, "fat_g": 12, "water_ml": 300},
+            "targets": {},
+            "remaining": {},
+        },
+    })
+    assert decision.nutrition_today is not None
+    assert decision.nutrition_today.consumed["protein_g"] == 25
+    assert decision.nutrition_today.targets == {}
+
+
+def test_weekly_summary_schema_distinguishes_unlogged_from_rest():
+    decision = StructuredDecision.model_validate({
+        "response_type": "weekly_summary",
+        "coach_message": "Here is your verified training week.",
+        "days": [
+            {"label": "Mon", "date": "2026-11-23", "trained": False, "rest": False, "status": "unlogged"},
+            {"label": "Tue", "date": "2026-11-24", "trained": False, "rest": True, "status": "rest"},
+        ],
+        "stats": {"sessions": 0},
+    })
+    assert decision.days[0].status == "unlogged"
+    assert decision.days[0].rest is False
+    assert decision.days[1].status == "rest"
+
+
+def test_weekly_summary_builder_uses_only_authenticated_workout_tool_rows():
+    from agents.coach_agent import _build_verified_weekly_summary
+    import json
+
+    result = _build_verified_weekly_summary({
+        "user_profile": {"timezone": "Asia/Kolkata"},
+        "agent_tool_context": [{
+            "tool": "get_recent_workouts",
+            "result": json.dumps({
+                "available": True,
+                "window_days": 7,
+                "sessions": [
+                    {"session_date": "2026-11-27", "status": "completed", "completed": True, "workout_type": "push", "total_volume_kg": 5000},
+                    {"session_date": "2026-11-25", "status": "completed", "completed": True, "workout_type": "rest", "total_volume_kg": 0},
+                    {"session_date": "2026-11-24", "status": "active", "completed": False, "workout_type": "legs", "total_volume_kg": 0},
+                ],
+            }),
+        }],
+    })
+
+    assert result is not None
+    assert result["stats"]["sessions"] == 1
+    assert result["stats"]["total_volume_kg"] == 5000
+    by_date = {day["date"]: day for day in result["days"]}
+    assert by_date["2026-11-27"]["status"] == "trained"
+    assert by_date["2026-11-25"]["status"] == "rest"
+    assert by_date["2026-11-24"]["status"] == "in_progress"
+    assert by_date["2026-11-23"]["status"] == "unlogged"
+
+
+def test_weekly_summary_builder_fails_closed_without_available_tool_data():
+    from agents.coach_agent import _build_verified_weekly_summary
+    import json
+
+    result = _build_verified_weekly_summary({
+        "user_profile": {"timezone": "Asia/Kolkata"},
+        "agent_tool_context": [{
+            "tool": "get_recent_workouts",
+            "result": json.dumps({"available": False, "message": "not available"}),
+        }],
+    })
+    assert result is None
