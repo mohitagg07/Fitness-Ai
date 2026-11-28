@@ -23,7 +23,8 @@ ACUTE_SAFETY_PHRASES = (
     "torn something", "injured badly", "can't move", "cannot move",
     "can't bear weight", "cannot bear weight", "loss of function",
     "visible deformity", "major swelling", "chest pain", "pain in my chest",
-    "shortness of breath", "difficulty breathing", "fainted", "passed out",
+    "shortness of breath", "difficulty breathing", "can't breathe", "cannot breathe",
+    "breathlessness", "fainted", "passed out",
 )
 
 PAIN_TERMS = (
@@ -31,7 +32,7 @@ PAIN_TERMS = (
     "injury", "injured", "strain", "swollen",
 )
 
-RECOVERY_SOreness_TERMS = ("sore", "soreness", "doms", "muscle soreness")
+RECOVERY_SORENESS_TERMS = ("sore", "soreness", "doms", "muscle soreness")
 
 BODY_PART_TERMS = (
     "shoulder", "knee", "back", "lower back", "upper back", "neck",
@@ -49,7 +50,8 @@ EXERCISE_TERMS = (
 FUTURE_OR_HYPOTHETICAL_CUES = (
     "will ", "going to ", "plan to ", "planning to ", "want to ",
     "can i ", "should i ", "could i ", "would i ", "what if ",
-    "next time", "try to ", "aim to ",
+    "next time", "next week", "tomorrow ", "next session", "try to ", "aim to ",
+    "i'll ", "i can ",
 )
 
 PAST_SET_CUES = (
@@ -125,7 +127,7 @@ def _detect_tags(text: str, is_set_log: bool) -> list[str]:
     injury = _has_any(text, PAIN_TERMS)
     if injury:
         tags.append("injury")
-    elif _has_any(text, RECOVERY_SOreness_TERMS):
+    elif _has_any(text, RECOVERY_SORENESS_TERMS):
         tags.append("recovery")
     if is_set_log:
         tags.append("set_log")
@@ -150,13 +152,19 @@ def _detect_tags(text: str, is_set_log: bool) -> list[str]:
     elif _has_any(text, (
         "nutrition", "protein", "calorie", "calories", "macros",
         "food log", "meal log", "what did i eat", "how much did i eat",
+        "i ate ", "i had ", "i drank ", "logged my meal",
     )):
         tags.append("nutrition_review")
 
-    if _has_any(text, (
+    asks_technique = _has_any(text, (
         "technique", "form", "how do i perform", "how to perform",
         "how should i do", "is my form", "movement pattern",
-    )):
+        "how do i do", "how to do",
+    ))
+    if asks_technique or (
+        _has_any(text, EXERCISE_TERMS)
+        and _has_any(text, ("how do i", "how to", "form check", "my form", "doing this right"))
+    ):
         tags.append("exercise_technique")
 
     if _has_any(text, (
@@ -238,7 +246,11 @@ def _missing_detail(primary_intent: str, text: str, profile: dict) -> dict | Non
     if primary_intent == "nutrition_plan":
         allergies = profile.get("allergies")
         restrictions = profile.get("food_restrictions")
-        if allergies is None and restrictions is None and not profile.get("onboarding_complete"):
+        allergy_or_diet_detail_in_message = _has_any(text, (
+            "allerg", "intoleran", "celiac", "gluten-free", "lactose intolerant",
+            "vegetarian", "vegan", "pescatarian", "no dairy", "no meat",
+        ))
+        if allergies is None and restrictions is None and not allergy_or_diet_detail_in_message:
             return {
                 "key": "dietary_safety",
                 "question": "Any food allergies or dietary restrictions I should account for?",
