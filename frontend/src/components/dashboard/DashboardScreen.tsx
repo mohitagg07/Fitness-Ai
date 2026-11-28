@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  Modal,
   RefreshControl,
   ScrollView,
   ImageBackground,
@@ -17,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../store';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useMissionSummary, useRefreshDashboard } from '../../hooks/useDashboardQueries';
-import { describeApiError, recoveryApi } from '../../utils/api';
+import { describeApiError, notificationsApi, recoveryApi } from '../../utils/api';
 import { COLORS, alpha, recoveryColor } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import ProfileAvatar from '../shared/ProfileAvatar';
@@ -161,6 +163,72 @@ export default function DashboardScreen() {
   const [recoveryCheckInVisible, setRecoveryCheckInVisible] = useState(false);
   const [savingRecoveryCheckIn, setSavingRecoveryCheckIn] = useState(false);
   const [existingRecoveryCheckIn, setExistingRecoveryCheckIn] = useState<RecoveryCheckInValues | null>(null);
+  const [notificationsVisible, setNotificationsVisible] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState<string | null>(null);
+
+  const loadNotifications = useCallback(async () => {
+    setNotificationsLoading(true);
+    setNotificationsError(null);
+    try {
+      const response = await notificationsApi.list(30);
+      const rows = Array.isArray(response.data?.notifications) ? response.data.notifications : [];
+      setNotifications(rows);
+      setUnreadNotifications(Number(response.data?.unread_count) || 0);
+    } catch (loadError) {
+      setNotificationsError(describeApiError(loadError).message);
+    } finally {
+      setNotificationsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
+
+  const openNotifications = () => {
+    setNotificationsVisible(true);
+    void loadNotifications();
+  };
+
+  const markAllNotificationsRead = async () => {
+    try {
+      await notificationsApi.markAllRead();
+      setNotifications((current) => current.map((item) => ({ ...item, read: true })));
+      setUnreadNotifications(0);
+      setNotificationsError(null);
+    } catch (readError) {
+      setNotificationsError(describeApiError(readError).message);
+    }
+  };
+
+  const openNotification = async (item: any) => {
+    if (!item?.read && item?.id) {
+      try {
+        await notificationsApi.markRead(String(item.id));
+        setNotifications((current) => current.map((row) => (
+          row.id === item.id ? { ...row, read: true } : row
+        )));
+        setUnreadNotifications((count) => Math.max(0, count - 1));
+      } catch (readError) {
+        setNotificationsError(describeApiError(readError).message);
+      }
+    }
+    setNotificationsVisible(false);
+    const cta = item?.cta || item?.data?.cta;
+    const internalRoutes = [
+      '/(tabs)/coach',
+      '/(tabs)/workout',
+      '/(tabs)/nutrition',
+      '/(tabs)/progress',
+      '/(tabs)/profile',
+    ];
+    if (typeof cta === 'string' && internalRoutes.includes(cta)) {
+      router.push(cta as any);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -203,9 +271,9 @@ export default function DashboardScreen() {
 
   const now = new Date();
   const dateLabel = new Intl.DateTimeFormat('en-IN', {
-    weekday: 'long',
+    weekday: 'short',
     day: 'numeric',
-    month: 'long',
+    month: 'short',
   }).format(now);
   const greeting = now.getHours() < 12
     ? 'Good morning'
@@ -282,28 +350,56 @@ export default function DashboardScreen() {
           />
         }
       >
-        <View style={styles.topline}>
-          <Logo size="lg" />
-          <ProfileAvatar size={44} onPress={() => router.push('/(tabs)/profile')} />
-        </View>
-        <View style={styles.pageHeading}>
-          <Text style={styles.brandName}>{greeting}, {firstName}.</Text>
-          <Text style={styles.dateLabel}>{dateLabel}</Text>
-        </View>
-
         <ImageBackground
           source={HOME_HERO_IMAGE}
           resizeMode="cover"
-          style={[styles.heroCard, { minHeight: responsive.width < 360 ? 326 : 344 }]}
+          style={[styles.heroCard, { minHeight: responsive.width < 360 ? 432 : 448 }]}
           imageStyle={styles.heroImage}
           accessibilityLabel="Athlete training with weights in a strength gym"
         >
           <LinearGradient
-            colors={['rgba(5,9,13,0.08)', 'rgba(5,9,13,0.36)', 'rgba(5,9,13,0.94)']}
-            locations={[0, 0.40, 1]}
+            colors={['rgba(5,9,13,0.74)', 'rgba(5,9,13,0.18)', 'rgba(5,9,13,0.90)']}
+            locations={[0, 0.48, 1]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFillObject}
           />
-          <View style={[styles.heroContent, { minHeight: responsive.width < 360 ? 326 : 344, padding: responsive.width < 360 ? 16 : 19 }]}>
+          <LinearGradient
+            colors={['rgba(5,9,13,0.52)', 'rgba(5,9,13,0.02)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={StyleSheet.absoluteFillObject}
+          />
+          <View style={[styles.heroContent, { minHeight: responsive.width < 360 ? 432 : 448, padding: responsive.width < 360 ? 16 : 19 }]}>
+            <View style={styles.topline}>
+              <Logo size="lg" />
+              <View style={styles.headerActions}>
+                <PressableScale
+                  style={styles.notificationButton}
+                  onPress={openNotifications}
+                  accessibilityRole="button"
+                  accessibilityLabel={unreadNotifications > 0 ? `Notifications, ${unreadNotifications} unread` : 'Notifications'}
+                >
+                  <Ionicons name="notifications-outline" size={20} color={COLORS.text} />
+                  {unreadNotifications > 0 ? <View style={styles.notificationUnreadDot} /> : null}
+                </PressableScale>
+                <ProfileAvatar size={44} onPress={() => router.push('/(tabs)/profile')} />
+              </View>
+            </View>
+
+            <View style={styles.heroGreeting}>
+              <Text style={styles.heroGreetingTitle}>{greeting},</Text>
+              <Text style={styles.heroGreetingName}>{firstName}</Text>
+              <View style={styles.heroGreetingMeta}>
+                <Ionicons name="calendar-outline" size={13} color={COLORS.textSecondary} />
+                <Text style={styles.heroGreetingMetaText}>{dateLabel}</Text>
+                <View style={styles.heroGreetingSeparator} />
+                <Text style={styles.heroGreetingMetaText}>
+                  {summary?.recovery?.action === 'rest' ? 'Recovery day' : workoutTitle || 'Training day'}
+                </Text>
+              </View>
+            </View>
+
             <View style={styles.heroTopline}>
               <View style={styles.heroEyebrow}>
                 <View style={styles.heroLiveDot} />
@@ -378,6 +474,13 @@ export default function DashboardScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Review today's training in Train"
               >
+                <LinearGradient
+                  colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={StyleSheet.absoluteFillObject}
+                  pointerEvents="none"
+                />
                 <Text style={styles.heroButtonText}>
                   {summary?.recovery?.action === 'pain_review'
                     ? 'Review Coach guidance'
@@ -589,6 +692,95 @@ export default function DashboardScreen() {
         onSave={saveRecoveryCheckIn}
         onClose={() => setRecoveryCheckInVisible(false)}
       />
+      <Modal
+        visible={notificationsVisible}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => setNotificationsVisible(false)}
+      >
+        <View style={styles.notificationBackdrop}>
+          <PressableScale
+            style={StyleSheet.absoluteFillObject}
+            onPress={() => setNotificationsVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close notifications"
+          />
+          <View style={styles.notificationSheet}>
+            <View style={styles.notificationSheetHandle} />
+            <View style={styles.notificationSheetHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.notificationSheetTitle}>Notifications</Text>
+                <Text style={styles.notificationSheetSubtitle}>
+                  {unreadNotifications > 0 ? `${unreadNotifications} unread updates` : 'You’re all caught up'}
+                </Text>
+              </View>
+              {unreadNotifications > 0 ? (
+                <PressableScale onPress={() => void markAllNotificationsRead()} style={styles.markAllButton}>
+                  <Text style={styles.markAllText}>Mark all read</Text>
+                </PressableScale>
+              ) : null}
+              <PressableScale
+                onPress={() => setNotificationsVisible(false)}
+                style={styles.notificationClose}
+                accessibilityRole="button"
+                accessibilityLabel="Close notifications"
+              >
+                <Ionicons name="close" size={19} color={COLORS.textSecondary} />
+              </PressableScale>
+            </View>
+            {notificationsLoading ? (
+              <View style={styles.notificationState}>
+                <ActivityIndicator color={COLORS.actionGradientStart} />
+                <Text style={styles.notificationStateText}>Checking your updates…</Text>
+              </View>
+            ) : notificationsError ? (
+              <View style={styles.notificationState}>
+                <Ionicons name="cloud-offline-outline" size={23} color={COLORS.textMuted} />
+                <Text style={styles.notificationStateText}>{notificationsError}</Text>
+                <PressableScale onPress={() => void loadNotifications()} style={styles.notificationRetry}>
+                  <Text style={styles.notificationRetryText}>Try again</Text>
+                </PressableScale>
+              </View>
+            ) : notifications.length === 0 ? (
+              <View style={styles.notificationState}>
+                <View style={styles.notificationEmptyIcon}>
+                  <Ionicons name="checkmark-done-outline" size={24} color={COLORS.actionGradientEnd} />
+                </View>
+                <Text style={styles.notificationEmptyTitle}>Nothing needs your attention.</Text>
+                <Text style={styles.notificationStateText}>Coach updates will appear here when there’s something useful to tell you.</Text>
+              </View>
+            ) : (
+              <ScrollView
+                style={styles.notificationList}
+                contentContainerStyle={{ paddingBottom: 18 }}
+                showsVerticalScrollIndicator={false}
+              >
+                {notifications.map((item, index) => (
+                  <PressableScale
+                    key={String(item.id || index)}
+                    style={[styles.notificationItem, !item.read && styles.notificationItemUnread]}
+                    onPress={() => void openNotification(item)}
+                    accessibilityRole="button"
+                  >
+                    <View style={[styles.notificationItemDot, item.read && styles.notificationItemDotRead]} />
+                    <View style={styles.notificationItemCopy}>
+                      <Text style={styles.notificationItemTitle}>{item.title || 'Coach update'}</Text>
+                      <Text style={styles.notificationItemBody}>{item.body || ''}</Text>
+                      <Text style={styles.notificationItemTime}>
+                        {item.created_at
+                          ? new Date(item.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+                          : 'Recent update'}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={15} color={COLORS.textMuted} />
+                  </PressableScale>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -601,9 +793,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 13,
-    minHeight: 42,
+    marginBottom: 14,
+    minHeight: 44,
   },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  notificationButton: {
+    width: 40, height: 40, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(5,11,16,0.52)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+  },
+  notificationUnreadDot: {
+    position: 'absolute', top: 7, right: 7, width: 8, height: 8,
+    borderRadius: 4, backgroundColor: COLORS.actionGradientStart,
+    borderWidth: 1, borderColor: COLORS.background,
+  },
+  heroGreeting: { marginBottom: 17, gap: 1, maxWidth: '76%' },
+  heroGreetingTitle: {
+    color: COLORS.text, fontFamily: FONTS.numericSemibold,
+    fontSize: 23, lineHeight: 28, letterSpacing: -0.55,
+  },
+  heroGreetingName: {
+    color: COLORS.actionGradientStart, fontFamily: FONTS.numericBold,
+    fontSize: 30, lineHeight: 35, letterSpacing: -0.7,
+  },
+  heroGreetingMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7 },
+  heroGreetingMetaText: { color: 'rgba(244,246,242,0.88)', fontFamily: FONTS.medium, fontSize: 10, lineHeight: 15 },
+  heroGreetingSeparator: { width: 3, height: 3, borderRadius: 2, backgroundColor: COLORS.actionGradientEnd, marginHorizontal: 2 },
   pageHeading: { marginBottom: 17, gap: 5 },
   brandName: {
     color: COLORS.text,
@@ -622,24 +838,32 @@ const styles = StyleSheet.create({
   greeting: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 },
   greetingSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
   heroCard: {
-    minHeight: 344,
-    borderRadius: 23,
+    minHeight: 448,
+    borderRadius: 25,
     overflow: 'hidden',
     backgroundColor: '#101922',
     marginBottom: 22,
     justifyContent: 'flex-end',
     borderWidth: 1,
-    borderColor: '#31404B',
+    borderColor: 'rgba(72,117,130,0.58)',
   },
-  heroImage: { borderRadius: 23 },
-  heroContent: { flex: 1, justifyContent: 'space-between', minHeight: 344 },
+  heroImage: { borderRadius: 25 },
+  heroContent: { flex: 1, justifyContent: 'space-between', minHeight: 448 },
   heroTopline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(4,8,12,0.72)', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)' },
   heroLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   heroEyebrowText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 10, letterSpacing: 1.15 },
   heroStatus: { backgroundColor: 'rgba(5,9,13,0.72)', borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)', paddingHorizontal: 10, paddingVertical: 7 },
   heroStatusText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 9, letterSpacing: 0.8 },
-  heroCopy: { marginTop: 18, paddingRight: 4 },
+  heroCopy: {
+    marginTop: 15,
+    padding: 13,
+    paddingRight: 14,
+    borderRadius: 17,
+    backgroundColor: 'rgba(3,9,13,0.42)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.13)',
+  },
   heroKicker: { fontFamily: FONTS.bold, color: COLORS.primaryGreen, fontSize: 11, letterSpacing: 1.55, marginBottom: 8 },
   heroTitle: { fontFamily: FONTS.numericBold, color: '#FFFFFF', fontSize: 30, lineHeight: 35, letterSpacing: -0.75, marginBottom: 7, maxWidth: '96%' },
   heroDescription: { fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.94)', fontSize: 13, lineHeight: 19, maxWidth: 340 },
@@ -652,8 +876,56 @@ const styles = StyleSheet.create({
   heroMetaLabel: { color: 'rgba(255,255,255,0.82)', fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7, marginBottom: 3 },
   heroMetaValue: { color: '#FFFFFF', fontFamily: FONTS.numericSemibold, fontSize: 13, lineHeight: 17 },
   heroMetaDivider: { width: 1, height: 28, backgroundColor: 'rgba(255,255,255,0.24)' },
-  heroButton: { minHeight: 48, borderRadius: 15, paddingHorizontal: 15, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroButton: {
+    minHeight: 49, borderRadius: 15, paddingHorizontal: 15,
+    backgroundColor: COLORS.cardElevated, overflow: 'hidden',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
   heroButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 12, letterSpacing: 0.1 },
+  notificationBackdrop: {
+    flex: 1, justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.62)',
+  },
+  notificationSheet: {
+    maxHeight: '78%', minHeight: 250,
+    backgroundColor: COLORS.backgroundTop,
+    borderTopLeftRadius: 26, borderTopRightRadius: 26,
+    borderWidth: 1, borderColor: COLORS.borderLight,
+    paddingHorizontal: 18, paddingTop: 10, paddingBottom: 24,
+  },
+  notificationSheetHandle: {
+    alignSelf: 'center', width: 38, height: 4, borderRadius: 3,
+    backgroundColor: COLORS.borderLight, marginBottom: 17,
+  },
+  notificationSheetHeader: {
+    flexDirection: 'row', alignItems: 'center', gap: 9,
+    paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: COLORS.border,
+  },
+  notificationSheetTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20 },
+  notificationSheetSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, marginTop: 3 },
+  markAllButton: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 10, backgroundColor: alpha(COLORS.actionGradientStart, 0.10) },
+  markAllText: { color: COLORS.actionGradientStart, fontFamily: FONTS.semibold, fontSize: 10 },
+  notificationClose: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: COLORS.cardElevated },
+  notificationState: { flex: 1, minHeight: 190, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 20 },
+  notificationStateText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17, textAlign: 'center' },
+  notificationRetry: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 11, backgroundColor: alpha(COLORS.actionGradientStart, 0.12) },
+  notificationRetryText: { color: COLORS.actionGradientStart, fontFamily: FONTS.bold, fontSize: 11 },
+  notificationEmptyIcon: { width: 48, height: 48, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.actionGradientEnd, 0.11), marginBottom: 2 },
+  notificationEmptyTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 13, textAlign: 'center' },
+  notificationList: { flexGrow: 0, marginTop: 2 },
+  notificationItem: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 11,
+    paddingVertical: 14, paddingHorizontal: 10,
+    borderBottomWidth: 1, borderBottomColor: COLORS.border,
+    borderRadius: 12,
+  },
+  notificationItemUnread: { backgroundColor: alpha(COLORS.actionGradientStart, 0.055) },
+  notificationItemDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.actionGradientStart, marginTop: 5 },
+  notificationItemDotRead: { backgroundColor: COLORS.borderLight },
+  notificationItemCopy: { flex: 1, gap: 4 },
+  notificationItemTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
+  notificationItemBody: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
+  notificationItemTime: { color: COLORS.textDim, fontFamily: FONTS.medium, fontSize: 9, marginTop: 2 },
   snapshotCaption: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 3 },
   snapshotLiveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   snapshotCaptionText: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.8 },

@@ -1,5 +1,8 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import { storage } from './storage';
+
+const isAndroidExpoGo = Platform.OS === 'android' && Constants.appOwnership === 'expo';
 
 export type WellnessReminderSettings = {
   hydration: boolean;
@@ -45,7 +48,7 @@ async function loadNotifications() {
 
 /** Ask for OS permission only in response to an explicit enable action. */
 export async function requestWellnessNotificationPermission(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
+  if (Platform.OS === 'web' || isAndroidExpoGo) return false;
   try {
     const Notifications = await loadNotifications();
     if (Platform.OS === 'android') {
@@ -67,7 +70,7 @@ export async function requestWellnessNotificationPermission(): Promise<boolean> 
 }
 
 export async function syncWellnessReminders(settings: WellnessReminderSettings): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web' || isAndroidExpoGo) return;
   const Notifications = await loadNotifications();
   const managedKinds = new Set([
     'wellness_hydration',

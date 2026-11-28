@@ -3,6 +3,7 @@ import {
   Alert, Platform, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { COLORS, alpha } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import PressableScale from '../ui/PressableScale';
@@ -21,6 +22,7 @@ export default function CoachRemindersCard() {
   const [settings, setSettings] = useState<WellnessReminderSettings>(DEFAULT_WELLNESS_REMINDERS);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
+  const androidExpoGo = Platform.OS === 'android' && Constants.appOwnership === 'expo';
 
   useEffect(() => {
     let cancelled = false;
@@ -94,14 +96,18 @@ export default function CoachRemindersCard() {
     }
   };
 
-  if (Platform.OS === 'web') {
+  if (Platform.OS === 'web' || androidExpoGo) {
     return (
       <View style={styles.card}>
         <View style={styles.heading}>
           <Ionicons name="notifications-outline" size={15} color={COLORS.primaryGreen} />
           <Text style={styles.headingText}>COACH REMINDERS</Text>
         </View>
-        <Text style={styles.note}>Scheduled wellness reminders are available in the iOS and Android app.</Text>
+        <Text style={styles.note}>
+          {androidExpoGo
+            ? 'This Android Expo Go runtime throws while loading its notifications module. Use a development build to test scheduled reminders and remote Coach alerts; the rest of the app works normally here.'
+            : 'Scheduled wellness reminders are available in the iOS and Android app.'}
+        </Text>
       </View>
     );
   }

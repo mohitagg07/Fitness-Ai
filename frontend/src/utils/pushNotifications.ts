@@ -109,6 +109,7 @@ export async function syncTrainingWindowReminders(
   schedule: Record<string, string> | null | undefined,
 ): Promise<void> {
   if (Platform.OS === 'web') return;
+  if (Platform.OS === 'android' && Constants.appOwnership === 'expo') return;
 
   try {
     const { Notifications } = await loadNativeModules();
@@ -190,6 +191,7 @@ export async function unregisterPushNotificationsAsync(): Promise<void> {
  */
 export function attachNotificationResponseHandler(): () => void {
   if (Platform.OS === 'web') return () => {};
+  if (Platform.OS === 'android' && Constants.appOwnership === 'expo') return () => {};
 
   let subscription: { remove: () => void } | null = null;
 
