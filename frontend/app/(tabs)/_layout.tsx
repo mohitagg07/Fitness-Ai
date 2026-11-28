@@ -3,6 +3,7 @@ import { Tabs, router } from 'expo-router';
 import { View, ActivityIndicator, StyleSheet, Animated, InteractionManager } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { storage } from '../../src/utils/storage';
 import { profileApi } from '../../src/utils/api';
 import { actions, useStore } from '../../src/store';
@@ -53,8 +54,8 @@ function TabBarIcon({
     const animation = Animated.spring(scale, {
       toValue: focused ? 1.05 : 1,
       useNativeDriver: true,
-      speed: 26,
-      bounciness: 4,
+      speed: 22,
+      bounciness: 5,
     });
     animation.start();
     return () => animation.stop();
@@ -226,6 +227,18 @@ export default function TabsLayout() {
     };
   }, []);
 
+  // Warm the workout screen after the first interaction settles. It keeps
+  // the heavy session editor off the first Home paint while avoiding a cold
+  // module parse the first time Train is opened.
+  useEffect(() => {
+    const task = InteractionManager.runAfterInteractions(() => {
+      void import('../../src/components/workout/WorkoutHUD').catch((error) => {
+        if (__DEV__) console.warn('[VYRN] Train screen prewarm skipped', error);
+      });
+    });
+    return () => task.cancel();
+  }, []);
+
   if (!authChecked) {
     return (
       <View style={styles.loading}>
@@ -254,7 +267,7 @@ export default function TabsLayout() {
           borderRadius: 0,
           paddingBottom: bottomInset,
           paddingTop: 7,
-          height: 74 + bottomInset,
+          height: 76 + bottomInset,
           elevation: 0,
           shadowOpacity: 0,
         },
@@ -263,11 +276,11 @@ export default function TabsLayout() {
         tabBarShowLabel: true,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
-          fontSize: 9,
+          fontSize: 10,
           fontWeight: '600',
           letterSpacing: 0,
-          marginTop: 2,
-          lineHeight: 11,
+          marginTop: 3,
+          lineHeight: 12,
         },
         tabBarItemStyle: {
           flex: 1,
@@ -282,6 +295,11 @@ export default function TabsLayout() {
         <Tabs.Screen
           key={tab.name}
           name={tab.name}
+          listeners={{
+            tabPress: () => {
+              Haptics.selectionAsync().catch(() => undefined);
+            },
+          }}
           options={{
             title: tab.title,
             // Keep every destination named so the six-section navigation
