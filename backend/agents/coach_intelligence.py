@@ -226,15 +226,21 @@ def _missing_detail(primary_intent: str, text: str, profile: dict) -> dict | Non
     if primary_intent == "workout_plan":
         location = _normalise(str(profile.get("gym_or_home") or ""))
         equipment = profile.get("equipment") or []
+        # A known home setup with no equipment is a safe bodyweight default;
+        # asking again would add friction without changing a safe prescription.
+        if location == "home" and not equipment:
+            return None
         if not equipment or location not in {"home", "gym", "hybrid"}:
             return {
                 "key": "training_setup",
                 "question": "What setup do you have for this session?",
                 "options": [
                     "Home — bodyweight only",
-                    "Home — dumbbells or bands",
+                    "Home — dumbbells only",
+                    "Resistance bands only",
                     "Full gym access",
                     "Machines and cables only",
+                    "Dumbbells only",
                 ],
                 "coach_message": "I already have your goal and training history. I just need to match the exercises to the equipment you can actually use today.",
                 "response_type": "chat",
@@ -303,22 +309,24 @@ def _intent_from_pending_question(decision: dict, metadata: dict) -> dict | None
 def _session_constraints_from_answer(question_key: str | None, answer: str) -> dict:
     text = _normalise(answer)
     if question_key in {"training_setup", "training_location", "available_equipment"}:
-        if _has_any(text, ("home bodyweight", "bodyweight only", "at home", "home workout", "no equipment")):
+        if _has_any(text, ("home bodyweight", "bodyweight only at home", "at home", "home workout", "no equipment")):
             return {"gym_or_home": "home", "equipment": [], "confirmed_for_session": True}
-        if _has_any(text, ("home dumbbell", "dumbbells", "resistance band", "bands")):
-            return {
-                "gym_or_home": "home",
-                "equipment": ["dumbbell", "resistance_bands"] if _has_any(text, ("band", "bands")) else ["dumbbell"],
-                "confirmed_for_session": True,
-            }
-        if _has_any(text, ("full gym", "at a gym", "gym access", "gym")):
+        if _has_any(text, ("home dumbbells only", "home dumbbell only", "dumbbells only at home")):
+            return {"gym_or_home": "home", "equipment": ["dumbbell"], "confirmed_for_session": True}
+        if _has_any(text, ("resistance bands only", "home bands only", "bands only")):
+            return {"gym_or_home": "home", "equipment": ["resistance_bands"], "confirmed_for_session": True}
+        if _has_any(text, ("full gym", "gym access", "at a gym")):
             return {
                 "gym_or_home": "gym",
                 "equipment": ["barbell", "dumbbell", "machine", "cable", "squat_rack", "pull_up_bar", "bench"],
                 "confirmed_for_session": True,
             }
-        if _has_any(text, ("machines and cables", "machines", "cables")):
+        if _has_any(text, ("machines and cables", "machines only", "cables only")):
             return {"gym_or_home": "gym", "equipment": ["machine", "cable"], "confirmed_for_session": True}
+        if _has_any(text, ("dumbbells only", "just dumbbells")):
+            return {"gym_or_home": None, "equipment": ["dumbbell"], "confirmed_for_session": True}
+        if _has_any(text, ("bodyweight only", "no equipment")):
+            return {"gym_or_home": None, "equipment": [], "confirmed_for_session": True}
     return {}
 
 
