@@ -1,4 +1,4 @@
-// VYRN — AI Coach Screen v3
+// VYRN — Vern Coach Screen v3
 // Full 7-card response system:
 //   workout_plan  → WorkoutCard   (exercise table + rest + intensity)
 //   live_set      → LiveSetCard   (set analysis + next action + insight)
@@ -1261,7 +1261,7 @@ export default function CoachScreen() {
       {item.role === 'assistant' && (
         <View style={S.roleLabelRow}>
           <Ionicons name="flash" size={10} color={COLORS.recoveryHigh} />
-          <Text style={S.roleLabel}>COACH</Text>
+          <Text style={S.roleLabel}>VERN</Text>
         </View>
       )}
       {item.role === 'assistant'
@@ -1292,7 +1292,7 @@ export default function CoachScreen() {
         <View style={S.headerTopRow}>
           <Logo size="md" />
           <View style={S.headerTitleCol}>
-            <Text style={S.headerTitle}>Coach</Text>
+            <Text style={S.headerTitle}>Vern Coach</Text>
             <Text style={S.headerSub}>Training · technique · recovery</Text>
           </View>
           <View style={S.headerIcons}>
@@ -1406,7 +1406,7 @@ export default function CoachScreen() {
       {chatHistory.length === 0 ? (
         <ScrollView style={S.emptyScroll} contentContainerStyle={S.emptyContent} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
           <Reveal distance={12} duration={520} style={S.emptyHero}>
-            <Text style={S.emptyEyebrow}>ASK YOUR COACH</Text>
+            <Text style={S.emptyEyebrow}>ASK VERN COACH</Text>
             <Text style={S.emptyTitle}>What are we working on today?</Text>
             <Text style={S.emptySubtitle}>
               Ask about your workout, exercise technique, strength progress or recovery. Your plan and training history stay in context.
