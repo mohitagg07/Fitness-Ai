@@ -471,9 +471,13 @@ function ProgramEvolutionCard() {
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: 16, marginBottom: 14,
-    backgroundColor: COLORS.card, borderRadius: 18,
-    padding: 18, borderWidth: 1, borderColor: COLORS.border,
+    marginHorizontal: 0,
+    marginBottom: 18,
+    backgroundColor: COLORS.card,
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 },
   label: { fontFamily: FONTS.bold, color: COLORS.strain, fontSize: 10, fontWeight: '800', letterSpacing: 1.5 },
