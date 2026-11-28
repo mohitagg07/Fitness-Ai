@@ -928,7 +928,7 @@ export default function CoachScreen() {
   // here since the backend doesn't return those as distinct scores.
   const [brief, setBrief] = useState<{ recoveryScore: number | null; cnsFatigue: number | null; message: string } | null>(null);
   const [todaysPrescription, setTodaysPrescription] = useState<any | null>(null);
-  const [trainingPlanLoaded, setTrainingPlanLoaded] = useState(false);
+
   const [savingCoachDraft, setSavingCoachDraft] = useState(false);
   const flatListRef = useRef<FlashListRef<any>>(null);
   // Selector form — see src/store/index.ts. CoachScreen needs chatHistory/
@@ -1006,7 +1006,6 @@ export default function CoachScreen() {
 
   useEffect(() => {
     let cancelled = false;
-    setTrainingPlanLoaded(false);
     trainingPlanApi.getActive()
       .then((response) => {
         if (cancelled) return;
@@ -1022,7 +1021,6 @@ export default function CoachScreen() {
         const singlePrescription = !Object.keys(schedule).length ? snapshot.workout || null : null;
         const prescription = workoutType === 'rest' ? null : (dayPrescription || singlePrescription);
         setTodaysPrescription(prescription);
-        setTrainingPlanLoaded(true);
 
         // Local reminders are rebuilt only from an approved weekly plan and
         // the athlete's selected time preference. The helper no-ops on web,
@@ -1041,8 +1039,7 @@ export default function CoachScreen() {
       .catch(() => {
         if (!cancelled) {
           setTodaysPrescription(null);
-          setTrainingPlanLoaded(true);
-        }
+          }
       });
     return () => { cancelled = true; };
   }, [missionSummary?.generated_at, missionSummary?.workout_today?.type, profile?.workout_time_preference]);
