@@ -349,8 +349,12 @@ def _recent_workout_proposal_reference(
             continue
         metadata = turn.get("metadata") if isinstance(turn.get("metadata"), dict) else {}
         decision = metadata.get("structured_decision") if isinstance(metadata.get("structured_decision"), dict) else {}
-        if decision.get("response_type") != "workout_plan":
+        if not decision:
             continue
+        # Do not resurrect a stale workout proposal after a later unrelated
+        # structured answer has moved the conversation to another topic.
+        if decision.get("response_type") != "workout_plan":
+            return None
         return {
             "primary_intent": "workout_plan",
             "intent_tags": ["workout_plan", "proposal_revision"],
