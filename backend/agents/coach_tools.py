@@ -189,6 +189,108 @@ def build_coach_tools(user_id: str, profile: dict | None = None) -> list[Structu
             logger.warning("Coach weight-trend tool unavailable (%s)", type(exc).__name__)
             return _unavailable("get_weight_trend")
 
+    def get_active_training_plan() -> str:
+        """Retrieve the athlete's current approved weekly plan and day-specific prescriptions.
+
+        Use before answering what to train today, building or revising a workout,
+        checking the current split, or avoiding duplicate sessions. Drafts are
+        never returned as active plans; only the approved current version counts.
+        """
+        try:
+            client = get_supabase()
+            plan_result = (
+                client.table("workout_plans")
+                .select("id, name, phase, weeks, schedule, current_version_id")
+                .eq("user_id", user_id)
+                .eq("is_active", True)
+                .order("created_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+            plans = plan_result.data or []
+            if not plans:
+                return _json({
+                    "available": True,
+                    "has_active_plan": False,
+                    "plan_state": "none",
+                    "message": "No active approved training plan is saved.",
+                })
+
+            plan = plans[0]
+            version_id = plan.get("current_version_id")
+            if not version_id:
+                return _json({
+                    "available": True,
+                    "has_active_plan": False,
+                    "plan_state": "missing_current_version",
+                    "message": "An active plan record exists, but it has no current approved version.",
+                })
+
+            version_result = (
+                client.table("workout_plan_versions")
+                .select("id, version_number, status, snapshot, approved_at")
+                .eq("id", version_id)
+                .eq("plan_id", plan["id"])
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+            versions = version_result.data or []
+            if not versions or versions[0].get("status") != "approved":
+                return _json({
+                    "available": True,
+                    "has_active_plan": False,
+                    "plan_state": "version_not_approved",
+                    "message": "The current plan version is not approved, so it must not be treated as the athlete's active plan.",
+                })
+
+            version = versions[0]
+            snapshot = version.get("snapshot") if isinstance(version.get("snapshot"), dict) else {}
+            schedule = snapshot.get("schedule") if isinstance(snapshot.get("schedule"), dict) else plan.get("schedule") or {}
+            raw_days = snapshot.get("workouts_by_day")
+            workouts_by_day = {}
+            if isinstance(raw_days, dict):
+                for day, workout in list(raw_days.items())[:7]:
+                    day_key = str(day).strip().lower()
+                    if day_key not in {"mon", "tue", "wed", "thu", "fri", "sat", "sun"} or not isinstance(workout, dict):
+                        continue
+                    exercises = []
+                    for item in (workout.get("exercises") or [])[:12]:
+                        if not isinstance(item, dict):
+                            continue
+                        exercises.append({
+                            key: item.get(key)
+                            for key in ("name", "sets", "reps", "weight", "rest", "focus")
+                            if item.get(key) is not None
+                        })
+                    workouts_by_day[day_key] = {
+                        "label": str(workout.get("label") or day_key.upper())[:80],
+                        "workout_type": str(workout.get("workout_type") or schedule.get(day_key) or "unknown")[:40],
+                        "warmup_notes": str(workout.get("warmup_notes") or "")[:400],
+                        "cooldown_notes": str(workout.get("cooldown_notes") or "")[:400],
+                        "exercises": exercises,
+                    }
+
+            return _json({
+                "available": True,
+                "has_active_plan": True,
+                "plan_state": "approved",
+                "name": str(snapshot.get("name") or plan.get("name") or "Training plan")[:120],
+                "phase": str(snapshot.get("phase") or plan.get("phase") or "")[:80],
+                "weeks": snapshot.get("weeks") or plan.get("weeks"),
+                "version_number": version.get("version_number"),
+                "approved_at": version.get("approved_at"),
+                "schedule": {
+                    str(day).strip().lower(): str(kind).strip().lower()
+                    for day, kind in schedule.items()
+                    if str(day).strip().lower() in {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
+                },
+                "workouts_by_day": workouts_by_day,
+            })
+        except Exception as exc:
+            logger.warning("Coach active-plan tool unavailable (%s)", type(exc).__name__)
+            return _unavailable("get_active_training_plan")
+
     def get_profile_constraints() -> str:
         """Retrieve relevant saved profile constraints for workout or meal planning.
 
@@ -264,6 +366,11 @@ def build_coach_tools(user_id: str, profile: dict | None = None) -> list[Structu
             get_profile_constraints,
             name="get_profile_constraints",
             description=get_profile_constraints.__doc__ or "",
+        ),
+        StructuredTool.from_function(
+            get_active_training_plan,
+            name="get_active_training_plan",
+            description=get_active_training_plan.__doc__ or "",
         ),
         StructuredTool.from_function(
             search_fitness_evidence,
