@@ -99,7 +99,10 @@ async def chat(
             payload.session_id,
             "assistant",
             result["reply"],
-            {"structured_decision": result.get("structured_decision")},
+            {
+                "structured_decision": result.get("structured_decision"),
+                "coach_intelligence": result.get("coach_intelligence"),
+            },
         )
 
         # Do not promote generated workouts here. Coach recommendations are
@@ -307,7 +310,17 @@ async def regenerate_workout(
     try:
         await asyncio.to_thread(save_conversation_message, user_id, None, "user", regenerate_prompt)
         await asyncio.to_thread(upsert_agent_state, user_id, result["updated_agent_state"])
-        await asyncio.to_thread(save_conversation_message, user_id, None, "assistant", result["reply"])
+        await asyncio.to_thread(
+            save_conversation_message,
+            user_id,
+            None,
+            "assistant",
+            result["reply"],
+            {
+                "structured_decision": result.get("structured_decision"),
+                "coach_intelligence": result.get("coach_intelligence"),
+            },
+        )
         await asyncio.to_thread(_log_timeline_event, user_id, "workout_generated", "Workout regenerated")
         # Regeneration returns a proposal; it does not activate a plan.
     except Exception as e:
