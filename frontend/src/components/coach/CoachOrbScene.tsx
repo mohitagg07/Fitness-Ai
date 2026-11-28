@@ -18,13 +18,12 @@ type SceneProps = {
   style?: ViewStyle;
 };
 
-function OrbModel({ reduceMotion }: { reduceMotion: boolean }) {
+function OrbModel() {
   const group = useRef<Group>(null);
   const core = useRef<Mesh>(null);
   const satellite = useRef<Group>(null);
 
   useFrame((state, delta) => {
-    if (reduceMotion) return;
     if (group.current) {
       group.current.rotation.y += delta * 0.22;
       group.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.28) * 0.075;
@@ -121,6 +120,14 @@ export default function CoachOrbScene({ size = 118, style }: SceneProps) {
   const reduceMotion = useReducedMotion();
   const [ready, setReady] = useState(false);
 
+  if (reduceMotion) {
+    return (
+      <View style={[styles.container, { width: size, height: size }, style]}>
+        <StaticOrbFallback size={size} />
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { width: size, height: size }, style]}>
       <SceneBoundary fallback={<StaticOrbFallback size={size} />}>
@@ -134,7 +141,7 @@ export default function CoachOrbScene({ size = 118, style }: SceneProps) {
           }}
         >
           <Suspense fallback={null}>
-            <OrbModel reduceMotion={reduceMotion} />
+            <OrbModel />
           </Suspense>
         </Canvas>
         {!ready && (
