@@ -247,7 +247,8 @@ export default function TabsLayout() {
     );
   }
 
-  const bottomInset = Math.max(insets.bottom, 4);
+  const bottomInset = Math.max(insets.bottom, 8);
+  const compactTabBar = insets.bottom < 8;
 
   return (
     <Tabs
@@ -266,8 +267,8 @@ export default function TabsLayout() {
           borderBottomWidth: 0,
           borderRadius: 0,
           paddingBottom: bottomInset,
-          paddingTop: 7,
-          height: 76 + bottomInset,
+          paddingTop: compactTabBar ? 5 : 7,
+          height: (compactTabBar ? 66 : 70) + bottomInset,
           elevation: 0,
           shadowOpacity: 0,
         },
@@ -279,8 +280,8 @@ export default function TabsLayout() {
           fontSize: 10,
           fontWeight: '600',
           letterSpacing: 0,
-          marginTop: 3,
-          lineHeight: 12,
+          marginTop: 2,
+          lineHeight: 13,
         },
         tabBarItemStyle: {
           flex: 1,
@@ -327,15 +328,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   icon: {
-    width: 36,
-    height: 29,
+    width: 34,
+    height: 27,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 11,
   },
   activeIcon: {
-    width: 36,
-    height: 29,
+    width: 34,
+    height: 27,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 11,
