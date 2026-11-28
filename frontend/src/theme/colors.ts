@@ -39,6 +39,9 @@ export const COLORS = {
   // VYRN action accent.
   primaryGreen:   '#B7F34A',
   primaryBlue:    '#23BFEA',
+  // Primary action gradient sampled from the original emblem palette.
+  actionGradientStart: '#B7F34A',
+  actionGradientEnd:   '#23BFEA',
 
   // Coach intelligence.
   // Coach UI uses the same lime-to-cyan identity as the VYRN emblem.
