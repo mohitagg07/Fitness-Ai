@@ -310,6 +310,10 @@ def retrieve_guardrails_node(state: WorkoutGraphState) -> WorkoutGraphState:
         state["fitness_knowledge"] = []
         return state
 
+    # The approved plan and current profile are checked before asking about
+    # equipment, so a saved split does not trigger unnecessary onboarding.
+    state["coach_intelligence"] = _ensure_workout_setup_follow_up(state)
+
     profile = state.get("user_profile", {})
     injuries = profile.get("injuries") or []
 
@@ -615,6 +619,91 @@ def _assemble_nutrition_snapshot(
         "targets": {},
         "remaining": {},
     }, False
+
+
+def _ensure_workout_setup_follow_up(state: WorkoutGraphState) -> dict:
+    """Ask about equipment only after checking profile and the approved plan."""
+    intent = state.get("coach_intelligence") or {}
+    if intent.get("primary_intent") != "workout_plan" or intent.get("required_follow_up"):
+        return intent
+
+    session = intent.get("session_constraints") or {}
+    if session.get("confirmed_for_session"):
+        return intent
+
+    profile = state.get("user_profile") or {}
+    location = str(profile.get("gym_or_home") or "").strip().lower()
+    equipment = profile.get("equipment") or []
+
+    # A saved home profile with no equipment is a safe bodyweight default.
+    if equipment or location == "home":
+        return intent
+
+    # An approved plan was already checked with current equipment and injury
+    # restrictions at approval time. Do not ask the athlete to repeat it.
+    active_plan_checked = False
+    has_approved_plan = False
+    for finding in state.get("agent_tool_context") or []:
+        if not isinstance(finding, dict) or finding.get("tool") != "get_active_training_plan":
+            continue
+        try:
+            payload = json.loads(str(finding.get("result") or "{}"))
+        except Exception:
+            continue
+        if payload.get("available") is True:
+            active_plan_checked = True
+            has_approved_plan = (
+                payload.get("has_active_plan") is True
+                and payload.get("plan_state") == "approved"
+            )
+            break
+
+    if has_approved_plan:
+        return intent
+
+    # No usable approved plan and no equipment details: one targeted question.
+    if location == "gym":
+        question = {
+            "key": "available_equipment",
+            "question": "Which equipment can you use at that gym?",
+            "options": [
+                "Full gym equipment",
+                "Machines and cables only",
+                "Dumbbells only",
+                "Barbell and rack",
+            ],
+            "coach_message": (
+                "I checked your saved plan and profile. There isn't a usable "
+                "approved setup on file, so I need to confirm the equipment "
+                "before selecting exercises."
+            ),
+            "response_type": "chat",
+        }
+    else:
+        question = {
+            "key": "training_setup",
+            "question": "What setup do you have for this session?",
+            "options": [
+                "Home — bodyweight only",
+                "Home — dumbbells only",
+                "Resistance bands only",
+                "Full gym access",
+                "Machines and cables only",
+                "Dumbbells only",
+            ],
+            "coach_message": (
+                "I checked your saved plan and profile. I just need to match "
+                "the session to equipment you can actually use."
+            ),
+            "response_type": "chat",
+        }
+
+    intent = dict(intent)
+    intent["required_follow_up"] = question
+    intent["follow_up_required"] = True
+    intent["setup_lookup_completed"] = active_plan_checked
+    state["coach_intelligence"] = intent
+    return intent
 
 
 def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
