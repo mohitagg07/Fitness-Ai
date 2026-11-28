@@ -25,7 +25,6 @@ import { COLORS, alpha, recoveryColor } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import ProfileAvatar from '../shared/ProfileAvatar';
 import Logo from '../shared/Logo';
-import AmbientGlow from '../shared/AmbientGlow';
 import PressableScale from '../ui/PressableScale';
 import RecoveryCheckInModal, { RecoveryCheckInValues } from './RecoveryCheckInModal';
 import ProgramEvolutionCard from './ProgramEvolutionCard';
@@ -127,25 +126,17 @@ function QuickAction({
   onPress: () => void;
 }) {
   return (
-    <PressableScale style={styles.quickAction} onPress={onPress}>
-      <LinearGradient
-        colors={[alpha(accent, 0.26), alpha(accent, 0.055)]}
-        start={{ x: 0.08, y: 0.05 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.quickIcon, { borderColor: alpha(accent, 0.38) }]}
-      >
-        <Ionicons name={icon} size={21} color={accent} />
-      </LinearGradient>
+    <PressableScale style={styles.quickAction} onPress={onPress} accessibilityRole="button">
+      <View style={[styles.quickIcon, { backgroundColor: alpha(accent, 0.13) }]}>
+        <Ionicons name={icon} size={20} color={accent} />
+      </View>
       <View style={styles.quickCopy}>
-        <Text style={styles.quickTitle}>{title}</Text>
-        <Text style={styles.quickSubtitle}>{subtitle}</Text>
+        <Text style={styles.quickTitle} numberOfLines={1}>{title}</Text>
+        <Text style={styles.quickSubtitle} numberOfLines={2}>{subtitle}</Text>
       </View>
-      <View style={styles.quickArrow}>
-        <Ionicons name="arrow-up-right-box" size={16} color={COLORS.textSecondary} />
-      </View>
+      <Ionicons name="chevron-forward" size={15} color={COLORS.textMuted} />
     </PressableScale>
   );
-
 }
 
 export default function DashboardScreen() {
@@ -345,7 +336,6 @@ export default function DashboardScreen() {
 
   return (
     <View style={styles.root}>
-      <AmbientGlow variant="recovery" recoveryScore0to100={score ?? undefined} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
@@ -387,16 +377,10 @@ export default function DashboardScreen() {
             />
           </View>
           <LinearGradient
-            colors={['rgba(5,9,13,0.74)', 'rgba(5,9,13,0.18)', 'rgba(5,9,13,0.90)']}
+            colors={['rgba(5,9,13,0.48)', 'rgba(5,9,13,0.16)', 'rgba(5,9,13,0.84)']}
             locations={[0, 0.48, 1]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
-          />
-          <LinearGradient
-            colors={['rgba(5,9,13,0.52)', 'rgba(5,9,13,0.02)']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
             style={StyleSheet.absoluteFillObject}
           />
           <View style={[styles.heroContent, { minHeight: responsive.width < 360 ? 432 : 448, padding: responsive.width < 360 ? 16 : 19 }]}>
@@ -503,13 +487,6 @@ export default function DashboardScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Review today's training in Train"
               >
-                <LinearGradient
-                  colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={StyleSheet.absoluteFillObject}
-                  pointerEvents="none"
-                />
                 <Text style={styles.heroButtonText}>
                   {summary?.recovery?.action === 'pain_review'
                     ? 'Review Coach guidance'
@@ -591,7 +568,14 @@ export default function DashboardScreen() {
         ) : null}
 
         {summary?.last_completed_session ? (
-          <View style={styles.lastSessionCard}>
+          <>
+            <View style={styles.sectionHeading}>
+              <View>
+                <Text style={styles.sectionEyebrow}>TRAINING CONTINUITY</Text>
+                <Text style={styles.sectionTitle}>Your last session</Text>
+              </View>
+            </View>
+            <View style={styles.lastSessionCard}>
             <View style={styles.lastSessionTop}>
               <View style={styles.lastSessionIcon}>
                 <Ionicons name="barbell-outline" size={17} color={COLORS.primaryGreen} />
@@ -665,52 +649,69 @@ export default function DashboardScreen() {
                 </Text>
               </View>
             ) : null}
-          </View>
+            </View>
+          </>
         ) : null}
 
         <View style={styles.sectionHeading}>
           <View>
             <Text style={styles.sectionEyebrow}>QUICK ACTIONS</Text>
-            <Text style={styles.sectionTitle}>Keep your day moving</Text>
+            <Text style={styles.sectionTitle}>The essentials, one tap away</Text>
           </View>
         </View>
         <View style={styles.quickActions}>
           <QuickAction
+            icon="barbell-outline"
+            title={summary?.recovery?.action === 'rest' ? 'Recovery' : 'Train'}
+            subtitle={summary?.recovery?.action === 'rest' ? 'View today’s guidance' : 'Open your session'}
+            accent={COLORS.primaryGreen}
+            onPress={() => router.push(
+              summary?.recovery?.action === 'rest' || summary?.recovery?.action === 'pain_review'
+                ? '/(tabs)/coach'
+                : '/(tabs)/workout'
+            )}
+          />
+          <QuickAction
             icon="nutrition-outline"
-            title="Log food"
-            subtitle="Update today's nutrition"
+            title="Food"
+            subtitle="Log a meal"
             accent={COLORS.carbs}
             onPress={() => router.push({ pathname: '/(tabs)/nutrition', params: { openLog: '1' } } as any)}
           />
           <QuickAction
-            icon="stats-chart-outline"
-            title="See progress"
-            subtitle="Body, strength and trends"
-            accent={COLORS.strain}
-            onPress={() => router.push('/(tabs)/progress')}
+            icon="heart-outline"
+            title="Check-in"
+            subtitle="Log recovery"
+            accent={COLORS.recoveryHigh}
+            onPress={() => setRecoveryCheckInVisible(true)}
           />
         </View>
 
-        {coachMessage ? (
-          <PressableScale
-            style={styles.coachPanel}
-            onPress={() => router.push('/(tabs)/coach')}
-            accessibilityRole="button"
-            accessibilityLabel="Open the personal coach"
-          >
-            <View style={styles.coachPanelTop}>
-              <View style={styles.coachIcon}>
-                <Ionicons name="sparkles" size={17} color={COLORS.coachPurple} />
-              </View>
-              <Text style={styles.coachLabel}>COACH'S READ ON TODAY</Text>
-              <Ionicons name="arrow-up-right-box" size={16} color={COLORS.coachPurple} />
+        <PressableScale
+          style={styles.coachPanel}
+          onPress={() => router.push('/(tabs)/coach')}
+          accessibilityRole="button"
+          accessibilityLabel="Open Vern Coach"
+        >
+          <View style={styles.coachPanelTop}>
+            <View style={styles.coachIcon}>
+              <Ionicons name="sparkles" size={17} color={COLORS.primaryGreen} />
             </View>
-            <Text style={styles.coachMessage} numberOfLines={3}>{coachMessage}</Text>
-            {summary?.proactive_brief?.why_summary ? (
-              <Text style={styles.coachReason} numberOfLines={2}>{summary.proactive_brief.why_summary}</Text>
-            ) : null}
-          </PressableScale>
-        ) : null}
+            <Text style={styles.coachLabel}>Vern Coach</Text>
+            <View style={styles.coachAction}>
+              <Text style={styles.coachActionText}>OPEN</Text>
+              <Ionicons name="arrow-up-right" size={15} color={COLORS.primaryGreen} />
+            </View>
+          </View>
+          <Text style={styles.coachMessage} numberOfLines={3}>
+            {coachMessage || (score === null
+              ? 'Your training baseline is taking shape. Log a session and a recovery check-in to make my guidance more personal.'
+              : `${readinessHeadline}. Your current readiness is ${Math.round(score)} out of 100.`)}
+          </Text>
+          {summary?.proactive_brief?.why_summary ? (
+            <Text style={styles.coachReason} numberOfLines={2}>{summary.proactive_brief.why_summary}</Text>
+          ) : null}
+        </PressableScale>
 
         <ProgramEvolutionCard />
       </ScrollView>
@@ -829,8 +830,8 @@ const styles = StyleSheet.create({
   notificationButton: {
     width: 40, height: 40, borderRadius: 14,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(5,11,16,0.52)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: COLORS.cardElevated,
+    borderWidth: 1, borderColor: COLORS.border,
   },
   notificationUnreadDot: {
     position: 'absolute', top: 7, right: 7, width: 8, height: 8,
@@ -874,29 +875,21 @@ const styles = StyleSheet.create({
     marginBottom: 22,
     justifyContent: 'flex-end',
     borderWidth: 1,
-    borderColor: 'rgba(72,117,130,0.58)',
+    borderColor: COLORS.border,
   },
   heroImage: { borderRadius: 25 },
   heroContent: { flex: 1, justifyContent: 'space-between', minHeight: 448 },
   heroTopline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(4,8,12,0.72)', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)' },
+  heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 4 },
   heroLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   heroEyebrowText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 10, letterSpacing: 1.15 },
-  heroStatus: { backgroundColor: 'rgba(5,9,13,0.72)', borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)', paddingHorizontal: 10, paddingVertical: 7 },
+  heroStatus: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 4 },
   heroStatusText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 9, letterSpacing: 0.8 },
-  heroCopy: {
-    marginTop: 15,
-    padding: 13,
-    paddingRight: 14,
-    borderRadius: 17,
-    backgroundColor: 'rgba(3,9,13,0.42)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.13)',
-  },
+  heroCopy: { marginTop: 10, padding: 0, backgroundColor: 'transparent' },
   heroKicker: { fontFamily: FONTS.bold, color: COLORS.primaryGreen, fontSize: 11, letterSpacing: 1.55, marginBottom: 8 },
   heroTitle: { fontFamily: FONTS.numericBold, color: '#FFFFFF', fontSize: 30, lineHeight: 35, letterSpacing: -0.75, marginBottom: 7, maxWidth: '96%' },
   heroDescription: { fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.94)', fontSize: 13, lineHeight: 19, maxWidth: 340 },
-  heroScheduleNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 9, marginTop: 11, borderRadius: 11, backgroundColor: 'rgba(5,9,13,0.66)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  heroScheduleNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 9, marginTop: 11, borderRadius: 10, backgroundColor: '#16201F' },
   heroScheduleNoticeText: { flex: 1, color: 'rgba(255,255,255,0.88)', fontFamily: FONTS.regular, fontSize: 9, lineHeight: 14 },
   heroFooter: { gap: 10, paddingTop: 15 },
   heroMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
@@ -906,8 +899,8 @@ const styles = StyleSheet.create({
   heroMetaValue: { color: '#FFFFFF', fontFamily: FONTS.numericSemibold, fontSize: 13, lineHeight: 17 },
   heroMetaDivider: { width: 1, height: 28, backgroundColor: 'rgba(255,255,255,0.24)' },
   heroButton: {
-    minHeight: 49, borderRadius: 15, paddingHorizontal: 15,
-    backgroundColor: COLORS.cardElevated, overflow: 'hidden',
+    minHeight: 49, borderRadius: 14, paddingHorizontal: 15,
+    backgroundColor: COLORS.primaryGreen, overflow: 'hidden',
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   heroButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 12, letterSpacing: 0.1 },
@@ -958,7 +951,7 @@ const styles = StyleSheet.create({
   snapshotCaption: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 3 },
   snapshotLiveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   snapshotCaptionText: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.8 },
-  snapshotPanel: { flexDirection: 'row', alignItems: 'center', minHeight: 116, borderRadius: 22, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, paddingHorizontal: 7, paddingVertical: 13, marginBottom: 25 },
+  snapshotPanel: { flexDirection: 'row', alignItems: 'center', minHeight: 108, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, paddingHorizontal: 7, paddingVertical: 12, marginBottom: 22 },
   estimatedTargetsNotice: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: -14, marginBottom: 20, padding: 11, borderRadius: 14, backgroundColor: alpha(COLORS.recoveryMed, 0.08), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.22) },
   estimatedTargetsText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
   estimatedTargetsAction: { color: COLORS.recoveryMed, fontFamily: FONTS.semibold, fontSize: 10, marginTop: 4 },
@@ -968,7 +961,7 @@ const styles = StyleSheet.create({
   snapshotLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.65 },
   snapshotDivider: { width: 1, height: 48, backgroundColor: COLORS.border },
   coachReason: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15, marginTop: 9 },
-  lastSessionCard: { marginBottom: 23, padding: 15, borderRadius: 22, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.borderLight, gap: 12 },
+  lastSessionCard: { marginBottom: 22, padding: 15, borderRadius: 18, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, gap: 12 },
   lastSessionTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   lastSessionIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.primaryGreen, 0.12), borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.2) },
   lastSessionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1 },
@@ -1041,7 +1034,7 @@ const styles = StyleSheet.create({
   dialOutOf: { color: COLORS.textMuted, fontFamily: FONTS.semibold, fontSize: 10, letterSpacing: 0.5, marginTop: -1 },
   sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },
   sectionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.35 },
-  sectionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 21, lineHeight: 27, letterSpacing: -0.4, marginTop: 3 },
+  sectionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.35, marginTop: 3 },
   rescheduledLabel: { color: COLORS.warning, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8, marginBottom: 5 },
   trainingPanel: {
     flexDirection: 'row',
@@ -1080,19 +1073,19 @@ const styles = StyleSheet.create({
     marginBottom: 25,
   },
   primaryButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 13, letterSpacing: 0.15 },
-  coachPanel: { borderRadius: 23, padding: 17, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, marginBottom: 18 },
+  coachPanel: { borderRadius: 18, padding: 16, backgroundColor: '#102018', borderWidth: 1, borderColor: '#294634', borderLeftWidth: 3, borderLeftColor: COLORS.primaryGreen, marginBottom: 18 },
   coachPanelTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  coachIcon: { width: 30, height: 30, borderRadius: 11, backgroundColor: alpha(COLORS.coachPurple, 0.14), alignItems: 'center', justifyContent: 'center' },
-  coachLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.05, flex: 1 },
+  coachIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: '#1B3325', alignItems: 'center', justifyContent: 'center' },
+  coachLabel: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 15, flex: 1 },
   coachAction: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  coachActionText: { color: COLORS.coachPurple, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.65 },
+  coachActionText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7 },
   coachMessage: { color: COLORS.text, fontFamily: FONTS.medium, fontSize: 13, lineHeight: 20 },
-  quickActions: { flexDirection: 'row', gap: 10, marginBottom: 22 },
-  quickAction: { flex: 1, minHeight: 132, borderRadius: 22, borderWidth: 1, borderColor: COLORS.borderLight, backgroundColor: COLORS.cardElevated, padding: 15, justifyContent: 'space-between', overflow: 'hidden' },
-  quickIcon: { width: 43, height: 43, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  quickCopy: { gap: 4, paddingTop: 14, paddingRight: 8 },
-  quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 14 },
-  quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
+  quickActions: { flexDirection: 'row', gap: 8, marginBottom: 22 },
+  quickAction: { flex: 1, minWidth: 0, minHeight: 104, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, padding: 10, justifyContent: 'space-between', gap: 8 },
+  quickIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  quickCopy: { flex: 1, minWidth: 0, gap: 3 },
+  quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
+  quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 13 },
   quickArrow: { position: 'absolute', right: 14, top: 14, width: 27, height: 27, borderRadius: 10, backgroundColor: alpha(COLORS.text, 0.05), alignItems: 'center', justifyContent: 'center' },
   errorScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background, paddingHorizontal: 28 },
   errorIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
