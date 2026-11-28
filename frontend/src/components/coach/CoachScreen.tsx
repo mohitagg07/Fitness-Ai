@@ -1106,6 +1106,11 @@ export default function CoachScreen() {
         weeks: 4,
         change_reason: String(plan?.summary?.reason || 'Athlete-requested Coach workout proposal').slice(0, 1000),
         evidence: { source: 'vyrn_coach_agent', rationale: String(plan?.summary?.reason || '').slice(0, 500) },
+        session_equipment: Array.isArray(plan?.session_constraints?.equipment)
+          ? plan.session_constraints.equipment
+              .filter((item: any) => typeof item === 'string')
+              .slice(0, 20)
+          : [],
         workout: {
           label: (workoutType.replace(/_/g, ' ') + ' session').slice(0, 80),
           workout_type: workoutType,
