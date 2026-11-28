@@ -25,6 +25,7 @@ import { qk } from '../../lib/queryKeys';
 import NutritionSearchModal from './NutritionSearchModal';
 import WeightChart from './WeightChart';
 import ProfileAvatar from '../shared/ProfileAvatar';
+import Logo from '../shared/Logo';
 import AmbientGlow from '../shared/AmbientGlow';
 import WeeklyReviewScreen from './WeeklyReviewScreen';
 import AnalyticsScreen, { type AnalyticsChartTab, type AnalyticsRangeOption } from './AnalyticsScreen';
@@ -446,7 +447,14 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
   if (loading) {
     return (
       <View style={styles.container}>
-        <View style={[styles.header, { paddingTop: insets.top + 12 }]}><ProfileAvatar size={38} onPress={() => router.push("/(tabs)/profile")} /><Text style={styles.headerSub}>{isStandaloneNutrition ? 'Nutrition' : 'Progress'}</Text></View>
+        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+          <View style={styles.headerTopRow}>
+            <Logo size="sm" />
+            <View style={{ flex: 1 }} />
+            <ProfileAvatar size={36} onPress={() => router.push("/(tabs)/profile")} />
+          </View>
+          <Text style={styles.headerSub}>{isStandaloneNutrition ? 'Nutrition' : 'Progress'}</Text>
+        </View>
         <ScrollView contentContainerStyle={{ padding: 16 }}>
           <SkeletonCard height={110} /><SkeletonCard height={80} /><SkeletonCard height={160} />
         </ScrollView>
@@ -460,8 +468,10 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
       <NutritionSearchModal visible={logFoodVisible} onClose={() => setLogFoodVisible(false)} onLogged={loadData} />
       <View style={[styles.header, { paddingTop: insets.top + 15 }]}>
         <View style={styles.headerTopRow}>
-          <ProfileAvatar size={38} onPress={() => router.push("/(tabs)/profile")} />
+          <Logo size="sm" />
           <Text style={styles.headerEyebrow}>{isStandaloneNutrition ? 'DAILY INTAKE' : 'YOUR PERFORMANCE'}</Text>
+          <View style={{ flex: 1 }} />
+          <ProfileAvatar size={36} onPress={() => router.push("/(tabs)/profile")} />
         </View>
         <Text style={styles.headerSub}>{isStandaloneNutrition ? 'Nutrition.' : 'Progress.'}</Text>
         <Text style={styles.headerDescription}>{isStandaloneNutrition ? 'Log meals and keep daily calories, protein, macros and hydration on target.' : 'Training, nutrition and recovery — tracked over time.'}</Text>

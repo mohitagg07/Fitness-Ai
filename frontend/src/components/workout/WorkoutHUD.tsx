@@ -36,6 +36,7 @@ import MoodPickerModal, { WorkoutFeedback } from './MoodPickerModal';
 import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
 import ProfileAvatar from '../shared/ProfileAvatar';
+import Logo from '../shared/Logo';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import AmbientGlow from '../shared/AmbientGlow';
 
@@ -1354,9 +1355,12 @@ function WorkoutHUD() {
           onClose={() => setHistoryVisible(false)}
         />
         <View style={S.screenBar}>
-          <View>
-            <Text style={S.screenEyebrow}>VYRN / TRAIN</Text>
-            <Text style={S.screenBarTitle}>Your session</Text>
+          <View style={S.screenBarBrand}>
+            <Logo size="sm" />
+            <View>
+              <Text style={S.screenEyebrow}>TRAIN</Text>
+              <Text style={S.screenBarTitle}>Your session</Text>
+            </View>
           </View>
           <ProfileAvatar size={42} onPress={() => router.push('/(tabs)/profile')} />
         </View>
@@ -1454,9 +1458,12 @@ function WorkoutHUD() {
       )}
 
       <View style={S.screenBar}>
-        <View>
-          <Text style={S.screenEyebrow}>VYRN / TRAIN</Text>
-          <Text style={S.screenBarTitle}>Your session</Text>
+        <View style={S.screenBarBrand}>
+          <Logo size="sm" />
+          <View>
+            <Text style={S.screenEyebrow}>TRAIN</Text>
+            <Text style={S.screenBarTitle}>Your session</Text>
+          </View>
         </View>
         <ProfileAvatar size={42} onPress={() => router.push('/(tabs)/profile')} />
       </View>
@@ -1934,6 +1941,7 @@ const S = StyleSheet.create({
 
   // Shared screen identity/header for both preparation and active training.
   screenBar: { minHeight: 68, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: COLORS.border, backgroundColor: COLORS.background },
+  screenBarBrand: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minWidth: 0 },
   screenEyebrow: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 10, letterSpacing: 1.3 },
   screenBarTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 24 },
   // Pre-session: a clear plan preview and two distinct start paths.
