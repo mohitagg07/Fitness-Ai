@@ -288,11 +288,11 @@ export default function TabsLayout() {
         tabBarShowLabel: true,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
-          fontSize: 8,
+          fontSize: 9,
           fontWeight: '600',
           letterSpacing: 0,
           marginTop: 3,
-          lineHeight: 11,
+          lineHeight: 12,
         },
         tabBarItemStyle: {
           flex: 1,
