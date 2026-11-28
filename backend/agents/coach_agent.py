@@ -490,12 +490,12 @@ async def agentic_research_node(state: WorkoutGraphState) -> WorkoutGraphState:
     """Let LangGraph choose relevant, user-scoped read tools before coaching."""
     if state.get("emergency"):
         state["agent_tool_context"] = []
-        state["agent_activity"] = {"available": False, "tools_used": [], "tool_rounds": 0, "skipped": "emergency"}
+        state["agent_activity"] = {"available": False, "tools_used": [], "tools_unavailable": [], "tool_rounds": 0, "skipped": "emergency"}
         return state
     normalized_message = re.sub(r"[\s.!?]+", " ", str(state.get("user_message") or "").lower()).strip()
     if normalized_message in {"hi", "hello", "hey", "thanks", "thank you", "ok", "okay", "good morning", "good afternoon", "good evening", "bye"}:
         state["agent_tool_context"] = []
-        state["agent_activity"] = {"available": True, "tools_used": [], "tool_rounds": 0, "skipped": "not_needed"}
+        state["agent_activity"] = {"available": True, "tools_used": [], "tools_unavailable": [], "tool_rounds": 0, "skipped": "not_needed"}
         return state
     try:
         result = await run_agentic_research(
@@ -509,12 +509,13 @@ async def agentic_research_node(state: WorkoutGraphState) -> WorkoutGraphState:
         state["agent_activity"] = {
             "available": bool(result.get("available")),
             "tools_used": result.get("tools_used") or [],
+            "tools_unavailable": result.get("tools_unavailable") or [],
             "tool_rounds": int(result.get("tool_rounds") or 0),
         }
     except Exception as exc:
         logger.warning("Agentic research node unavailable (%s)", type(exc).__name__)
         state["agent_tool_context"] = []
-        state["agent_activity"] = {"available": False, "tools_used": [], "tool_rounds": 0}
+        state["agent_activity"] = {"available": False, "tools_used": [], "tools_unavailable": [], "tool_rounds": 0}
     return state
 
 
@@ -988,6 +989,7 @@ Hard limits:
     activity = state.get("agent_activity") or {}
     decision["agent_activity"] = {
         "tools_used": [str(name)[:80] for name in (activity.get("tools_used") or [])[:12]],
+        "tools_unavailable": [str(name)[:80] for name in (activity.get("tools_unavailable") or [])[:12]],
         "tool_rounds": min(3, max(0, int(activity.get("tool_rounds") or 0))),
     }
     # Re-run schema after attaching server-owned sources and tool metadata.
