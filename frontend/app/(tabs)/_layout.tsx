@@ -3,6 +3,7 @@ import { Tabs, router } from 'expo-router';
 import { View, ActivityIndicator, StyleSheet, Animated, InteractionManager } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { storage } from '../../src/utils/storage';
 import { profileApi } from '../../src/utils/api';
@@ -68,10 +69,15 @@ function TabBarIcon({
         { transform: [{ scale }] },
       ]}
     >
+      {focused ? (
+        <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
+          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFillObject} />
+      ) : null}
       <Ionicons
         name={focused ? tab.activeIcon : tab.icon}
         size={19}
-        color={focused ? COLORS.tabActive : color}
+        color={focused ? COLORS.background : color}
       />
     </Animated.View>
   );
@@ -248,40 +254,38 @@ export default function TabsLayout() {
   }
 
   const bottomInset = Math.max(insets.bottom, 8);
-  const compactTabBar = insets.bottom < 8;
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          // Full-width bottom navigation: no floating pill and no exposed
-          // side gutters. This aligns the app with native Android geometry.
-          marginHorizontal: 0,
-          marginBottom: 0,
+          // Floating dock: keep all destinations clear of the device safe area.
+          marginHorizontal: 10,
+          marginBottom: 6,
           backgroundColor: COLORS.tabBg,
-          borderTopColor: COLORS.tabBorder,
-          borderTopWidth: 1,
-          borderLeftWidth: 0,
-          borderRightWidth: 0,
-          borderBottomWidth: 0,
-          borderRadius: 0,
+          borderColor: COLORS.tabBorder,
+          borderWidth: 1,
+          borderRadius: 24,
           paddingBottom: bottomInset,
-          paddingTop: compactTabBar ? 5 : 7,
-          height: (compactTabBar ? 66 : 70) + bottomInset,
-          elevation: 0,
-          shadowOpacity: 0,
+          paddingTop: 6,
+          height: 70 + bottomInset,
+          elevation: 16,
+          shadowColor: '#000000',
+          shadowOffset: { width: 0, height: 7 },
+          shadowOpacity: 0.28,
+          shadowRadius: 16,
         },
         tabBarActiveTintColor: COLORS.tabActive,
         tabBarInactiveTintColor: COLORS.tabInactive,
         tabBarShowLabel: true,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
-          fontSize: 10,
-          fontWeight: '600',
-          letterSpacing: 0,
-          marginTop: 2,
-          lineHeight: 13,
+          fontSize: 9,
+          fontWeight: '700',
+          letterSpacing: 0.1,
+          marginTop: 3,
+          lineHeight: 12,
         },
         tabBarItemStyle: {
           flex: 1,
@@ -328,20 +332,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   icon: {
-    width: 34,
-    height: 27,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 11,
+    width: 34, height: 29, alignItems: 'center', justifyContent: 'center', borderRadius: 11,
   },
   activeIcon: {
-    width: 34,
-    height: 27,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 11,
-    backgroundColor: alpha(COLORS.primaryGreen, 0.12),
-    borderWidth: 1,
-    borderColor: alpha(COLORS.primaryGreen, 0.2),
+    width: 34, height: 29, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 11, overflow: 'hidden', borderWidth: 1,
+    borderColor: alpha(COLORS.actionGradientEnd, 0.75),
   },
 });
