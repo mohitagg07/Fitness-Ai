@@ -95,6 +95,39 @@ class PlanDraftRequest(BaseModel):
     evidence: dict[str, Any] = Field(default_factory=dict)
     session_date: date | None = None
     change_reason: str | None = Field(default=None, max_length=1000)
+    # Athlete-confirmed equipment for this one session only. It never changes
+    # the permanent profile and is revalidated with current injury constraints.
+    session_equipment: list[str] = Field(default_factory=list, max_length=20)
+    # True means this athlete explicitly confirmed the setup for this session.
+    # It remains meaningful when the confirmed setup is bodyweight-only (empty list).
+    session_equipment_confirmed: bool = False
+
+    @field_validator("session_equipment")
+    @classmethod
+    def validate_session_equipment(cls, values: list[str]) -> list[str]:
+        allowed = {
+            "barbell", "dumbbell", "machine", "cable", "squat_rack",
+            "pull_up_bar", "bench", "resistance_bands", "kettlebell",
+            "smith_machine", "bodyweight",
+        }
+        aliases = {
+            "dumbbells": "dumbbell",
+            "bands": "resistance_bands",
+            "resistance_band": "resistance_bands",
+            "pull up bar": "pull_up_bar",
+            "pull-up bar": "pull_up_bar",
+            "smith machine": "smith_machine",
+            "squat rack": "squat_rack",
+        }
+        normalized = []
+        for raw in values or []:
+            value = str(raw).strip().lower()
+            canonical = aliases.get(value, value.replace("-", "_").replace(" ", "_"))
+            if canonical not in allowed:
+                raise ValueError(f"Unsupported session equipment: {raw}")
+            if canonical not in normalized:
+                normalized.append(canonical)
+        return normalized
 
     @field_validator("schedule")
     @classmethod
@@ -218,7 +251,7 @@ def validate_workout_constraints(
         if missing:
             raise HTTPException(
                 422,
-                f"{definition.name} requires equipment not recorded in your profile: {', '.join(missing)}. Update your equipment profile or choose another exercise.",
+                f"{definition.name} requires equipment that is not available in the confirmed setup: {', '.join(missing)}. Choose a supported movement or confirm a different setup.",
             )
         if definition.primary_group in blocked_groups:
             raise HTTPException(
@@ -347,13 +380,34 @@ def _validated_plan_snapshot(
                 )
 
         snapshot["schedule"] = schedule
+        base_equipment = list(equipment or [])
+        session_equipment = list(payload.session_equipment or [])
+        session_equipment_confirmed = (
+            payload.session_equipment_confirmed or bool(session_equipment)
+        )
         snapshot["workouts_by_day"] = {
-            day: validate_workout_constraints(workout, equipment, injuries)
+            day: validate_workout_constraints(
+                workout,
+                (
+                    session_equipment
+                    if day == target_day and session_equipment_confirmed
+                    else base_equipment
+                ),
+                injuries,
+            )
             for day, workout in day_models.items()
         }
         snapshot["target_session_date"] = str(target_date)
+        snapshot["session_equipment"] = session_equipment
+        snapshot["session_equipment_confirmed"] = session_equipment_confirmed
         snapshot.pop("workout", None)
         return snapshot
+
+    if payload.session_equipment or payload.session_equipment_confirmed:
+        raise HTTPException(
+            422,
+            "Session-specific equipment can only be attached to a single-session draft.",
+        )
 
     week = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
     schedule = {day: "rest" for day in week}
@@ -445,7 +499,26 @@ def _revalidate_saved_plan_constraints(
     raw_days = snapshot.get("workouts_by_day")
     raw_days = raw_days if isinstance(raw_days, dict) else {}
 
-    def validate_one(day: str, raw_workout: Any, scheduled_type: str | None = None) -> None:
+    session_equipment = snapshot.get("session_equipment")
+    session_equipment = (
+        [str(item) for item in session_equipment[:20] if isinstance(item, str)]
+        if isinstance(session_equipment, list)
+        else []
+    )
+    session_equipment_confirmed = bool(snapshot.get("session_equipment_confirmed")) or bool(session_equipment)
+    target_day = None
+    try:
+        target_date = date.fromisoformat(str(snapshot.get("target_session_date") or "")[:10])
+        target_day = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")[target_date.weekday()]
+    except (TypeError, ValueError):
+        pass
+
+    def validate_one(
+        day: str,
+        raw_workout: Any,
+        scheduled_type: str | None = None,
+        day_key: str | None = None,
+    ) -> None:
         try:
             workout = WorkoutPrescription.model_validate(raw_workout)
         except Exception as exc:
@@ -461,7 +534,12 @@ def _revalidate_saved_plan_constraints(
             )
         # Requirements come from the reviewed catalogue, never from
         # model-authored equipment metadata.
-        validate_workout_constraints(workout, equipment, injuries)
+        equipment_for_day = list(equipment or [])
+        if day_key and day_key == target_day and session_equipment_confirmed:
+            # Explicit session equipment replaces the profile's broader setup.
+            # An empty list is a deliberate bodyweight-only confirmation.
+            equipment_for_day = list(session_equipment)
+        validate_workout_constraints(workout, equipment_for_day, injuries)
 
     if raw_days:
         normalized_days: dict[str, dict] = {}
@@ -478,7 +556,7 @@ def _revalidate_saved_plan_constraints(
                 raise HTTPException(409, "The saved weekly plan contains an invalid schedule.")
             if workout_type == "rest":
                 if day in normalized_days:
-                    validate_one(day, normalized_days[day], "rest")
+                    validate_one(day, normalized_days[day], "rest", day_key=day)
                 continue
             raw_workout = normalized_days.get(day)
             if raw_workout is None:
@@ -486,13 +564,13 @@ def _revalidate_saved_plan_constraints(
                     409,
                     f"The saved {day} training day has no exercise prescription. Create a fresh proposal.",
                 )
-            validate_one(day, raw_workout, workout_type)
+            validate_one(day, raw_workout, workout_type, day_key=day)
 
         for day, raw_workout in normalized_days.items():
             if schedule and day not in {str(key).strip().lower() for key in schedule}:
                 raise HTTPException(409, f"The saved {day} workout is not present in the weekly schedule.")
             if not schedule:
-                validate_one(day, raw_workout)
+                validate_one(day, raw_workout, day_key=day)
         return
 
     # Older plan versions may contain one shared workout object rather than
