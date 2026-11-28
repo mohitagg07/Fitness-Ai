@@ -329,3 +329,50 @@ def test_nutrition_tool_uses_the_athletes_local_calendar_date(monkeypatch):
     assert ("log_date", "2026-11-28") in client.query.filters
     assert result["date"] == "2026-11-28"
     assert result["totals"]["protein_g"] == 25
+
+def test_agentic_research_marks_unavailable_tool_results_separately(monkeypatch):
+    import asyncio
+    from langchain_core.messages import AIMessage
+    from langchain_core.tools import StructuredTool
+    from agents import agentic_research
+
+    def unavailable_lookup() -> str:
+        """Simulate a data source that is unavailable."""
+        return '{"available": false, "message": "not available"}'
+
+    tool = StructuredTool.from_function(
+        unavailable_lookup,
+        name="unavailable_lookup",
+        description="Read a source that may be unavailable.",
+    )
+
+    class FakeModel:
+        def __init__(self):
+            self.calls = 0
+        def bind_tools(self, _tools):
+            return self
+        async def ainvoke(self, _messages):
+            self.calls += 1
+            if self.calls == 1:
+                return AIMessage(
+                    content="",
+                    tool_calls=[{
+                        "name": "unavailable_lookup",
+                        "args": {},
+                        "id": "call-unavailable-1",
+                        "type": "tool_call",
+                    }],
+                )
+            return AIMessage(content="That source was unavailable.")
+
+    monkeypatch.setattr(agentic_research, "build_coach_tools", lambda **_kwargs: [tool])
+    result = asyncio.run(
+        agentic_research.run_agentic_research(
+            llm=FakeModel(),
+            user_id="athlete-123",
+            user_message="Review the relevant record.",
+        )
+    )
+
+    assert result["tools_used"] == []
+    assert result["tools_unavailable"] == ["unavailable_lookup"]
