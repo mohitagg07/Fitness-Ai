@@ -307,3 +307,61 @@ def test_approval_revalidation_rejects_legacy_mixed_workout_types():
 
     assert error.value.status_code == 409
     assert "multiple workout types" in error.value.detail
+
+
+def test_single_session_equipment_is_validated_and_saved_with_target_day(monkeypatch):
+    from datetime import date
+    from api.routes.training_plans import _validated_plan_snapshot
+
+    captured = []
+
+    def validate(workout, available_equipment, _injuries):
+        captured.append((workout.workout_type, list(available_equipment)))
+        return workout.model_dump()
+
+    monkeypatch.setattr("api.routes.training_plans.validate_workout_constraints", validate)
+    payload = PlanDraftRequest(
+        session_date=date(2026, 11, 28),
+        workout=_workout("push"),
+        session_equipment=["barbell", "bench"],
+    )
+
+    snapshot = _validated_plan_snapshot(payload, [], [])
+
+    assert captured == [("push", ["barbell", "bench"])]
+    assert snapshot["session_equipment"] == ["barbell", "bench"]
+    assert snapshot["target_session_date"] == "2026-11-28"
+
+
+def test_session_equipment_is_only_applied_to_target_day_on_approval(monkeypatch):
+    from api.routes.training_plans import _revalidate_saved_plan_constraints
+
+    captured = []
+
+    def validate(workout, available_equipment, _injuries):
+        captured.append((workout.workout_type, list(available_equipment)))
+        return workout.model_dump()
+
+    monkeypatch.setattr("api.routes.training_plans.validate_workout_constraints", validate)
+    snapshot = {
+        "target_session_date": "2026-11-28",
+        "session_equipment": ["barbell", "bench"],
+        "schedule": {"mon": "legs", "sat": "push"},
+        "workouts_by_day": {
+            "mon": _workout("legs").model_dump(),
+            "sat": _workout("push").model_dump(),
+        },
+    }
+
+    _revalidate_saved_plan_constraints(snapshot, ["dumbbell"], [])
+
+    assert ("push", ["dumbbell", "barbell", "bench"]) in captured
+    assert ("legs", ["dumbbell"]) in captured
+
+
+def test_session_equipment_rejects_unknown_values():
+    with pytest.raises(ValidationError):
+        PlanDraftRequest(
+            workout=_workout("push"),
+            session_equipment=["magic_machine_that_does_not_exist"],
+        )
