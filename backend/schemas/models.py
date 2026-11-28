@@ -430,6 +430,9 @@ class StructuredDecision(BaseModel):
     recovery: Optional[int] = Field(default=None, ge=0, le=100)
     intensity: Optional[Intensity] = None
     workout_type: Optional[str] = None
+    # Server-authored values derived from an explicit athlete answer to a
+    # Coach follow-up. Never accept these from model-generated JSON.
+    session_constraints: Optional[dict] = None
     nutrition_today: Optional[NutritionSnapshot] = None
     meal_plan: List[dict] = Field(default_factory=list, max_length=8)
     nutrition_data_unavailable: bool = False
