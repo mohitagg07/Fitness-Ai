@@ -127,8 +127,6 @@ export default function CoachOrbScene({ size = 118, style }: SceneProps) {
         <Canvas
           style={{ width: size, height: size }}
           camera={{ position: [0, 0, 4.1], fov: 34, near: 0.1, far: 20 }}
-          dpr={Platform.OS === 'android' ? 1 : 1.4}
-          frameloop={reduceMotion ? 'demand' : 'always'}
           gl={{ alpha: true, antialias: Platform.OS !== 'android' }}
           onCreated={({ gl }) => {
             gl.setClearColor(0x080b11, 0);
