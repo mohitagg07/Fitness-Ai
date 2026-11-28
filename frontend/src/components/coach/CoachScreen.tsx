@@ -207,8 +207,8 @@ function CardShell({
   children: React.ReactNode;
 }) {
   return (
-    <View style={[C.shell, { borderColor: accent + '40', backgroundColor: color }]}>
-      <View style={[C.shellHeader, { borderBottomColor: accent + '25' }]}>
+    <View style={[C.shell, { borderColor: COLORS.border, backgroundColor: color }]}>
+      <View style={[C.shellHeader, { borderBottomColor: COLORS.border }]}>
         <Ionicons name={icon as any} size={13} color={accent} />
         <Text style={[C.shellLabel, { color: accent }]}>{label}</Text>
       </View>
@@ -289,7 +289,7 @@ function WorkoutCard({ sd, onStartWorkout, onSaveDraft }: { sd: any; onStartWork
   const ic = intColor(summary.intensity);
 
   return (
-    <CardShell color={COLORS.card} icon="barbell-outline" label="TODAY'S WORKOUT" accent={COLORS.recoveryHigh}>
+    <CardShell color={COLORS.card} icon="barbell-outline" label="WORKOUT PLAN" accent={COLORS.primaryGreen}>
       {/* Intensity + meta row — plain icon+text pairs separated by a thin
           divider line, no filled pill/box backgrounds (matches the
           reference: label pairs in a row, not colored badges). */}
@@ -1508,12 +1508,10 @@ export default function CoachScreen() {
 // ─── Card styles (C) ──────────────────────────────────────────────────────────
 const C = StyleSheet.create({
   // Shell
-  shell:       { borderRadius: RADIUS.card, overflow: 'hidden', marginTop: 12, borderWidth: 1,
-                 shadowColor: COLORS.background, shadowOpacity: 0.14, shadowRadius: 14,
-                 shadowOffset: { width: 0, height: 6 }, elevation: 4 },
-  shellHeader: { flexDirection: 'row', alignItems: 'center', gap: 7,
-                 paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1 },
-  shellLabel: { fontFamily: FONTS.bold,  fontSize: 10, fontWeight: '700', letterSpacing: 1.6 },
+  shell:       { borderRadius: 18, overflow: 'hidden', marginTop: 12, borderWidth: 1 },
+  shellHeader: { flexDirection: 'row', alignItems: 'center', gap: 8,
+                 paddingHorizontal: 15, paddingVertical: 11, borderBottomWidth: 1 },
+  shellLabel: { fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1.25, color: COLORS.textSecondary },
 
   // Tips
   tipsBlock: { paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
@@ -1530,16 +1528,29 @@ const C = StyleSheet.create({
   metaItemText: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
   metaDivider:   { width: 1, height: 12, backgroundColor: 'rgba(255,255,255,0.10)' },
 
-  tableWrap:  { borderTopWidth: 1, borderTopColor: COLORS.border },
-  exRow:      { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
-  exHeaderRow:{ flexDirection: 'row', alignItems: 'center', gap: 12 },
-  tableRowAlt:{ backgroundColor: COLORS.backgroundTop },
-  exName: { fontFamily: FONTS.bold,  color: COLORS.text, fontSize: 14, fontWeight: '700', lineHeight: 18 },
-  exThumb:    { width: 56, height: 56, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  exFocus: { fontFamily: FONTS.regular,  color: COLORS.textMuted, fontSize: 11, marginTop: 3, fontStyle: 'italic' },
+  muscleFocus: { marginHorizontal: 14, marginBottom: 8, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.backgroundTop, paddingVertical: 5, paddingLeft: 12, paddingRight: 4, minHeight: 142, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  muscleFocusCopy: { flex: 1, minWidth: 0, gap: 5, paddingVertical: 9 },
+  muscleFocusEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.05 },
+  muscleFocusTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 19 },
+  muscleFocusSub: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
+  muscleTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, paddingTop: 2 },
+  muscleTag: { borderRadius: 8, borderWidth: 1, paddingHorizontal: 7, paddingVertical: 4 },
+  muscleTagPrimary: { borderColor: alpha(COLORS.primaryGreen, 0.28), backgroundColor: alpha(COLORS.primaryGreen, 0.06) },
+  muscleTagSecondary: { borderColor: alpha(COLORS.primaryBlue, 0.28), backgroundColor: alpha(COLORS.primaryBlue, 0.06) },
+  muscleTagText: { fontFamily: FONTS.semibold, fontSize: 9 },
+  muscleFigureWrap: { width: 126, height: 142, alignItems: 'center', justifyContent: 'center' },
+  muscleFigureFallback: { width: 120, height: 130, alignItems: 'center', justifyContent: 'center' },
+  tableWrap: { borderTopWidth: 1, borderTopColor: COLORS.border, marginTop: 2 },
+  exRow: { paddingHorizontal: 14, paddingVertical: 13, gap: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  exHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  tableRowAlt: { backgroundColor: 'transparent' },
+  exNumberBadge: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.primaryBlue, 0.08), borderWidth: 1, borderColor: alpha(COLORS.primaryBlue, 0.22) },
+  exNumberText: { color: COLORS.primaryBlue, fontFamily: FONTS.numericSemibold, fontSize: 12 },
+  exName: { fontFamily: FONTS.semibold, color: COLORS.text, fontSize: 14, fontWeight: '600', lineHeight: 19 },
+  exFocus: { fontFamily: FONTS.regular, color: COLORS.textSecondary, fontSize: 12, marginTop: 3 },
   exMetricRow: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 12, paddingVertical: 8,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: alpha(COLORS.text, 0.035),
+    borderRadius: 10, paddingVertical: 8,
   },
   exMetric: { flex: 1, alignItems: 'center', gap: 2 },
   exMetricValue: { fontFamily: FONTS.numericSemibold,  color: COLORS.text, fontSize: 13, fontWeight: '800' },
