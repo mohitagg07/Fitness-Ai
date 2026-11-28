@@ -139,7 +139,6 @@ def get_memory_collection():
     return collection
 
 
-@lru_cache()
 def get_auto_memory_enabled(user_id: str) -> bool:
     """Read durable automatic-memory consent from the user's Supabase profile.
 
