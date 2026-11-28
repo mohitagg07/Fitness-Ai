@@ -30,6 +30,7 @@ import { useStore, actions } from '../../store';
 import { COLORS, alpha } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import AmbientGlow from '../shared/AmbientGlow';
+import Logo from '../shared/Logo';
 
 import { useMissionSummary, useWeeklyStats } from '../../hooks/useDashboardQueries';
 import {
@@ -252,6 +253,9 @@ export default function ProfileScreen() {
         contentContainerStyle={{ width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: responsive.gutter * 2 }}
       >
         <Reveal delay={20}><View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+          <View style={styles.logoBar}>
+            <Logo size="sm" />
+          </View>
           <View style={styles.profileIntro}>
             <Text style={styles.profileEyebrow}>YOUR ACCOUNT</Text>
             <Text style={styles.profileIntroTitle}>Your profile.</Text>
@@ -715,10 +719,10 @@ const styles = StyleSheet.create({
   center: { flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center' },
   header: { alignItems: 'center', paddingBottom: 20, paddingHorizontal: 20 },
   logoBar: { alignSelf: 'stretch', marginBottom: 20 },
-  profileIntro: { alignSelf: 'stretch', alignItems: 'flex-start', marginBottom: 22 },
+  profileIntro: { alignSelf: 'stretch', alignItems: 'flex-start', marginBottom: 20 },
   profileEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.4, marginBottom: 5 },
   profileIntroTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 33, letterSpacing: -0.6 },
-  profileIntroText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18, marginTop: 4, maxWidth: 360 },
+  profileIntroText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 13, lineHeight: 19, marginTop: 5, maxWidth: 400 },
 
   avatarWrap: { width: 92, height: 92, marginBottom: 14 },
   avatarImg: { width: 92, height: 92, borderRadius: 24, backgroundColor: COLORS.cardElevated },
@@ -762,11 +766,11 @@ const styles = StyleSheet.create({
   statLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, marginTop: 3, letterSpacing: 0.7 },
 
   card: {
-    backgroundColor: COLORS.cardElevated, borderRadius: 25,
+    backgroundColor: COLORS.cardElevated, borderRadius: 22,
     padding: 18, marginHorizontal: 16, marginBottom: 14,
-    borderWidth: 1, borderColor: COLORS.borderLight,
+    borderWidth: 1, borderColor: COLORS.border,
   },
-  cardLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 },
+  cardLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1.1 },
   cardLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
 
   detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: COLORS.border },

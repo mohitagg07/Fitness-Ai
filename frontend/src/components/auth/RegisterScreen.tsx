@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { authApi } from '../../utils/api';
 import { useStore } from '../../store';
+import Logo from '../shared/Logo';
 
 export default function RegisterScreen() {
   const [fullName, setFullName] = useState('');
@@ -73,8 +74,13 @@ export default function RegisterScreen() {
           <Text style={styles.backText}>Back</Text>
         </TouchableOpacity>
 
-        <Text style={styles.title}>Create Account</Text>
-        <Text style={styles.subtitle}>Start your AI-coached fitness journey</Text>
+        <View style={styles.brandHeader}>
+          <Logo size="md" />
+          <Text style={styles.brandCaption}>ADAPTIVE PERFORMANCE SYSTEM</Text>
+        </View>
+
+        <Text style={styles.title}>Create your account.</Text>
+        <Text style={styles.subtitle}>Set up your VYRN profile and build a routine around your real life.</Text>
 
         <View style={styles.form}>
           <Text style={styles.label}>FULL NAME</Text>
@@ -83,7 +89,7 @@ export default function RegisterScreen() {
             value={fullName}
             onChangeText={setFullName}
             placeholder="John Smith"
-            placeholderTextColor="#555"
+            placeholderTextColor={COLORS.textMuted}
             autoCorrect={false}
           />
 
@@ -93,7 +99,7 @@ export default function RegisterScreen() {
             value={email}
             onChangeText={setEmail}
             placeholder="you@email.com"
-            placeholderTextColor="#555"
+            placeholderTextColor={COLORS.textMuted}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
@@ -105,7 +111,7 @@ export default function RegisterScreen() {
             value={password}
             onChangeText={setPassword}
             placeholder="Min. 8 characters"
-            placeholderTextColor="#555"
+            placeholderTextColor={COLORS.textMuted}
             secureTextEntry
           />
 
@@ -126,7 +132,9 @@ export default function RegisterScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  inner: { flexGrow: 1, padding: 24, paddingTop: 56, justifyContent: 'center' },
+  inner: { flexGrow: 1, padding: 24, paddingTop: 42, paddingBottom: 34, justifyContent: 'center' },
+  brandHeader: { alignItems: 'flex-start', gap: 3, marginBottom: 24 },
+  brandCaption: { color: COLORS.textMuted, fontSize: 9, fontWeight: '700', letterSpacing: 1.55, marginLeft: 2 },
   back: { marginBottom: 32, flexDirection: 'row', alignItems: 'center', gap: 4 },
   backText: { color: COLORS.primaryGreen, fontSize: 14, fontWeight: '600' },
   title: { color: COLORS.text, fontSize: 30, fontWeight: '700', marginBottom: 8, letterSpacing: -0.5 },
@@ -135,8 +143,10 @@ const styles = StyleSheet.create({
   label: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '700', letterSpacing: 1.1, marginBottom: 4 },
   input: {
     backgroundColor: COLORS.inputBg,
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 15,
+    minHeight: 52,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
     color: COLORS.text,
     fontSize: 15,
     borderWidth: 1,
@@ -145,9 +155,11 @@ const styles = StyleSheet.create({
   },
   btn: {
     backgroundColor: COLORS.primaryGreen,
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 16,
+    minHeight: 54,
+    paddingHorizontal: 16,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 8,
   },
   btnDisabled: { opacity: 0.6 },

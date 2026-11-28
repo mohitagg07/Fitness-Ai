@@ -21,6 +21,7 @@ import { describeApiError, recoveryApi } from '../../utils/api';
 import { COLORS, alpha, recoveryColor } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import ProfileAvatar from '../shared/ProfileAvatar';
+import Logo from '../shared/Logo';
 import AmbientGlow from '../shared/AmbientGlow';
 import PressableScale from '../ui/PressableScale';
 import RecoveryCheckInModal, { RecoveryCheckInValues } from './RecoveryCheckInModal';
@@ -273,8 +274,13 @@ export default function DashboardScreen() {
       >
         <View style={styles.topline}>
           <View style={styles.homeHeading}>
-            <Text style={styles.brandSub}>YOUR TRAINING SPACE</Text>
-            <Text style={styles.brandName}>Today</Text>
+            <View style={styles.brandHeaderLine}>
+              <Logo size="sm" />
+              <View style={styles.brandTitleCopy}>
+                <Text style={styles.brandSub}>YOUR TRAINING SPACE</Text>
+                <Text style={styles.brandName}>Today</Text>
+              </View>
+            </View>
             <Text style={styles.dateLabel}>{dateLabel}</Text>
           </View>
           <ProfileAvatar size={44} onPress={() => router.push('/(tabs)/profile')} />
@@ -284,7 +290,7 @@ export default function DashboardScreen() {
         <ImageBackground
           source={{ uri: 'https://images.unsplash.com/photo-1709315957145-a4bad1feef28?auto=format&fit=crop&w=1200&q=85' }}
           resizeMode="cover"
-          style={styles.heroCard}
+          style={[styles.heroCard, { minHeight: responsive.width < 360 ? 370 : 390 }]}
           imageStyle={styles.heroImage}
           accessibilityLabel="Athlete training with a barbell in a dark gym"
         >
@@ -305,7 +311,7 @@ export default function DashboardScreen() {
             style={styles.heroAura}
             pointerEvents="none"
           />
-          <View style={styles.heroContent}>
+          <View style={[styles.heroContent, { minHeight: responsive.width < 360 ? 370 : 390, padding: responsive.width < 360 ? 16 : 20 }]}>
             <View style={styles.heroTopline}>
               <View style={styles.heroEyebrow}>
                 <View style={styles.heroLiveDot} />
@@ -644,9 +650,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 28,
+    marginBottom: 22,
   },
-  homeHeading: { gap: 3 },
+  homeHeading: { gap: 4 },
+  brandHeaderLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandTitleCopy: { gap: 0 },
   brandName: {
     color: COLORS.text,
     fontFamily: FONTS.numericSemibold,
@@ -670,7 +678,7 @@ const styles = StyleSheet.create({
   greeting: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 },
   greetingSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
   heroCard: {
-    minHeight: 380,
+    minHeight: 390,
     borderRadius: 28,
     overflow: 'hidden',
     backgroundColor: COLORS.card,
@@ -689,17 +697,17 @@ const styles = StyleSheet.create({
     right: -62,
     opacity: 0.82,
   },
-  heroContent: { flex: 1, justifyContent: 'space-between', padding: 19, minHeight: 380 },
+  heroContent: { flex: 1, justifyContent: 'space-between', padding: 20, minHeight: 390 },
   heroTopline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(4,8,12,0.56)', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   heroLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
-  heroEyebrowText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 9, letterSpacing: 1.2 },
+  heroEyebrowText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 10, letterSpacing: 1.15 },
   heroStatus: { backgroundColor: 'rgba(5,9,13,0.58)', borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 9, paddingVertical: 6 },
   heroStatusText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 9, letterSpacing: 0.8 },
-  heroCopy: { marginTop: 110 },
-  heroKicker: { fontFamily: FONTS.bold, color: COLORS.primaryGreen, fontSize: 10, letterSpacing: 1.7, marginBottom: 8 },
-  heroTitle: { fontFamily: FONTS.numericBold, color: '#FFFFFF', fontSize: 35, lineHeight: 39, letterSpacing: -1.1, marginBottom: 9 },
-  heroDescription: { fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.86)', fontSize: 12, lineHeight: 19, maxWidth: 320 },
+  heroCopy: { marginTop: 48 },
+  heroKicker: { fontFamily: FONTS.bold, color: COLORS.primaryGreen, fontSize: 11, letterSpacing: 1.55, marginBottom: 8 },
+  heroTitle: { fontFamily: FONTS.numericBold, color: '#FFFFFF', fontSize: 33, lineHeight: 39, letterSpacing: -0.9, marginBottom: 9, maxWidth: '96%' },
+  heroDescription: { fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.86)', fontSize: 13, lineHeight: 20, maxWidth: 340 },
   heroScheduleNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 9, marginTop: 11, borderRadius: 11, backgroundColor: 'rgba(5,9,13,0.66)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   heroScheduleNoticeText: { flex: 1, color: 'rgba(255,255,255,0.88)', fontFamily: FONTS.regular, fontSize: 9, lineHeight: 14 },
   heroWhy: { marginTop: 11, gap: 3 },
@@ -708,11 +716,11 @@ const styles = StyleSheet.create({
   heroMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 17 },
   heroMeta: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   heroMetaCopy: { flex: 1, minWidth: 0 },
-  heroMetaLabel: { color: 'rgba(255,255,255,0.62)', fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.9, marginBottom: 3 },
+  heroMetaLabel: { color: 'rgba(255,255,255,0.62)', fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.8, marginBottom: 3 },
   heroMetaValue: { color: '#FFFFFF', fontFamily: FONTS.numericSemibold, fontSize: 12 },
   heroMetaDivider: { width: 1, height: 28, backgroundColor: 'rgba(255,255,255,0.24)' },
-  heroFootnote: { color: 'rgba(255,255,255,0.62)', fontFamily: FONTS.regular, fontSize: 9, lineHeight: 13, marginTop: 8 },
-  heroDataNote: { color: 'rgba(255,255,255,0.72)', fontFamily: FONTS.semibold, fontSize: 8, lineHeight: 12, letterSpacing: 0.55, marginTop: 8 },
+  heroFootnote: { color: 'rgba(255,255,255,0.62)', fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14, marginTop: 8 },
+  heroDataNote: { color: 'rgba(255,255,255,0.72)', fontFamily: FONTS.semibold, fontSize: 9, lineHeight: 13, letterSpacing: 0.45, marginTop: 8 },
   heroSetTime: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingTop: 6 },
   heroSetTimeText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 10 },
   heroButton: { minHeight: 50, marginTop: 15, borderRadius: 16, paddingHorizontal: 16, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -727,7 +735,7 @@ const styles = StyleSheet.create({
   snapshotCell: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   snapshotIcon: { width: 30, height: 30, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
   snapshotValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 22 },
-  snapshotLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.75 },
+  snapshotLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.65 },
   snapshotDivider: { width: 1, height: 48, backgroundColor: COLORS.border },
   coachReason: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15, marginTop: 9 },
   lastSessionCard: { marginBottom: 23, padding: 15, borderRadius: 22, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.borderLight, gap: 12 },

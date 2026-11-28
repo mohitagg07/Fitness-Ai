@@ -18,6 +18,11 @@ type SceneProps = {
   style?: ViewStyle;
 };
 
+/**
+ * A small kinetic performance core: dark titanium, a transparent outer shell
+ * and precision metal rings. It is intentionally restrained so the 3D layer
+ * reads as a physical product object rather than a neon game effect.
+ */
 function OrbModel() {
   const group = useRef<Group>(null);
   const core = useRef<Mesh>(null);
@@ -25,53 +30,103 @@ function OrbModel() {
 
   useFrame((state, delta) => {
     if (group.current) {
-      group.current.rotation.y += delta * 0.22;
-      group.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.28) * 0.075;
+      group.current.rotation.y += delta * 0.17;
+      group.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.22) * 0.055;
     }
     if (core.current) {
-      const breath = 1 + Math.sin(state.clock.elapsedTime * 1.2) * 0.018;
+      const breath = 1 + Math.sin(state.clock.elapsedTime * 0.92) * 0.012;
       core.current.scale.setScalar(breath);
     }
     if (satellite.current) {
-      satellite.current.rotation.y -= delta * 0.42;
+      satellite.current.rotation.y -= delta * 0.31;
+      satellite.current.rotation.z += delta * 0.08;
     }
   });
 
   return (
     <>
-      <ambientLight intensity={0.72} />
-      <pointLight position={[2.8, 2.5, 3.5]} intensity={28} color="#D7C9FF" />
-      <pointLight position={[-3, -1.5, 1.5]} intensity={18} color="#61DDF4" />
-      <pointLight position={[0, -3, -3]} intensity={12} color="#FF8CAF" />
-      <group ref={group} rotation={[0.1, -0.28, -0.12]}>
+      <ambientLight intensity={0.62} />
+      <directionalLight position={[3.8, 4.5, 5]} intensity={2.1} color="#F4F7F2" />
+      <pointLight position={[2.8, 2.5, 3.5]} intensity={20} color="#CFFF77" />
+      <pointLight position={[-3, -1.5, 1.5]} intensity={16} color="#69D5F5" />
+      <pointLight position={[0, -3, -3]} intensity={10} color="#B7A0FF" />
+
+      <group ref={group} rotation={[0.08, -0.3, -0.1]}>
         <mesh ref={core}>
-          <icosahedronGeometry args={[0.88, 3]} />
+          <sphereGeometry args={[0.73, 64, 64]} />
           <meshPhysicalMaterial
-            color="#B7A0FF"
-            emissive="#4F3B8F"
-            emissiveIntensity={0.22}
-            metalness={0.72}
+            color="#182631"
+            emissive="#14251D"
+            emissiveIntensity={0.16}
+            metalness={0.94}
             roughness={0.2}
             clearcoat={1}
-            clearcoatRoughness={0.12}
+            clearcoatRoughness={0.08}
           />
         </mesh>
+
+        <mesh scale={1.045}>
+          <sphereGeometry args={[0.73, 48, 48]} />
+          <meshPhysicalMaterial
+            color="#B9D2DC"
+            transparent
+            opacity={0.11}
+            metalness={0.18}
+            roughness={0.08}
+            clearcoat={1}
+            clearcoatRoughness={0.05}
+            depthWrite={false}
+          />
+        </mesh>
+
         <mesh rotation={[0.9, 0.2, 0.28]}>
-          <torusGeometry args={[1.17, 0.027, 12, 100]} />
-          <meshStandardMaterial color="#D0FF55" emissive="#D0FF55" emissiveIntensity={0.5} metalness={0.7} roughness={0.25} />
+          <torusGeometry args={[0.99, 0.026, 16, 128]} />
+          <meshPhysicalMaterial
+            color="#D0FF55"
+            emissive="#5F7625"
+            emissiveIntensity={0.2}
+            metalness={0.92}
+            roughness={0.16}
+            clearcoat={1}
+          />
         </mesh>
+
         <mesh rotation={[0.18, 1.08, -0.34]}>
-          <torusGeometry args={[1.38, 0.018, 10, 100]} />
-          <meshStandardMaterial color="#6EDDF6" emissive="#6EDDF6" emissiveIntensity={0.72} metalness={0.68} roughness={0.22} />
+          <torusGeometry args={[1.15, 0.016, 12, 128]} />
+          <meshStandardMaterial
+            color="#72D8EF"
+            emissive="#1D7185"
+            emissiveIntensity={0.38}
+            metalness={0.86}
+            roughness={0.2}
+          />
         </mesh>
+
+        <mesh rotation={[1.2, -0.5, 0.25]}>
+          <torusGeometry args={[0.83, 0.008, 8, 128]} />
+          <meshStandardMaterial color="#D8E1E5" metalness={1} roughness={0.24} />
+        </mesh>
+
         <group ref={satellite} rotation={[0.35, 0.3, 0]}>
-          <mesh position={[1.38, 0.08, 0.12]}>
-            <icosahedronGeometry args={[0.105, 1]} />
-            <meshPhysicalMaterial color="#FF93B7" emissive="#B33B70" emissiveIntensity={0.35} metalness={0.62} roughness={0.24} />
+          <mesh position={[1.17, 0.1, 0.18]}>
+            <sphereGeometry args={[0.082, 32, 32]} />
+            <meshPhysicalMaterial
+              color="#D0FF55"
+              emissive="#789B2B"
+              emissiveIntensity={0.28}
+              metalness={0.88}
+              roughness={0.16}
+            />
           </mesh>
-          <mesh position={[-1.08, -0.48, -0.1]}>
-            <sphereGeometry args={[0.055, 16, 16]} />
-            <meshStandardMaterial color="#D0FF55" emissive="#D0FF55" emissiveIntensity={0.6} />
+          <mesh position={[-0.91, -0.5, -0.16]}>
+            <sphereGeometry args={[0.036, 24, 24]} />
+            <meshStandardMaterial
+              color="#78DDF3"
+              emissive="#287D91"
+              emissiveIntensity={0.38}
+              metalness={0.82}
+              roughness={0.18}
+            />
           </mesh>
         </group>
       </group>
@@ -102,14 +157,15 @@ function StaticOrbFallback({ size }: { size: number }) {
   return (
     <View style={[styles.fallback, { width: size, height: size, borderRadius: size / 2 }]}>
       <LinearGradient
-        colors={[COLORS.coachPurple, COLORS.coachCyan, COLORS.coachCoral]}
+        colors={['#23313B', '#111B25', '#0A111A']}
         start={{ x: 0.08, y: 0 }}
         end={{ x: 0.92, y: 1 }}
-        style={[StyleSheet.absoluteFill, { borderRadius: size / 2, opacity: 0.22 }]}
+        style={[StyleSheet.absoluteFill, { borderRadius: size / 2 }]}
       />
+      <View style={styles.fallbackHalo} />
       <View style={styles.fallbackRing}>
         <View style={styles.fallbackCore}>
-          <Ionicons name="sparkles" size={28} color={COLORS.coachLavender} />
+          <Ionicons name="pulse" size={25} color={COLORS.primaryGreen} />
         </View>
       </View>
     </View>
@@ -133,7 +189,7 @@ export default function CoachOrbScene({ size = 118, style }: SceneProps) {
       <SceneBoundary fallback={<StaticOrbFallback size={size} />}>
         <Canvas
           style={{ width: size, height: size }}
-          camera={{ position: [0, 0, 4.1], fov: 34, near: 0.1, far: 20 }}
+          camera={{ position: [0, 0, 4.15], fov: 34, near: 0.1, far: 20 }}
           gl={{ alpha: true, antialias: Platform.OS !== 'android' }}
           onCreated={({ gl }) => {
             gl.setClearColor(0x080b11, 0);
@@ -146,7 +202,7 @@ export default function CoachOrbScene({ size = 118, style }: SceneProps) {
         </Canvas>
         {!ready && (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.loading]}>
-            <ActivityIndicator color={COLORS.coachLavender} size="small" />
+            <ActivityIndicator color={COLORS.primaryGreen} size="small" />
           </View>
         )}
       </SceneBoundary>
@@ -164,15 +220,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: alpha(COLORS.coachLavender, 0.26),
-    backgroundColor: COLORS.coachDeep,
+    borderColor: alpha(COLORS.primaryGreen, 0.22),
+    backgroundColor: '#111A25',
+    overflow: 'hidden',
   },
-  fallbackRing: {
-    width: '76%',
-    height: '76%',
+  fallbackHalo: {
+    position: 'absolute',
+    width: '90%',
+    height: '90%',
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: alpha(COLORS.coachCyan, 0.6),
+    borderColor: alpha(COLORS.coachCyan, 0.22),
+    transform: [{ rotate: '26deg' }, { scaleX: 0.76 }],
+  },
+  fallbackRing: {
+    width: '72%',
+    height: '72%',
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: alpha(COLORS.primaryGreen, 0.72),
     alignItems: 'center',
     justifyContent: 'center',
     transform: [{ rotate: '-24deg' }],
@@ -181,7 +247,9 @@ const styles = StyleSheet.create({
     width: '68%',
     height: '68%',
     borderRadius: 999,
-    backgroundColor: alpha(COLORS.coachPurple, 0.24),
+    backgroundColor: '#1B2A34',
+    borderWidth: 1,
+    borderColor: alpha(COLORS.coachCyan, 0.36),
     alignItems: 'center',
     justifyContent: 'center',
     transform: [{ rotate: '24deg' }],
