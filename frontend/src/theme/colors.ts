@@ -7,13 +7,13 @@
  */
 export const COLORS = {
   // Layered graphite surfaces.
-  background:     '#080B11',
-  backgroundTop:  '#111A25',
-  backgroundBot:  '#080D14',
-  card:           '#111A25',
-  cardElevated:   '#192634',
-  cardBorder:     '#2B3B4B',
-  inputBg:        '#0D151F',
+  background:     '#060B0D',
+  backgroundTop:  '#0D191D',
+  backgroundBot:  '#060D10',
+  card:           '#0D191D',
+  cardElevated:   '#142329',
+  cardBorder:     '#254145',
+  inputBg:        '#0B171B',
 
   // High-contrast neutral type.
   text:           '#F4F6F2',
@@ -22,8 +22,8 @@ export const COLORS = {
   textDim:        '#718191',
 
   // Surface edges.
-  border:         '#293847',
-  borderLight:    '#3A4B5C',
+  border:         '#20383C',
+  borderLight:    '#365458',
 
   // Recovery semantics: never use these for decorative UI.
   recoveryHigh:   '#C6EC72',
@@ -31,26 +31,26 @@ export const COLORS = {
   recoveryLow:    '#FF7E8D',
 
   // Performance and recovery data families.
-  strain:         '#69D5F5',
-  strainGlow:     '#D7FF55',
+  strain:         '#00CDEB',
+  strainGlow:     '#A8FF00',
   sleep:          '#B5A2FF',
   recoveryBlue:   '#70BFFF',
 
   // VYRN action accent.
-  primaryGreen:   '#B7F34A',
-  primaryBlue:    '#23BFEA',
+  primaryGreen:   '#A8FF00',
+  primaryBlue:    '#00CFF0',
   // Primary action gradient sampled from the original emblem palette.
-  actionGradientStart: '#B7F34A',
-  actionGradientEnd:   '#23BFEA',
+  actionGradientStart: '#A8FF00',
+  actionGradientEnd:   '#00CFF0',
 
   // Coach intelligence.
   // Coach UI uses the same lime-to-cyan identity as the VYRN emblem.
-  coachPurple:    '#0C829D',
-  coachLavender:  '#A5E8F2',
-  coachCyan:      '#23BFEA',
-  coachCoral:     '#B7F34A',
-  coachMint:      '#75DDBB',
-  coachDeep:      '#0B222B',
+  coachPurple:    '#00BFD9',
+  coachLavender:  '#8AEAF2',
+  coachCyan:      '#00CFF0',
+  coachCoral:     '#A8FF00',
+  coachMint:      '#45D7B7',
+  coachDeep:      '#082B29',
 
   // Semantic aliases.
   success: '#C6EC72',
@@ -59,10 +59,10 @@ export const COLORS = {
   info:    '#69D5F5',
 
   // Persistent bottom navigation.
-  tabActive:   '#B7F34A',
+  tabActive:   '#A8FF00',
   tabInactive: '#8795A3',
-  tabBg:       '#0A111A',
-  tabBorder:   '#293847',
+  tabBg:       '#0B171B',
+  tabBorder:   '#254145',
 
   // Chat.
   userBubble: '#1C2A3A',
@@ -73,9 +73,9 @@ export const COLORS = {
   // Nutrition data families.
   calories: '#FF9C78',
   protein:  '#F08CB6',
-  carbs:    '#B7F34A',
-  fat:      '#72C9F4',
-  water:    '#62D0F4',
+  carbs:    '#A8FF00',
+  fat:      '#54D6EE',
+  water:    '#00CFF0',
 
   // Movement visual wells.
   movementTileEnd: '#09131C',
