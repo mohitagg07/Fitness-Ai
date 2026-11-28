@@ -87,15 +87,21 @@ def test_explicit_session_equipment_is_confirmed_without_profile_mutation():
     }
 
 
-def test_unconfigured_workout_setup_asks_one_bounded_question():
+def test_unconfigured_workout_setup_is_deferred_until_approved_plan_lookup():
     result = classify_coach_intent("Build me a workout")
-    question = result["required_follow_up"]
-    assert question["key"] == "training_setup"
-    assert 3 <= len(question["options"]) <= 6
+    assert result["required_follow_up"] is None
+    assert "get_active_training_plan" in result["required_tools"]
+    assert "get_profile_constraints" in result["required_tools"]
 
 
 def test_pending_follow_up_continues_the_original_intent():
     original = classify_coach_intent("Build me a workout")
+    original["required_follow_up"] = {
+        "key": "training_setup",
+        "question": "What setup do you have for this session?",
+        "options": ["Home", "Full gym"],
+        "response_type": "chat",
+    }
     prior = [{
         "role": "assistant",
         "content": original["required_follow_up"]["question"],
@@ -118,6 +124,12 @@ def test_pending_follow_up_continues_the_original_intent():
 
 def test_plain_gym_answer_asks_one_equipment_question_instead_of_assuming_access():
     original = classify_coach_intent("Build me a workout")
+    original["required_follow_up"] = {
+        "key": "training_setup",
+        "question": "What setup do you have for this session?",
+        "options": ["Home", "Full gym"],
+        "response_type": "chat",
+    }
     prior = [{
         "role": "assistant",
         "content": original["required_follow_up"]["question"],
@@ -179,3 +191,84 @@ def test_greeting_suppresses_optional_model_question():
     )
     assert result["follow_up_question"] is None
     assert result["question_options"] == []
+
+
+def test_home_follow_up_chip_with_em_dash_is_parsed_correctly():
+    result = classify_coach_intent("Build me a workout")
+    result["required_follow_up"] = {
+        "key": "training_setup",
+        "question": "What setup do you have for this session?",
+        "options": ["Home — dumbbells only"],
+        "response_type": "chat",
+    }
+    prior = [{
+        "role": "assistant",
+        "content": result["required_follow_up"]["question"],
+        "metadata": {
+            "coach_intelligence": result,
+            "structured_decision": {
+                "follow_up_question": result["required_follow_up"]["question"],
+                "question_key": "training_setup",
+            },
+        },
+    }]
+
+    continued = classify_coach_intent("Home — dumbbells only", {}, prior_messages=prior)
+
+    assert continued["session_constraints"]["gym_or_home"] == "home"
+    assert continued["session_constraints"]["equipment"] == ["dumbbell"]
+    assert continued["session_constraints"]["confirmed_for_session"] is True
+
+
+def test_resistance_band_only_follow_up_chip_is_parsed_correctly():
+    result = classify_coach_intent("Build me a workout")
+    result["required_follow_up"] = {
+        "key": "training_setup",
+        "question": "What setup do you have for this session?",
+        "options": ["Resistance bands only"],
+        "response_type": "chat",
+    }
+    prior = [{
+        "role": "assistant",
+        "content": result["required_follow_up"]["question"],
+        "metadata": {
+            "coach_intelligence": result,
+            "structured_decision": {
+                "follow_up_question": result["required_follow_up"]["question"],
+                "question_key": "training_setup",
+            },
+        },
+    }]
+
+    continued = classify_coach_intent("Resistance bands only", {}, prior_messages=prior)
+
+    assert continued["session_constraints"]["equipment"] == ["resistance_bands"]
+    assert continued["session_constraints"]["confirmed_for_session"] is True
+
+
+def test_short_workout_revision_uses_recent_structured_proposal():
+    prior = [{
+        "role": "assistant",
+        "content": "Here is your proposed workout.",
+        "metadata": {
+            "structured_decision": {
+                "response_type": "workout_plan",
+                "workout_type": "push",
+                "session_constraints": {
+                    "gym_or_home": "home",
+                    "equipment": ["dumbbell"],
+                    "confirmed_for_session": True,
+                },
+            },
+            "coach_intelligence": {
+                "primary_intent": "workout_plan",
+            },
+        },
+    }]
+
+    result = classify_coach_intent("Make it easier", {}, prior_messages=prior)
+
+    assert result["primary_intent"] == "workout_plan"
+    assert result["continuation"] is True
+    assert result["required_tools"]
+    assert result["session_constraints"]["equipment"] == ["dumbbell"]
