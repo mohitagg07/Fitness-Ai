@@ -376,3 +376,114 @@ def test_agentic_research_marks_unavailable_tool_results_separately(monkeypatch)
 
     assert result["tools_used"] == []
     assert result["tools_unavailable"] == ["unavailable_lookup"]
+
+
+def test_coach_nutrition_snapshot_marks_database_errors_unavailable(monkeypatch):
+    from agents import coach_agent
+
+    def fail_query():
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr("db.supabase_client.get_supabase", fail_query)
+    result = coach_agent._load_nutrition_today("athlete-123", "Asia/Kolkata")
+
+    assert result["available"] is False
+    assert result["logged"] is False
+    assert "calories" not in result
+
+
+def test_coach_weight_snapshot_marks_database_errors_unavailable(monkeypatch):
+    from agents import coach_agent
+
+    def fail_query():
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr("db.supabase_client.get_supabase", fail_query)
+    result = coach_agent._load_weight_trend(
+        "athlete-123",
+        timezone_name="Asia/Kolkata",
+    )
+
+    assert result["available"] is False
+    assert result["has_data"] is False
+
+
+def test_coach_empty_nutrition_snapshot_is_distinct_from_unavailable(monkeypatch):
+    from agents import coach_agent
+
+    class Query:
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def eq(self, *_args, **_kwargs):
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=[])
+
+    class Supabase:
+        def table(self, name):
+            assert name == "nutrition_logs"
+            return Query()
+
+    monkeypatch.setattr("db.supabase_client.get_supabase", lambda: Supabase())
+    monkeypatch.setattr(
+        coach_agent,
+        "local_today",
+        lambda _timezone: date(2026, 11, 28),
+    )
+    result = coach_agent._load_nutrition_today("athlete-123", "Asia/Kolkata")
+
+    assert result["available"] is True
+    assert result["logged"] is False
+    assert result["calories"] == 0
+
+
+def test_coach_empty_weight_snapshot_is_distinct_from_unavailable(monkeypatch):
+    from agents import coach_agent
+
+    class Query:
+        @property
+        def not_(self):
+            return self
+
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def eq(self, *_args, **_kwargs):
+            return self
+
+        def is_(self, *_args, **_kwargs):
+            return self
+
+        def gte(self, *_args, **_kwargs):
+            return self
+
+        def lte(self, *_args, **_kwargs):
+            return self
+
+        def order(self, *_args, **_kwargs):
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=[])
+
+    class Supabase:
+        def table(self, name):
+            assert name == "progress_metrics"
+            return Query()
+
+    monkeypatch.setattr("db.supabase_client.get_supabase", lambda: Supabase())
+    monkeypatch.setattr(
+        coach_agent,
+        "local_today",
+        lambda _timezone: date(2026, 11, 28),
+    )
+    result = coach_agent._load_weight_trend(
+        "athlete-123",
+        timezone_name="Asia/Kolkata",
+    )
+
+    assert result["available"] is True
+    assert result["has_data"] is False
+    assert result["window_days"] == 30
