@@ -9,10 +9,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { authApi, profileApi } from '../../utils/api';
 import { actions } from '../../store';
-import { COLORS, alpha } from '../../theme/colors';
+import { COLORS } from '../../theme/colors';
 import Logo from '../shared/Logo';
-
-const CoachOrbScene = React.lazy(() => import('../coach/CoachOrbScene'));
 
 export default function AuthScreen() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -130,7 +128,7 @@ export default function AuthScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <LinearGradient
-        colors={['#0B111A', '#0A0F17', '#121327']}
+        colors={[COLORS.background, '#0C1821', COLORS.background]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFillObject}
@@ -141,13 +139,7 @@ export default function AuthScreen() {
         <Animated.View style={{ opacity: fade, transform: [{ translateY: rise }] }}>
 
           <View style={styles.brandHeader}>
-            <View style={styles.orbStage} accessibilityLabel="Animated three-dimensional VYRN coach emblem">
-              <React.Suspense fallback={<View style={styles.orbFallback} />}>
-                <CoachOrbScene size={116} />
-              </React.Suspense>
-            </View>
-            <Logo size="md" />
-            <Text style={styles.brandCaption}>ADAPTIVE PERFORMANCE SYSTEM</Text>
+            <Logo size="lg" vertical />
           </View>
           <Text style={styles.headline}>A coach that gets to know you.</Text>
           <Text style={styles.subtitle}>Build a routine around your real life — one step at a time.</Text>
@@ -261,11 +253,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   orbitTop: { position: 'absolute', top: -120, right: -105, width: 290, height: 290, borderRadius: 145, backgroundColor: 'rgba(208,255,85,0.055)', borderWidth: 1, borderColor: 'rgba(208,255,85,0.14)' },
   orbitBottom: { position: 'absolute', bottom: -165, left: -105, width: 320, height: 320, borderRadius: 160, backgroundColor: 'rgba(183,160,255,0.07)', borderWidth: 1, borderColor: 'rgba(183,160,255,0.16)' },
-  inner: { flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: 38, paddingBottom: 34 },
-  brandHeader: { alignItems: 'center', justifyContent: 'center', marginBottom: 22, gap: 5 },
-  orbStage: { width: 126, height: 126, alignItems: 'center', justifyContent: 'center', marginBottom: 1 },
-  orbFallback: { width: 78, height: 78, borderRadius: 39, borderWidth: 2, borderColor: alpha(COLORS.primaryGreen, 0.52), backgroundColor: alpha(COLORS.coachCyan, 0.08) },
-  brandCaption: { color: COLORS.textMuted, fontSize: 9, fontWeight: '700', letterSpacing: 1.7, marginTop: 1 },
+  inner: { flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: 34, paddingBottom: 30 },
+  brandHeader: { alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   headline: { color: COLORS.text, fontSize: 27, fontWeight: '800', letterSpacing: -0.9, textAlign: 'center', marginBottom: 7 },
   subtitle: { color: COLORS.textSecondary, fontSize: 13, lineHeight: 20, textAlign: 'center', marginBottom: 22, letterSpacing: 0.1, paddingHorizontal: 10 },
   toggle: {
