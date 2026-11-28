@@ -72,7 +72,7 @@ async def run_agentic_research(
     tools_by_name = {tool.name: tool for tool in tools}
     model = llm.bind_tools(tools)
 
-    # Deterministically retrieve up to three first-party sources required by
+    # Deterministically retrieve up to four first-party sources required by
     # the request. These are still the same read-only, user-scoped LangChain
     # tools; prefetching just removes the LLM's ability to forget a mandatory
     # lookup. Failures are represented as unavailable, never as empty records.

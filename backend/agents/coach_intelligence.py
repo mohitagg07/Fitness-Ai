@@ -457,7 +457,7 @@ def classify_coach_intent(
         for tool_name in TOOL_POLICY.get(intent, []):
             if tool_name not in required_tools:
                 required_tools.append(tool_name)
-    required_tools = required_tools[:3]
+    required_tools = required_tools[:4]
 
     question = _missing_detail(primary, text, profile)
     session_constraints = (

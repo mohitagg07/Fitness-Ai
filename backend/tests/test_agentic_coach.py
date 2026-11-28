@@ -661,7 +661,7 @@ def test_agentic_research_required_prefetch_failure_is_not_empty_data(monkeypatc
     assert "do not infer or invent" in tool_messages[0].content.lower()
 
 
-def test_agentic_research_prefetch_is_bounded_to_three_tools(monkeypatch):
+def test_agentic_research_prefetch_is_bounded_to_four_tools(monkeypatch):
     import asyncio
     from langchain_core.messages import AIMessage
     from langchain_core.tools import StructuredTool
@@ -699,5 +699,5 @@ def test_agentic_research_prefetch_is_bounded_to_three_tools(monkeypatch):
         )
     )
 
-    assert len(called) == 3
-    assert len(result["findings"]) == 3
+    assert len(called) == 4
+    assert len(result["findings"]) == 4

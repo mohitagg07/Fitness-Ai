@@ -508,3 +508,15 @@ def test_successful_empty_weight_tool_is_not_reported_as_unavailable():
 
     assert state["weight_trend"]["available"] is True
     assert state["weight_trend"]["has_data"] is False
+
+
+def test_compound_workout_and_meal_plan_prefetches_all_essential_sources():
+    result = classify_coach_intent("Build my workout and meal plan for today")
+
+    assert result["primary_intent"] == "workout_plan"
+    assert result["required_tools"] == [
+        "get_profile_constraints",
+        "get_recent_workouts",
+        "get_recovery_checkins",
+        "get_nutrition_today",
+    ]
