@@ -1147,6 +1147,7 @@ _MEMORY_CAPTURE_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"|i (?:do not|don't) eat)\b"
         ),
 
+    ),
     (
         "injury",
         re.compile(
