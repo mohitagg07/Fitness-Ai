@@ -1805,6 +1805,15 @@ function WorkoutHUD() {
           accessibilityLabel="Log set and start rest timer"
           accessibilityState={{ disabled: isLogging }}
         >
+          {!isLogging && !isSessionPaused ? (
+            <LinearGradient
+              colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFillObject}
+              pointerEvents="none"
+            />
+          ) : null}
           <Ionicons name="add-circle-outline" size={16} color={COLORS.background} />
           <Text style={S.logBtnText}>{isSessionPaused ? 'RESUME TO LOG SETS' : isLogging ? 'LOGGING…' : 'LOG SET + START REST'}</Text>
         </PressableScale>

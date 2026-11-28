@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import Svg, { Line, Path, Circle, Text as SvgT } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { progressApi, nutritionApi, profileApi, describeApiError } from '../../utils/api';
 import { COLORS, recoveryColor, alpha } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
@@ -611,7 +612,10 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                 <View style={styles.inputRow}>
                   <TextInput style={styles.numInput} placeholder="e.g. 78.5" placeholderTextColor={COLORS.textMuted} value={weightInput} onChangeText={setWeightInput} keyboardType="decimal-pad" returnKeyType="done" onSubmitEditing={logWeight} accessibilityLabel="Body weight in kilograms" />
                   <Text style={styles.unitLabel}>kg</Text>
-                  <PressableScale style={styles.logBtn} onPress={logWeight} accessibilityRole="button"><Text style={styles.logBtnText}>LOG</Text></PressableScale>
+                  <PressableScale style={styles.logBtn} onPress={logWeight} accessibilityRole="button">
+                    <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} pointerEvents="none" />
+                    <Text style={styles.logBtnText}>LOG</Text>
+                  </PressableScale>
                 </View>
               </View>
               <WeightChart metrics={metrics} />
@@ -636,6 +640,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
           {activeTab === 'nutrition' && (
             <>
               <PressableScale style={styles.logFoodBtn} onPress={() => setLogFoodVisible(true)}>
+                <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} pointerEvents="none" />
                 <Ionicons name="add-circle" size={18} color={COLORS.background} />
                 <Text style={styles.logFoodBtnText}>ADD FOOD</Text>
               </PressableScale>
@@ -662,7 +667,10 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                 <View style={styles.inputRow}>
                   <TextInput style={styles.numInput} placeholder="e.g. 75" placeholderTextColor={COLORS.textMuted} value={recoveryInput} onChangeText={setRecoveryInput} keyboardType="numeric" returnKeyType="done" onSubmitEditing={logRecovery} accessibilityLabel="Self-reported recovery score from 0 to 100" />
                   <Text style={styles.unitLabel}>/ 100</Text>
-                  <PressableScale style={styles.logBtn} onPress={logRecovery} accessibilityRole="button"><Text style={styles.logBtnText}>LOG</Text></PressableScale>
+                  <PressableScale style={styles.logBtn} onPress={logRecovery} accessibilityRole="button">
+                      <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} pointerEvents="none" />
+                      <Text style={styles.logBtnText}>LOG</Text>
+                    </PressableScale>
                 </View>
               </View>
               <View style={styles.chartCard}>
@@ -735,7 +743,7 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   numInput: { fontFamily: FONTS.numericSemibold,  flex: 1, backgroundColor: COLORS.inputBg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, color: COLORS.text, fontSize: 20, fontWeight: '700', borderWidth: 1, borderColor: COLORS.border },
   unitLabel: { fontFamily: FONTS.semibold,  color: COLORS.textMuted, fontSize: 14, fontWeight: '600' },
-  logBtn: { backgroundColor: COLORS.primaryGreen, borderRadius: 16, paddingHorizontal: 19, paddingVertical: 14 },
+  logBtn: { backgroundColor: COLORS.cardElevated, borderRadius: 16, paddingHorizontal: 19, paddingVertical: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   logBtnText: { fontFamily: FONTS.bold,  color: COLORS.background, fontSize: 13, fontWeight: '800', letterSpacing: 1 },
   macrosCard: { backgroundColor: COLORS.card, borderRadius: 25, padding: 19, borderWidth: 1, borderColor: COLORS.borderLight, marginBottom: 17 },
   remainingRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 10 },
@@ -757,7 +765,7 @@ const styles = StyleSheet.create({
   statVal: { fontFamily: FONTS.numericSemibold,  color: COLORS.primaryGreen, fontSize: 18, fontWeight: '800' },
   statLabel: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 1, marginTop: 2 },
   chartCard: { backgroundColor: COLORS.card, borderRadius: 19, padding: 17, borderWidth: 1, borderColor: COLORS.border, marginBottom: 16 },
-  logFoodBtn: { backgroundColor: COLORS.primaryGreen, borderRadius: 15, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16 },
+  logFoodBtn: { backgroundColor: COLORS.cardElevated, borderRadius: 15, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, overflow: 'hidden' },
   logFoodBtnText: { fontFamily: FONTS.bold,  color: COLORS.background, fontSize: 14, fontWeight: '800', letterSpacing: 0.5 },
   streaksRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   streakCard: { flex: 1, backgroundColor: COLORS.card, borderRadius: 22, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: COLORS.border },

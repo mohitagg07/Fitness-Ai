@@ -1501,6 +1501,15 @@ export default function CoachScreen() {
           accessibilityLabel="Send message to VYRN Coach"
         >
 
+          {input.trim() && !isStreaming && !isEnrichingResponse ? (
+            <LinearGradient
+              colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFillObject}
+              pointerEvents="none"
+            />
+          ) : null}
           <Ionicons
             name="arrow-up"
             size={19}
