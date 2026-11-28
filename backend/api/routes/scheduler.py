@@ -163,13 +163,12 @@ def job_weekly_review() -> None:
 # ─── Job 3: Memory Cleanup ────────────────────────────────────────────────────
 def job_memory_cleanup(retention_days: int = 90) -> None:
     """
-    Prunes ai_conversations rows older than the retention window. Long-term
-    durable facts ("user prefers morning workouts") already live in the
-    separate vector memory store (db/memory_client.py) and are NOT touched —
-    this only trims the raw chat-turn history table, which is purely for
-    short-term conversational continuity (coach.py loads the last 10 turns).
+    Prunes old chat-turn rows but preserves the reserved Coach-memory
+    records stored in the same relational table. Long-term personal facts
+    must never expire as a side effect of short-term chat-history retention.
     """
     from db.supabase_client import get_supabase
+    from db.memory_client import MEMORY_SESSION_ID
     sb = get_supabase()
     cutoff = str(date.today() - timedelta(days=retention_days))
     try:
@@ -177,6 +176,7 @@ def job_memory_cleanup(retention_days: int = 90) -> None:
             sb.table("ai_conversations")
             .delete()
             .lt("created_at", cutoff)
+            .or_(f"session_id.is.null,session_id.neq.{MEMORY_SESSION_ID}")
             .execute()
         )
         deleted = len(res.data or [])

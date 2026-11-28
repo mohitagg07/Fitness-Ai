@@ -34,6 +34,7 @@ def test_coach_tool_registry_is_read_only_and_user_scoped():
         "get_recovery_checkins",
         "get_weight_trend",
         "get_profile_constraints",
+        "get_active_training_plan",
         "search_fitness_evidence",
     }
     profile = json.loads(by_name["get_profile_constraints"].invoke({}))
@@ -547,3 +548,203 @@ def test_nutrition_card_assembly_preserves_verified_values(monkeypatch):
         "fat_g": 12.0,
         "water_ml": 350.0,
     }
+
+
+
+def test_active_plan_tool_is_user_scoped_and_returns_approved_prescriptions(monkeypatch):
+    class Query:
+        def __init__(self, table_name, client):
+            self.table_name = table_name
+            self.client = client
+            self.filters = []
+            self.limit_value = None
+
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def eq(self, key, value):
+            self.filters.append((key, value))
+            return self
+
+        def order(self, *_args, **_kwargs):
+            return self
+
+        def limit(self, value):
+            self.limit_value = value
+            return self
+
+        def execute(self):
+            if self.table_name == "workout_plans":
+                return SimpleNamespace(data=[{
+                    "id": "plan-1",
+                    "name": "Upper Lower",
+                    "phase": "hypertrophy",
+                    "weeks": 8,
+                    "schedule": {"mon": "upper", "tue": "rest"},
+                    "current_version_id": "version-1",
+                }])
+            return SimpleNamespace(data=[{
+                "id": "version-1",
+                "version_number": 3,
+                "status": "approved",
+                "approved_at": "2026-11-28T09:00:00Z",
+                "snapshot": {
+                    "schedule": {"mon": "upper", "tue": "rest"},
+                    "workouts_by_day": {
+                        "mon": {
+                            "label": "Upper A",
+                            "workout_type": "upper",
+                            "warmup_notes": "5 minutes easy row",
+                            "exercises": [
+                                {"name": "Bench Press", "sets": 3, "reps": "8-10", "weight": "RPE 7"},
+                            ],
+                        },
+                    },
+                },
+            }])
+
+    class Supabase:
+        def __init__(self):
+            self.queries = []
+
+        def table(self, name):
+            query = Query(name, self)
+            self.queries.append(query)
+            return query
+
+    client = Supabase()
+    monkeypatch.setattr("agents.coach_tools.get_supabase", lambda: client)
+    tool = next(t for t in build_coach_tools("athlete-123") if t.name == "get_active_training_plan")
+    result = json.loads(tool.invoke({}))
+
+    plan_query, version_query = client.queries
+    assert plan_query.table_name == "workout_plans"
+    assert ("user_id", "athlete-123") in plan_query.filters
+    assert ("is_active", True) in plan_query.filters
+    assert version_query.table_name == "workout_plan_versions"
+    assert ("user_id", "athlete-123") in version_query.filters
+    assert ("plan_id", "plan-1") in version_query.filters
+    assert result["available"] is True
+    assert result["has_active_plan"] is True
+    assert result["plan_state"] == "approved"
+    assert result["version_number"] == 3
+    assert result["workouts_by_day"]["mon"]["exercises"][0]["name"] == "Bench Press"
+
+
+def test_active_plan_tool_does_not_treat_an_unapproved_version_as_active(monkeypatch):
+    class Query:
+        def __init__(self, table_name):
+            self.table_name = table_name
+            self.filters = []
+
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def eq(self, key, value):
+            self.filters.append((key, value))
+            return self
+
+        def order(self, *_args, **_kwargs):
+            return self
+
+        def limit(self, _value):
+            return self
+
+        def execute(self):
+            if self.table_name == "workout_plans":
+                return SimpleNamespace(data=[{
+                    "id": "plan-1",
+                    "current_version_id": "draft-1",
+                    "schedule": {"mon": "push"},
+                }])
+            return SimpleNamespace(data=[{
+                "id": "draft-1",
+                "plan_id": "plan-1",
+                "status": "draft",
+                "snapshot": {"schedule": {"mon": "push"}},
+            }])
+
+    class Supabase:
+        def table(self, name):
+            return Query(name)
+
+    monkeypatch.setattr("agents.coach_tools.get_supabase", lambda: Supabase())
+    tool = next(t for t in build_coach_tools("athlete-123") if t.name == "get_active_training_plan")
+    result = json.loads(tool.invoke({}))
+
+    assert result["available"] is True
+    assert result["has_active_plan"] is False
+    assert result["plan_state"] == "version_not_approved"
+
+
+def test_active_plan_tool_reports_successful_absence_separately_from_unavailable(monkeypatch):
+    class Query:
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def eq(self, *_args, **_kwargs):
+            return self
+
+        def order(self, *_args, **_kwargs):
+            return self
+
+        def limit(self, _value):
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=[])
+
+    class Supabase:
+        def table(self, name):
+            assert name == "workout_plans"
+            return Query()
+
+    monkeypatch.setattr("agents.coach_tools.get_supabase", lambda: Supabase())
+    tool = next(t for t in build_coach_tools("athlete-123") if t.name == "get_active_training_plan")
+    result = json.loads(tool.invoke({}))
+
+    assert result["available"] is True
+    assert result["has_active_plan"] is False
+    assert result["plan_state"] == "none"
+
+
+def test_auto_memory_only_saves_explicit_durable_first_person_facts(monkeypatch):
+    from agents import coach_agent
+
+    saved = []
+    monkeypatch.setattr(
+        coach_agent,
+        "remember",
+        lambda user_id, fact, category="general": saved.append((user_id, fact, category)),
+    )
+
+    coach_agent._auto_extract_memories("athlete-123", "I usually train at 7pm after work.")
+    coach_agent._auto_extract_memories("athlete-123", "I only have dumbbells and resistance bands.")
+    coach_agent._auto_extract_memories("athlete-123", "My goal is to improve my squat strength.")
+    coach_agent._auto_extract_memories("athlete-123", "I prefer vegetarian meals with paneer and lentils.")
+
+    assert saved == [
+        ("athlete-123", "I usually train at 7pm after work.", "schedule"),
+        ("athlete-123", "I only have dumbbells and resistance bands.", "equipment"),
+        ("athlete-123", "My goal is to improve my squat strength.", "goal_progress"),
+        ("athlete-123", "I prefer vegetarian meals with paneer and lentils.", "food_preference"),
+    ]
+
+
+def test_auto_memory_rejects_questions_hypotheticals_and_negated_injuries(monkeypatch):
+    from agents import coach_agent
+
+    saved = []
+    monkeypatch.setattr(
+        coach_agent,
+        "remember",
+        lambda user_id, fact, category="general": saved.append((user_id, fact, category)),
+    )
+
+    coach_agent._auto_extract_memories("athlete-123", "Would training in the evening be better?")
+    coach_agent._auto_extract_memories("athlete-123", "If I trained at home, what equipment would I need?")
+    coach_agent._auto_extract_memories("athlete-123", "My knee is no longer injured.")
+    coach_agent._auto_extract_memories("athlete-123", "My friend prefers vegetarian food.")
+    coach_agent._auto_extract_memories("athlete-123", "I like running after work.")
+
+    assert saved == []

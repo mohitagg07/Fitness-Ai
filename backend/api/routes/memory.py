@@ -59,7 +59,13 @@ async def get_memories(current_user: dict = Depends(get_current_user)):
     Used by the Profile screen "What my coach knows" card.
     """
     user_id = current_user["user_id"]
-    facts = recall_all(user_id)
+    try:
+        facts = recall_all(user_id)
+    except Exception as exc:
+        raise HTTPException(
+            503,
+            "Persistent Coach memory is temporarily unavailable. Retry after the datastore connection is restored.",
+        ) from exc
     # Group by category for frontend rendering
     grouped: dict = {}
     for fact in facts:
@@ -80,7 +86,7 @@ async def add_memory(
     category = payload.category if payload.category in VALID_CATEGORIES else "general"
     fact_id = remember(current_user["user_id"], payload.fact, category=category)
     if not fact_id:
-        raise HTTPException(500, "Failed to store memory")
+        raise HTTPException(503, "Persistent Coach memory is temporarily unavailable. Retry after the datastore connection is restored.")
     return {"id": fact_id, "fact": payload.fact, "category": category}
 
 
@@ -92,5 +98,7 @@ async def delete_memory(
     """Delete a specific stored fact by its ChromaDB document ID."""
     try:
         forget(current_user["user_id"], fact_id)
-    except Exception as e:
-        raise HTTPException(404, f"Fact not found or could not be deleted: {e}")
+    except ValueError as exc:
+        raise HTTPException(404, "Memory fact not found for this user.") from exc
+    except Exception as exc:
+        raise HTTPException(503, "Persistent Coach memory is unavailable; the fact was not deleted.") from exc

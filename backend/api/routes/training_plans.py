@@ -426,6 +426,106 @@ def _load_athlete_constraints(sb, user_id: str) -> tuple[list[str], list[dict]]:
     return profile.get("equipment") or [], injury_result.data or []
 
 
+def _revalidate_saved_plan_constraints(
+    snapshot: dict,
+    equipment: list[str],
+    injuries: list[dict],
+) -> None:
+    """Re-check a saved draft against current athlete constraints before approval.
+
+    Profile equipment and injury restrictions may change after draft creation.
+    Never activate an old proposal that no longer matches the athlete's current
+    constraints. The SQL approval RPC still owns version/approval state changes.
+    """
+    if not isinstance(snapshot, dict):
+        raise HTTPException(409, "This workout draft has no valid saved prescription. Create a fresh proposal.")
+
+    schedule = snapshot.get("schedule")
+    schedule = schedule if isinstance(schedule, dict) else {}
+    raw_days = snapshot.get("workouts_by_day")
+    raw_days = raw_days if isinstance(raw_days, dict) else {}
+
+    def validate_one(day: str, raw_workout: Any, scheduled_type: str | None = None) -> None:
+        try:
+            workout = WorkoutPrescription.model_validate(raw_workout)
+        except Exception as exc:
+            raise HTTPException(
+                409,
+                f"The saved {day} workout is incomplete. Edit or regenerate this proposal before approval.",
+            ) from exc
+
+        if scheduled_type and workout.workout_type != scheduled_type:
+            raise HTTPException(
+                409,
+                f"The saved {day} prescription no longer matches its scheduled workout type.",
+            )
+        # Requirements come from the reviewed catalogue, never from
+        # model-authored equipment metadata.
+        validate_workout_constraints(workout, equipment, injuries)
+
+    if raw_days:
+        normalized_days: dict[str, dict] = {}
+        for raw_day, raw_workout in raw_days.items():
+            day = str(raw_day).strip().lower()
+            if day not in DAY_KEYS or not isinstance(raw_workout, dict):
+                raise HTTPException(409, "The saved weekly plan contains an invalid day prescription.")
+            normalized_days[day] = raw_workout
+
+        for raw_day, raw_type in schedule.items():
+            day = str(raw_day).strip().lower()
+            workout_type = str(raw_type).strip().lower()
+            if day not in DAY_KEYS or workout_type not in WORKOUT_TYPES:
+                raise HTTPException(409, "The saved weekly plan contains an invalid schedule.")
+            if workout_type == "rest":
+                if day in normalized_days:
+                    validate_one(day, normalized_days[day], "rest")
+                continue
+            raw_workout = normalized_days.get(day)
+            if raw_workout is None:
+                raise HTTPException(
+                    409,
+                    f"The saved {day} training day has no exercise prescription. Create a fresh proposal.",
+                )
+            validate_one(day, raw_workout, workout_type)
+
+        for day, raw_workout in normalized_days.items():
+            if schedule and day not in {str(key).strip().lower() for key in schedule}:
+                raise HTTPException(409, f"The saved {day} workout is not present in the weekly schedule.")
+            if not schedule:
+                validate_one(day, raw_workout)
+        return
+
+    # Older plan versions may contain one shared workout object rather than
+    # day-specific workouts_by_day. Preserve compatibility only when every
+    # scheduled training day uses that same workout type.
+    legacy_workout = snapshot.get("workout")
+    if isinstance(legacy_workout, dict):
+        active_types = {
+            str(kind).strip().lower()
+            for kind in schedule.values()
+            if str(kind).strip().lower() != "rest"
+        }
+        if len(active_types) > 1:
+            raise HTTPException(
+                409,
+                "This legacy plan has multiple workout types but no individual prescriptions. Create a complete weekly proposal before approving it.",
+            )
+        expected_type = next(iter(active_types), None)
+        validate_one("legacy", legacy_workout, expected_type)
+        return
+
+    active_days = [
+        str(day).strip().lower()
+        for day, kind in schedule.items()
+        if str(kind).strip().lower() != "rest"
+    ]
+    if active_days:
+        raise HTTPException(
+            409,
+            "This workout draft is missing its exercise prescriptions. Create a fresh proposal before approval.",
+        )
+
+
 def _owned_plan(sb, user_id: str, plan_id: str) -> dict:
     result = (
         sb.table("workout_plans")
@@ -667,8 +767,37 @@ async def approve_plan_version(
     current_user: dict = Depends(get_current_user),
 ):
     user_id = current_user["user_id"]
+    sb = get_supabase()
+
+    # A draft can become stale not only when another plan version is approved,
+    # but also when equipment or injury restrictions change after the draft
+    # was created. Re-read the user-owned draft and current profile constraints
+    # immediately before the transactional approval RPC.
+    _owned_plan(sb, user_id, plan_id)
+    version_result = (
+        sb.table("workout_plan_versions")
+        .select("id, status, snapshot")
+        .eq("id", version_id)
+        .eq("plan_id", plan_id)
+        .eq("user_id", user_id)
+        .limit(1)
+        .execute()
+    )
+    if not version_result.data:
+        raise HTTPException(404, "Workout plan draft not found")
+    version = version_result.data[0]
+    if version.get("status") == "draft":
+        equipment, injuries = _load_athlete_constraints(sb, user_id)
+        _revalidate_saved_plan_constraints(
+            version.get("snapshot") or {},
+            equipment,
+            injuries,
+        )
+    elif version.get("status") != "approved":
+        raise HTTPException(409, "Only a current draft can be approved.")
+
     try:
-        result = get_supabase().rpc(
+        result = sb.rpc(
             "approve_workout_plan_version",
             {"p_user_id": user_id, "p_plan_id": plan_id, "p_version_id": version_id},
         ).execute()

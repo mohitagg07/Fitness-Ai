@@ -21,6 +21,7 @@ from db.supabase_client import (
     save_conversation_message,
 )
 from agents.coach_agent import run_coach
+from db.memory_client import MEMORY_SESSION_ID
 
 router = APIRouter(tags=["AI Coach"])
 
@@ -42,6 +43,7 @@ def _load_prior_messages(
             sb.table("ai_conversations")
             .select("role,content,metadata")
             .eq("user_id", user_id)
+            .or_(f"session_id.is.null,session_id.neq.{MEMORY_SESSION_ID}")
         )
         if session_id is not None:
             query = query.eq("session_id", session_id)
@@ -251,6 +253,7 @@ async def get_history(
             sb.table("ai_conversations")
             .select("id,session_id,role,content,metadata,created_at")
             .eq("user_id", current_user["user_id"])
+            .or_(f"session_id.is.null,session_id.neq.{MEMORY_SESSION_ID}")
         )
         if session_id is not None:
             query = query.eq("session_id", session_id)

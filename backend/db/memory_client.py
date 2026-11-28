@@ -1,154 +1,75 @@
+"""Durable, user-scoped Coach memory stored in Supabase.
+
+Personal facts are represented as assistant-owned records in ai_conversations
+using a reserved session_id and metadata.kind="coach_memory". They remain in
+the relational datastore across Render restarts/redeploys, while every normal
+chat-history reader and the retention job explicitly excludes this record type.
 """
-Memory Agent — long-term personal fact store, separate from the
-guardrails/safety collection in chroma_client.py.
+from __future__ import annotations
 
-Stores freeform observations like:
-  "User likes paneer", "User hates oats", "User misses workouts on Mondays",
-  "User trains best in evenings", "User has knee discomfort"
-
-These are retrieved and injected into the Coach Agent's context so
-responses feel like they come from someone who actually remembers the
-user, without needing a rigid schema for every possible preference.
-
-FIX (2026): This collection previously had no self-heal logic, unlike
-guardrails collection. If vyrn_user_memory was ever created with a
-different embedding function (e.g. an older build that used chromadb's
-384-dim DefaultEmbeddingFunction) and the project later switched to the
-256-dim LocalHashEmbeddingFunction, every write would silently fail with
-"Embedding dimension 256 does not match collection dimensionality 384" —
-remember() swallowed it and returned None, so memory looked "on" in the
-chat response but nothing was ever actually persisted. get_memory_collection()
-now probes on first use and self-heals exactly like get_guardrail_collection()
-does in chroma_client.py, instead of requiring a manual chroma_store wipe.
-"""
 import logging
+import re
 import uuid
-from functools import lru_cache
-
-import chromadb
-
-from core.config import get_settings
-from db.local_embeddings import LocalHashEmbeddingFunction
+from typing import Any
 
 logger = logging.getLogger(__name__)
-settings = get_settings()
 
-MEMORY_COLLECTION_NAME = "vyrn_user_memory"
-
-
-def _is_stale_collection_error(e: Exception) -> bool:
-    """Detect a collection that was built under a different embedding setup
-    than the one we're using now. Covers two failure modes seen across
-    ChromaDB versions:
-      1. Legacy: get_or_create_collection() succeeds, but a later query()/
-         add() raises a plain dimension-mismatch error against the HNSW
-         index (e.g. "Embedding dimension 256 does not match collection
-         dimensionality 384" — the exact error from production logs here).
-      2. Current (chromadb >=1.x): get_or_create_collection() itself raises
-         immediately, comparing the embedding function identity persisted
-         in the collection's config against the one just passed in (e.g.
-         "Embedding function conflict... new: local_hash_embedding vs
-         persisted: default")."""
-    msg = str(e).lower()
-    if "dimension" in msg and ("match" in msg or "expect" in msg or "got" in msg):
-        return True
-    if "embedding function" in msg and ("conflict" in msg or "persisted" in msg):
-        return True
-    return False
+MEMORY_SESSION_ID = "__vyrn_memory__"
+_MEMORY_LIMIT = 500
+_STOP_WORDS = {
+    "a", "about", "after", "am", "an", "and", "are", "at", "be", "before",
+    "but", "can", "do", "does", "for", "from", "had", "has", "have", "how",
+    "i", "if", "in", "is", "it", "me", "my", "of", "on", "or", "should",
+    "the", "then", "to", "was", "what", "when", "where", "which", "with",
+    "would", "you", "your",
+}
+_TOKEN_ALIASES = {
+    "training": "train",
+    "trained": "train",
+    "workouts": "workout",
+    "exercises": "exercise",
+    "preferences": "preference",
+    "prefers": "prefer",
+    "likes": "like",
+    "evenings": "evening",
+    "mornings": "morning",
+}
 
 
-@lru_cache()
-def get_memory_chroma_client() -> chromadb.PersistentClient:
-    return chromadb.PersistentClient(path=settings.chroma_persist_dir)
+def _get_supabase():
+    from db.supabase_client import get_supabase
+
+    return get_supabase()
 
 
-def _rebuild_memory_collection(client: chromadb.PersistentClient, ef: LocalHashEmbeddingFunction):
-    """Delete and recreate just the vyrn_user_memory collection.
-    Scoped to this collection only — does NOT touch vyrn_guardrails,
-    so a memory-side dimension fix never re-triggers a guardrails reseed."""
-    logger.warning(
-        f"Rebuilding stale '{MEMORY_COLLECTION_NAME}' collection. Any facts "
-        f"stored under the previous embedding setup are unrecoverable and "
-        f"will need to be re-learned through conversation."
+def _normalise_fact(fact: str) -> str:
+    return " ".join(str(fact or "").strip().casefold().split())
+
+
+def _tokens(value: str) -> set[str]:
+    output = set()
+    for token in re.findall(r"[a-z0-9]+", (value or "").casefold()):
+        if token in _STOP_WORDS:
+            continue
+        output.add(_TOKEN_ALIASES.get(token, token))
+    return output
+
+
+def _memory_query(client, user_id: str):
+    return (
+        client.table("ai_conversations")
+        .select("id, user_id, session_id, role, content, metadata, created_at")
+        .eq("user_id", user_id)
+        .eq("session_id", MEMORY_SESSION_ID)
+        .eq("role", "assistant")
     )
-    try:
-        client.delete_collection(MEMORY_COLLECTION_NAME)
-    except Exception as del_err:
-        # Collection may not exist yet, or may already be mid-corruption —
-        # either way, get_or_create_collection below is the real recovery step.
-        logger.debug(f"delete_collection during memory rebuild: {del_err}")
-
-    return client.get_or_create_collection(
-        name=MEMORY_COLLECTION_NAME,
-        embedding_function=ef,
-        metadata={"hnsw:space": "cosine"},
-    )
-
-
-@lru_cache()
-def get_memory_collection():
-    """
-    Returns the user-memory collection. Self-heals a stale embedding setup
-    from a previous run, the same way get_guardrail_collection() does in
-    chroma_client.py — but guards BOTH places a stale collection can throw:
-    construction (client.get_or_create_collection) and the dummy probe
-    query, since which one fires depends on the installed chromadb version.
-    Cached with lru_cache — this only runs once per process. If a rebuild
-    happens, the cache is cleared so the next call re-probes against the
-    fresh collection instead of reusing a stale reference.
-    """
-    client = get_memory_chroma_client()
-    ef = LocalHashEmbeddingFunction()
-
-    try:
-        collection = client.get_or_create_collection(
-            name=MEMORY_COLLECTION_NAME,
-            embedding_function=ef,
-            metadata={"hnsw:space": "cosine"},
-        )
-    except Exception as e:
-        if not _is_stale_collection_error(e):
-            raise
-        logger.warning(
-            f"Memory collection rejected at construction time — "
-            f"attempting self-heal. ({e})"
-        )
-        collection = _rebuild_memory_collection(client, ef)
-        get_memory_collection.cache_clear()
-        return collection
-
-    try:
-        collection.query(query_texts=["dimension check"], n_results=1)
-    except Exception as e:
-        if _is_stale_collection_error(e):
-            logger.warning(
-                f"Memory collection has a stale embedding dimension — "
-                f"attempting self-heal. ({e})"
-            )
-            collection = _rebuild_memory_collection(client, ef)
-            # Verify the rebuild actually fixed it; let this raise if not —
-            # remember()/recall() wrap their calls in try/except and fail
-            # safe, so a hard failure here surfaces in logs instead of
-            # silently masking a deeper chroma_store problem.
-            collection.query(query_texts=["dimension check"], n_results=1)
-            get_memory_collection.cache_clear()
-        elif "no documents" not in str(e).lower():
-            logger.warning(f"Memory collection probe warning: {e}")
-
-    return collection
 
 
 def get_auto_memory_enabled(user_id: str) -> bool:
-    """Read durable automatic-memory consent from the user's Supabase profile.
-
-    Missing columns, profiles or database connectivity all fail closed.
-    Apply MIGRATION_v15_coach_memory_consent.sql before exposing the toggle.
-    """
+    """Read durable automatic-memory consent; missing data fails closed."""
     try:
-        from db.supabase_client import get_supabase
-
         result = (
-            get_supabase().table("profiles")
+            _get_supabase().table("profiles")
             .select("coach_auto_memory_enabled")
             .eq("id", user_id)
             .limit(1)
@@ -158,19 +79,16 @@ def get_auto_memory_enabled(user_id: str) -> bool:
         return bool(rows[0].get("coach_auto_memory_enabled", False)) if rows else False
     except Exception as exc:
         logger.warning(
-            "Could not read durable Coach memory preference for user %s (%s)",
-            user_id,
+            "Could not read durable Coach memory preference (%s)",
             type(exc).__name__,
         )
         return False
 
 
 def set_auto_memory_enabled(user_id: str, enabled: bool) -> None:
-    """Persist explicit memory consent on the user's profile row."""
-    from db.supabase_client import get_supabase
-
+    """Persist explicit memory consent on the athlete's profile."""
     result = (
-        get_supabase().table("profiles")
+        _get_supabase().table("profiles")
         .update({"coach_auto_memory_enabled": bool(enabled)})
         .eq("id", user_id)
         .select("id")
@@ -181,90 +99,127 @@ def set_auto_memory_enabled(user_id: str, enabled: bool) -> None:
 
 
 def remember(user_id: str, fact: str, category: str = "general") -> str | None:
-    """
-    Store a new long-term fact about a user.
-    category examples: "food_preference", "schedule_pattern", "injury",
-    "training_preference", "general"
+    """Persist a durable fact, deduplicated per athlete by normalized text."""
+    clean_fact = str(fact or "").strip()
+    normalized = _normalise_fact(clean_fact)
+    if not user_id or len(clean_fact) < 3 or len(clean_fact) > 500:
+        return None
+    clean_category = str(category or "general").strip().lower()[:48] or "general"
 
-    Returns None on failure instead of raising — coach_agent.py already
-    wraps its call to this in a try/except (a failed memory write should
-    never break the chat response that triggered it), but this function
-    fails safe on its own too in case anything else calls it directly.
-    """
     try:
-        collection = get_memory_collection()
-        fact_id = str(uuid.uuid4())
-        collection.add(
-            ids=[fact_id],
-            documents=[fact],
-            metadatas=[{"user_id": user_id, "category": category}],
+        client = _get_supabase()
+        existing = (
+            _memory_query(client, user_id)
+            .order("created_at", desc=True)
+            .limit(_MEMORY_LIMIT)
+            .execute()
         )
-        return fact_id
-    except Exception as e:
-        if _is_stale_collection_error(e):
-            # Self-heal in get_memory_collection() already tried once this
-            # call; if we're still here, the rebuild itself failed (e.g. a
-            # locked/corrupt chroma_store directory) and needs manual
-            # attention rather than another silent retry.
-            logger.error(
-                f"Memory collection self-heal failed — could not store a "
-                f"new memory for user {user_id} even after rebuild attempt. "
-                f"chroma_store may be corrupt; consider wiping it entirely. ({e})"
-            )
-        else:
-            logger.warning(f"Failed to store memory for user {user_id}: {e}")
+        for row in existing.data or []:
+            metadata = row.get("metadata") or {}
+            if isinstance(metadata, dict) and metadata.get("fact_normalized") == normalized:
+                return str(row["id"])
+
+        saved = (
+            client.table("ai_conversations")
+            .insert({
+                "id": str(uuid.uuid4()),
+                "user_id": user_id,
+                "session_id": MEMORY_SESSION_ID,
+                "role": "assistant",
+                "content": clean_fact,
+                "metadata": {
+                    "kind": "coach_memory",
+                    "category": clean_category,
+                    "fact_normalized": normalized,
+                },
+            })
+            .select("id")
+            .execute()
+        )
+        return str(saved.data[0]["id"]) if saved.data else None
+    except Exception as exc:
+        logger.warning("Could not persist Coach memory (%s)", type(exc).__name__)
         return None
 
 
+def recall_all(user_id: str) -> list[dict[str, Any]]:
+    """Return the current athlete's saved facts, newest first."""
+    result = (
+        _memory_query(_get_supabase(), user_id)
+        .order("created_at", desc=True)
+        .limit(_MEMORY_LIMIT)
+        .execute()
+    )
+    memories = []
+    for row in result.data or []:
+        fact = row.get("content")
+        if not isinstance(fact, str) or not fact.strip():
+            continue
+        metadata = row.get("metadata") or {}
+        memories.append({
+            "id": str(row.get("id") or ""),
+            "fact": fact,
+            "category": str(metadata.get("category") or "general") if isinstance(metadata, dict) else "general",
+            "created_at": row.get("created_at"),
+        })
+    return memories
+
+
 def recall(user_id: str, query_text: str, n_results: int = 5) -> list[str]:
+    """Return relevant recent facts using deterministic lexical matching.
+
+    A small athlete-owned fact store does not need a local vector index. This
+    ranker uses token overlap and recency, with a recent-fact fallback when a
+    request has little vocabulary overlap.
     """
-    Retrieve the most relevant long-term facts about this specific user
-    given the current conversational context.
-    """
-    collection = get_memory_collection()
-
-    # Guard: ChromaDB >=1.5 raises if n_results exceeds the number of
-    # documents that match the `where` filter. A brand-new user has zero
-    # stored memories on their first chat, so check first and short-circuit
-    # instead of letting `.query()` throw (previously silently swallowed by
-    # the caller's broad except block in coach_agent.py with no logging).
     try:
-        existing = collection.get(where={"user_id": user_id}, limit=n_results)
-    except Exception as e:
-        logger.warning(f"Memory lookup failed for user {user_id}: {e}")
+        memories = recall_all(user_id)
+    except Exception as exc:
+        logger.warning("Coach memory recall unavailable (%s)", type(exc).__name__)
         return []
 
-    available = len(existing.get("ids", []))
-    if available == 0:
+    limit = max(1, min(int(n_results), 12))
+    if not memories:
         return []
 
-    try:
-        results = collection.query(
-            query_texts=[query_text],
-            n_results=min(n_results, available),
-            where={"user_id": user_id},
-        )
-        docs = results.get("documents") or [[]]
-        return docs[0] if docs else []
-    except Exception as e:
-        logger.warning(f"Memory recall query failed for user {user_id}: {e}")
-        return []
+    query_tokens = _tokens(query_text)
+    if not query_tokens:
+        return [row["fact"] for row in memories[:limit]]
 
+    ranked: list[tuple[float, int, str]] = []
+    for index, row in enumerate(memories):
+        fact_tokens = _tokens(row["fact"])
+        category_tokens = _tokens(row["category"])
+        overlap = len(query_tokens & fact_tokens)
+        category_overlap = len(query_tokens & category_tokens)
+        score = overlap / max(1.0, len(query_tokens) ** 0.5)
+        score += category_overlap * 0.35
+        ranked.append((score, index, row["fact"]))
 
-def recall_all(user_id: str) -> list[dict]:
-    """Return every stored fact for a user — used by a future 'memory' profile tab."""
-    collection = get_memory_collection()
-    results = collection.get(where={"user_id": user_id})
-    facts = []
-    for doc_id, doc, meta in zip(
-        results.get("ids", []),
-        results.get("documents", []),
-        results.get("metadatas", []),
-    ):
-        facts.append({"id": doc_id, "fact": doc, "category": (meta or {}).get("category", "general")})
-    return facts
+    ranked.sort(key=lambda item: (-item[0], item[1]))
+    matched = [fact for score, _, fact in ranked if score > 0][:limit]
+    if len(matched) >= limit:
+        return matched
+
+    used = set(matched)
+    recent_fill = [
+        row["fact"] for row in memories
+        if row["fact"] not in used
+    ][:limit - len(matched)]
+    return matched + recent_fill
 
 
 def forget(user_id: str, fact_id: str) -> None:
-    collection = get_memory_collection()
-    collection.delete(ids=[fact_id], where={"user_id": user_id})
+    """Delete one fact only when it belongs to the authenticated athlete."""
+    result = (
+        _get_supabase().table("ai_conversations")
+        .delete()
+        .eq("id", fact_id)
+        .eq("user_id", user_id)
+        .eq("session_id", MEMORY_SESSION_ID)
+        .eq("role", "assistant")
+        .select("id")
+        .execute()
+    )
+    if not result.data:
+        raise ValueError("Memory fact not found for this user.")
