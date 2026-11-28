@@ -379,10 +379,10 @@ async def get_coach_memory(
         onboarding writes to.
       - injuries come from `injury_profiles`, the same table the Profile
         screen and the coach's safety-guardrail system both read.
-      - freeform facts come from recall_all() against the real ChromaDB
-        user-memory collection the coach agent's recall_memory_node
-        queries on every chat turn — so what's shown here is exactly what
-        the coach actually has access to, not a separate display-only copy.
+      - freeform facts come from recall_all() in the same memory store the
+        coach agent retrieves on every relevant turn. Supabase is the durable
+        source; legacy Chroma facts are shown only while the v16 migration
+        is pending and are imported once the table becomes available.
     """
     user_id = current_user["user_id"]
     profile, _ = await asyncio.to_thread(get_full_user_context, user_id)
@@ -394,10 +394,12 @@ async def get_coach_memory(
     injuries = injuries_res.data or []
 
     try:
-        from db.memory_client import recall_all
+        from db.memory_client import recall_all, get_memory_storage_status
         freeform_memories = await asyncio.to_thread(recall_all, user_id)
+        memory_storage = await asyncio.to_thread(get_memory_storage_status)
     except Exception:
         freeform_memories = []
+        memory_storage = {"status": "unavailable", "migration_required": False}
 
     return {
         "known_preferences": {
@@ -416,6 +418,7 @@ async def get_coach_memory(
             for i in injuries
         ],
         "freeform_memories": freeform_memories,
+        "memory_storage": memory_storage,
     }
 
 @router.get("/coach-timeline")
