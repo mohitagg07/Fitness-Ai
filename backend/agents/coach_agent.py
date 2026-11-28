@@ -840,6 +840,17 @@ Hard limits:
             "intensity": None,
         }
 
+    # Remove fields that must only ever come from application data. A model
+    # cannot write its own nutrition totals, PRs, progress trend, weekly stats,
+    # meal macros, citations or audit labels into the public response.
+    for server_field in (
+        "nutrition_today", "meal_plan", "nutrition_data_unavailable",
+        "meal_plan_unavailable", "trend", "trend_label", "days", "stats",
+        "new_prs", "prs", "knowledge_sources", "agent_activity",
+        "calories", "protein",
+    ):
+        decision.pop(server_field, None)
+
     # Validate the LLM payload inside the graph so JSON and SSE routes receive
     # the same bounded, typed decision. Incomplete workout plans are downgraded.
     try:
