@@ -466,6 +466,38 @@ function NutritionCard({ sd, onOpenNutrition }: { sd: any; onOpenNutrition?: () 
           )}
         </View>
       )}
+      {Object.keys(consumed).length > 0 && Object.keys(targets).length === 0 && today.logged === true && (
+        <View style={{ paddingHorizontal: 14, paddingTop: 12, gap: 8 }}>
+          <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.1 }}>
+            VERIFIED FOOD LOG · {today.date || 'TODAY'}
+          </Text>
+          <View style={C.macroRow}>
+            {[
+              { key: 'calories', label: 'KCAL', color: COLORS.calories, suffix: '' },
+              { key: 'protein_g', label: 'PROTEIN', color: COLORS.protein, suffix: 'g' },
+              { key: 'carbs_g', label: 'CARBS', color: COLORS.carbs, suffix: 'g' },
+              { key: 'fat_g', label: 'FAT', color: COLORS.fat, suffix: 'g' },
+            ].map((metric) => (
+              <View key={metric.key} style={C.macroChip}>
+                <Text style={[C.macroVal, { color: metric.color }]}>
+                  {Math.round(Number(consumed[metric.key]) || 0)}{metric.suffix}
+                </Text>
+                <Text style={C.macroLabel}>{metric.label}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 }}>
+            Logged intake only. No personalised target or remaining amount is being inferred in this view.
+          </Text>
+        </View>
+      )}
+      {today.logged === false && !sd.nutrition_data_unavailable && (
+        <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
+          <Text style={{ color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 }}>
+            No meals are logged for {today.date || 'today'} yet. Your intake summary will appear here after you add a meal.
+          </Text>
+        </View>
+      )}
       {plans.length > 0 ? (
         <View style={{ paddingHorizontal: 14, paddingTop: 12, gap: 10 }}>
           <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.2 }}>
@@ -494,8 +526,8 @@ function NutritionCard({ sd, onOpenNutrition }: { sd: any; onOpenNutrition?: () 
             {sd.nutrition_data_unavailable
               ? 'Today’s intake could not be loaded. Open Nutrition to refresh your targets and food log.'
               : sd.meal_plan_unavailable
-                ? 'Your intake is available, but meal suggestions could not be prepared. Open Nutrition to review your remaining targets.'
-                : 'Your remaining macro gap does not require another meal suggestion right now.'}
+                ? 'This response includes your verified food log only. Open Nutrition to review any available target calculation and choose foods to log; no meal macros are being guessed here.'
+                : 'No meal suggestion is available in this response.'}
           </Text>
         </View>
       )}
@@ -600,15 +632,22 @@ function WeeklyCard({ sd }: { sd: any }) {
       {/* Day-by-day mini view */}
       {days.length > 0 && (
         <View style={C.weekDays}>
-          {days.map((d: any, i: number) => (
-            <View key={i} style={C.weekDay}>
-              <Text style={C.weekDayLabel}>{d.label || d.day}</Text>
-              <View style={[
-                C.weekDayDot,
-                { backgroundColor: d.trained ? COLORS.recoveryHigh : d.rest ? COLORS.textDim : COLORS.recoveryLow }
-              ]} />
-            </View>
-          ))}
+          {days.map((d: any, i: number) => {
+            const status = d.status || (d.trained ? 'trained' : d.rest ? 'rest' : 'unlogged');
+            const dotColor = status === 'trained'
+              ? COLORS.recoveryHigh
+              : status === 'rest'
+                ? COLORS.textDim
+                : status === 'in_progress'
+                  ? COLORS.strain
+                  : COLORS.borderLight;
+            return (
+              <View key={d.date || i} style={C.weekDay}>
+                <Text style={C.weekDayLabel}>{d.label || d.day}</Text>
+                <View style={[C.weekDayDot, { backgroundColor: dotColor }]} />
+              </View>
+            );
+          })}
         </View>
       )}
       {tips.length > 0 && (
