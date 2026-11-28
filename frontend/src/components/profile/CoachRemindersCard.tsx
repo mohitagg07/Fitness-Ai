@@ -78,6 +78,22 @@ export default function CoachRemindersCard() {
     }
   };
 
+  const saveGymTime = async () => {
+    if (!loaded || saving) return;
+    if (settings.gymTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.gymTime)) {
+      Alert.alert('Check the time', 'Enter gym time in 24-hour HH:MM format, for example 18:00.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveWellnessReminderSettings(settings);
+    } catch {
+      Alert.alert('Could not save gym time', 'Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (Platform.OS === 'web') {
     return (
       <View style={styles.card}>
@@ -124,6 +140,31 @@ export default function CoachRemindersCard() {
 
       <View style={styles.bedtimeRow}>
         <View style={{ flex: 1 }}>
+          <Text style={styles.bedtimeTitle}>Gym start time</Text>
+          <Text style={styles.note}>Routine alerts pause 30 min before and 2.5 h after</Text>
+        </View>
+        <TextInput
+          value={settings.gymTime}
+          onChangeText={(gymTime) => setSettings((current) => ({ ...current, gymTime }))}
+          onSubmitEditing={() => void saveGymTime()}
+          keyboardType="numbers-and-punctuation"
+          maxLength={5}
+          placeholder="18:00"
+          placeholderTextColor={COLORS.textMuted}
+          style={styles.timeInput}
+          accessibilityLabel="Gym start time in 24-hour format"
+        />
+        <PressableScale
+          style={styles.saveTime}
+          onPress={() => void saveGymTime()}
+          disabled={saving || !loaded}
+          accessibilityRole="button"
+        >
+          <Text style={styles.saveText}>Save</Text>
+        </PressableScale>
+      </View>
+      <View style={styles.bedtimeRow}>
+        <View style={{ flex: 1 }}>
           <Text style={styles.bedtimeTitle}>Preferred bedtime</Text>
           <Text style={styles.note}>24-hour time, for example 22:30</Text>
         </View>
@@ -147,7 +188,7 @@ export default function CoachRemindersCard() {
           <Text style={styles.saveText}>Save</Text>
         </PressableScale>
       </View>
-      <Text style={styles.footer}>You can turn any reminder off here. Reminders stop when you disable their switch.</Text>
+      <Text style={styles.footer}>Gym time is saved on this device. Routine prompts are skipped from 30 minutes before until 2.5 hours after it. Leave gym time blank to disable the quiet window.</Text>
     </View>
   );
 }

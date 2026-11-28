@@ -76,21 +76,34 @@ def get_typical_schedule(user_id: str, days: int = 60) -> dict:
 
 
 def _already_trained_today(user_id: str) -> bool:
+    """Suppress reminders after today's workout or while one is underway.
+
+    Yesterday is included because a workout can cross midnight locally while
+    the dedicated scheduler worker runs in UTC.
+    """
     from db.supabase_client import get_supabase
     sb = get_supabase()
+    today = str(date.today())
+    recent_cutoff = str(date.today() - timedelta(days=1))
     try:
         res = (
             sb.table("workout_sessions")
-            .select("id")
+            .select("status, completed, session_date")
             .eq("user_id", user_id)
-            .eq("session_date", str(date.today()))
-            .eq("completed", True)
-            .limit(1)
+            .gte("session_date", recent_cutoff)
             .execute()
         )
-        return bool(res.data)
-    except Exception:
+        for session in (res.data or []):
+            if session.get("status") in {"active", "paused"}:
+                return True
+            if session.get("completed") is True and str(session.get("session_date")) == today:
+                return True
         return False
+    except Exception as e:
+        # Fail closed: a database error must not trigger a potentially
+        # disruptive reminder while session state is unknown.
+        logger.warning(f"calendar_intelligence: session-state check failed for {user_id}: {e}")
+        return True
 
 
 def check_reminder_due(user_id: str, now_hour: int, now_minute: int) -> dict | None:

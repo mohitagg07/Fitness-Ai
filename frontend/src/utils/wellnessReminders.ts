@@ -6,6 +6,7 @@ export type WellnessReminderSettings = {
   protein: boolean;
   sleep: boolean;
   bedtime: string;
+  gymTime: string;
 };
 
 const STORAGE_KEY = 'vyrn_wellness_reminders_v1';
@@ -14,6 +15,7 @@ export const DEFAULT_WELLNESS_REMINDERS: WellnessReminderSettings = {
   protein: false,
   sleep: false,
   bedtime: '22:00',
+  gymTime: '',
 };
 
 function validTime(value: string): boolean {
@@ -30,6 +32,7 @@ export async function loadWellnessReminderSettings(): Promise<WellnessReminderSe
       protein: parsed?.protein === true,
       sleep: parsed?.sleep === true,
       bedtime: validTime(parsed?.bedtime) ? parsed.bedtime : DEFAULT_WELLNESS_REMINDERS.bedtime,
+      gymTime: validTime(parsed?.gymTime) ? parsed.gymTime : '',
     };
   } catch {
     return DEFAULT_WELLNESS_REMINDERS;
@@ -102,11 +105,28 @@ export async function syncWellnessReminders(settings: WellnessReminderSettings):
   });
 
   const jobs: Promise<string>[] = [];
+  const isDuringGymQuietWindow = (hour: number, minute: number): boolean => {
+    if (!validTime(settings.gymTime)) return false;
+    const [gymHour, gymMinute] = settings.gymTime.split(':').map(Number);
+    const gymStart = gymHour * 60 + gymMinute;
+    const reminderTime = hour * 60 + minute;
+    const minutesAfterGymStart = (reminderTime - gymStart + 1440) % 1440;
+    // Quiet from 30 minutes before until 150 minutes after gym start.
+    return minutesAfterGymStart < 150 || minutesAfterGymStart >= 1410;
+  };
+  const scheduleUnlessTraining = (
+    kind: string, title: string, body: string,
+    hour: number, minute: number, cta: string,
+  ) => {
+    if (isDuringGymQuietWindow(hour, minute)) return;
+    jobs.push(scheduleDaily(kind, title, body, hour, minute, cta));
+  };
+
   if (settings.hydration) {
     // Gentle check-ins during ordinary waking hours. No fixed fluid-volume
     // prescription; clinician-set fluid limits always take precedence.
     for (const [hour, minute] of [[10, 0], [13, 0], [16, 0], [19, 0]]) {
-      jobs.push(scheduleDaily(
+      scheduleUnlessTraining(
         'wellness_hydration',
         'Hydration check-in',
         'Pause for a hydration check. Drink to thirst and follow any fluid limits from your clinician.',
@@ -120,7 +140,7 @@ export async function syncWellnessReminders(settings: WellnessReminderSettings):
     // These prompts ask the athlete to check and update the actual food log.
     // They do not invent grams or imply that a target is personalised.
     for (const [hour, minute] of [[12, 30], [16, 30], [20, 0]]) {
-      jobs.push(scheduleDaily(
+      scheduleUnlessTraining(
         'wellness_protein',
         'Protein progress',
         'Check your protein goal in Nutrition and log your next meal so today’s total stays accurate.',
@@ -132,7 +152,7 @@ export async function syncWellnessReminders(settings: WellnessReminderSettings):
   }
   if (settings.sleep && validTime(settings.bedtime)) {
     const [hour, minute] = settings.bedtime.split(':').map(Number);
-    jobs.push(scheduleDaily(
+    scheduleUnlessTraining(
       'wellness_sleep',
       'Sleep wind-down',
       'Start winding down and make room for a consistent night of sleep.',
@@ -152,6 +172,7 @@ export async function saveWellnessReminderSettings(
     protein: settings.protein === true,
     sleep: settings.sleep === true,
     bedtime: validTime(settings.bedtime) ? settings.bedtime : DEFAULT_WELLNESS_REMINDERS.bedtime,
+    gymTime: validTime(settings.gymTime) ? settings.gymTime : '',
   };
   await storage.setItem(STORAGE_KEY, JSON.stringify(safe));
   await syncWellnessReminders(safe);
