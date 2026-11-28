@@ -92,7 +92,14 @@ export default function Card({
     return (
       <Animated.View style={mountStyle}>
         <InnerWrapper {...innerProps} style={[styles.base, { padding: pad, borderWidth: 0 }, ELEVATION.glow(accentColor) as any, style]}>
-          <LinearGradient colors={[accentColor, accentColorTo || alpha(accentColor, 0.55)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient
+            colors={accentColor === COLORS.primaryGreen
+              ? [COLORS.actionGradientStart, COLORS.actionGradientEnd]
+              : [accentColor, accentColorTo || alpha(accentColor, 0.55)]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           {children}
         </InnerWrapper>
       </Animated.View>
