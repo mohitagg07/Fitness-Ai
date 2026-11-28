@@ -34,7 +34,6 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 
 MEMORY_COLLECTION_NAME = "vyrn_user_memory"
-MEMORY_SETTINGS_COLLECTION_NAME = "vyrn_user_memory_settings"
 
 
 def _is_stale_collection_error(e: Exception) -> bool:
