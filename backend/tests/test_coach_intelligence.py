@@ -163,7 +163,16 @@ def test_compound_workout_and_meal_request_retrieves_both_domains():
 
 
 def test_required_follow_up_overrides_a_model_generated_plan():
+    # Equipment follow-up is decided after profile + approved-plan retrieval.
+    # This unit test isolates the downstream enforcement of a required question.
     intent = classify_coach_intent("Build me a workout")
+    intent["required_follow_up"] = {
+        "key": "training_setup",
+        "question": "What setup do you have for this session?",
+        "options": ["Home", "Full gym access"],
+        "coach_message": "I need your training setup to choose suitable exercises.",
+        "response_type": "chat",
+    }
     decision = {
         "response_type": "workout_plan",
         "coach_message": "Here is a workout.",
