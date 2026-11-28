@@ -7,6 +7,7 @@ Those actions are exposed through separate authenticated, user-confirmed APIs.
 from __future__ import annotations
 
 import logging
+import json
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
@@ -131,15 +132,24 @@ async def run_agentic_research(
 
     findings: list[dict] = []
     tools_used: list[str] = []
+    tools_unavailable: list[str] = []
     research_note = None
     for message in result.get("messages") or []:
         if isinstance(message, ToolMessage):
             name = str(message.name or "tool")
-            if name not in tools_used:
-                tools_used.append(name)
+            result_text = str(message.content or "")[:6000]
+            try:
+                parsed_result = json.loads(result_text)
+                available = parsed_result.get("available", True) is not False if isinstance(parsed_result, dict) else False
+            except Exception:
+                available = False
+            destination = tools_used if available else tools_unavailable
+            if name not in destination:
+                destination.append(name)
             findings.append({
                 "tool": name,
-                "result": str(message.content or "")[:6000],
+                "available": available,
+                "result": result_text,
             })
         elif isinstance(message, AIMessage) and not (getattr(message, "tool_calls", None) or []):
             content = message.content
@@ -153,6 +163,7 @@ async def run_agentic_research(
     return {
         "findings": findings[:MAX_TOOL_ROUNDS * 4],
         "tools_used": tools_used[:12],
+        "tools_unavailable": tools_unavailable[:12],
         # The final assistant decision call also increments tool_rounds; subtract
         # that non-tool call so this reports actual ToolNode cycles.
         "tool_rounds": min(MAX_TOOL_ROUNDS, max(0, int(result.get("tool_rounds") or 0) - 1)),
