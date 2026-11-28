@@ -1373,7 +1373,7 @@ export default function CoachScreen() {
                   <Text style={S.suggestionTitle} numberOfLines={2}>{s.title}</Text>
                   <Text style={S.suggestionText} numberOfLines={2}>{s.description}</Text>
                   <View style={S.suggestionArrow}>
-                    <Ionicons name="arrow-up-right" size={13} color={s.color} />
+                    <Ionicons name="arrow-up-right-box" size={13} color={s.color} />
                   </View>
                 </PressableScale>
               </Reveal>
