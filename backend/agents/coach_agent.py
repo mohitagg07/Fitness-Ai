@@ -1132,10 +1132,14 @@ Hard limits:
     # The server classifier owns the response family. The model controls
     # the natural-language content, not which product card handles the request.
     response_hint = intent.get("response_type_hint")
-    if response_hint in {
-        "workout_plan", "live_set", "nutrition_tip", "recovery_advice",
-        "progress_update", "weekly_summary", "chat",
-    } and not intent.get("required_follow_up"):
+    if (
+        response_hint in {
+            "workout_plan", "live_set", "nutrition_tip", "recovery_advice",
+            "progress_update", "weekly_summary", "chat",
+        }
+        and not intent.get("required_follow_up")
+        and not (response_hint == "weekly_summary" and not weekly)
+    ):
         decision["response_type"] = response_hint
 
     # Attach source URLs from retrieved documents; ignore model-generated citations.
