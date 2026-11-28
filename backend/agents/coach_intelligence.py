@@ -404,6 +404,13 @@ def classify_coach_intent(
     required_tools = required_tools[:3]
 
     question = _missing_detail(primary, text, profile)
+    session_constraints = (
+        _session_constraints_from_answer("training_setup", user_message)
+        if primary == "workout_plan"
+        else {}
+    )
+    if session_constraints.get("confirmed_for_session"):
+        question = None
     response_type_hint = RESPONSE_TYPE_HINTS.get(primary, "chat")
     return {
         "primary_intent": primary,
@@ -417,7 +424,7 @@ def classify_coach_intent(
         "follow_up_required": question is not None,
         "required_follow_up": question,
         "continuation": False,
-        "session_constraints": {},
+        "session_constraints": session_constraints,
     }
 
 
