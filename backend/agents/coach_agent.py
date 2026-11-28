@@ -405,16 +405,25 @@ def load_nutrition_and_weight_node(state: WorkoutGraphState) -> WorkoutGraphStat
 
     findings = state.get("agent_tool_context") or []
     for finding in findings:
-        if not isinstance(finding, dict) or finding.get("available") is not True:
+        if not isinstance(finding, dict):
+            continue
+        tool_name = finding.get("tool")
+        if tool_name not in {"get_nutrition_today", "get_weight_trend"}:
             continue
         try:
             payload = json.loads(str(finding.get("result") or "{}"))
         except Exception:
+            payload = {"available": False}
+        if finding.get("available") is False or payload.get("available") is False:
+            unavailable = {"available": False, "has_data": False}
+            if tool_name == "get_nutrition_today":
+                state["nutrition_today"] = unavailable
+            else:
+                state["weight_trend"] = unavailable
             continue
         if payload.get("available") is not True:
             continue
 
-        tool_name = finding.get("tool")
         if tool_name == "get_nutrition_today":
             totals = payload.get("totals") if isinstance(payload.get("totals"), dict) else {}
             state["nutrition_today"] = {
