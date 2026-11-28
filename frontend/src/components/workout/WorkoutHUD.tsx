@@ -809,11 +809,21 @@ function WorkoutHUD() {
     setIsBuildingPlan(true);
     try {
       const res = await coachApi.chat("What's my workout today?");
-      await prepareCoachWorkoutDraft(res.data?.structured_decision);
+      const decision = res.data?.structured_decision;
+      if (!decision || !Array.isArray(decision.exercises) || decision.exercises.length === 0) {
+        const assistantText = String(res.data?.response || res.data?.message || '').trim();
+        throw new Error(assistantText || 'The Coach response did not include a structured exercise plan. Open Coach, ask for a workout plan, then return to Train.');
+      }
+      await prepareCoachWorkoutDraft(decision);
     } catch (error: any) {
+      const detail = error?.response?.data?.detail;
+      const message = Array.isArray(detail)
+        ? detail.map((item: any) => item?.msg || item?.message).filter(Boolean).join('\n')
+        : typeof detail === 'string' ? detail : error?.message;
       Alert.alert(
         'Could not prepare workout',
-        error?.response?.data?.detail || error?.message || 'Could not save the workout draft. Check your connection and try again.',
+        message || 'Could not save the workout draft. Check your connection and try again.',
+        [{ text: 'OK' }, { text: 'Open Coach', onPress: () => router.push('/(tabs)/coach') }],
       );
     } finally {
       setIsBuildingPlan(false);
@@ -885,7 +895,11 @@ function WorkoutHUD() {
       setPlanPreviewVisible(false);
       setDraftPlan(null);
     } catch (error: any) {
-      Alert.alert('Could not start workout', error?.response?.data?.detail || 'Your plan is safe. Check your connection and retry; VYRN will reuse the same session request.');
+      const detail = error?.response?.data?.detail;
+      const message = Array.isArray(detail)
+        ? detail.map((item: any) => item?.msg || item?.message).filter(Boolean).join('\n')
+        : typeof detail === 'string' ? detail : error?.message;
+      Alert.alert('Could not start workout', message || 'Your approved plan is saved. Check your connection and retry; the same session request will be reused.');
     } finally {
       setIsApprovingPlan(false);
     }
@@ -1313,7 +1327,7 @@ function WorkoutHUD() {
   if (!sessionStarted) {
     return (
       <KeyboardAvoidingView
-        style={[S.container, { paddingTop: insets.top, width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center' }]}
+        style={[S.container, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 4), width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center' }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={0}
       >
@@ -1356,7 +1370,7 @@ function WorkoutHUD() {
         />
         <View style={S.screenBar}>
           <View style={S.screenBarBrand}>
-            <Logo size="sm" />
+            <Logo size="md" />
             <View>
               <Text style={S.screenEyebrow}>TRAIN</Text>
               <Text style={S.screenBarTitle}>Your session</Text>
@@ -1369,7 +1383,7 @@ function WorkoutHUD() {
             <Text style={S.trainEyebrow}>YOUR TRAINING SPACE</Text>
             <Text style={S.gymTitle}>Make today count.</Text>
             <Text style={S.gymDesc}>
-              Start a session, log every working set and let VYRN keep your rest and training history organised.
+              Start a session, log each working set and keep your training history in one place.
             </Text>
           </View>
           <View style={S.recommendationCard}>
@@ -1459,7 +1473,7 @@ function WorkoutHUD() {
 
       <View style={S.screenBar}>
         <View style={S.screenBarBrand}>
-          <Logo size="sm" />
+          <Logo size="md" />
           <View>
             <Text style={S.screenEyebrow}>TRAIN</Text>
             <Text style={S.screenBarTitle}>Your session</Text>
