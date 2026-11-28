@@ -37,6 +37,14 @@ const LAST_REGISTERED_TOKEN_KEY = 'vyrn_push_token';
  */
 export async function registerForPushNotificationsAsync(): Promise<void> {
   if (Platform.OS === 'web') return; // Expo push tokens aren't issued on web
+  // Android Expo Go (SDK 53+) supports local schedules but not remote push
+  // tokens. Skip the unsupported request quietly; a dev build enables it.
+  if (Platform.OS === 'android' && Constants.appOwnership === 'expo') {
+    if (__DEV__) {
+      console.info('[Notifications] Remote push needs a development build on Android; local reminders remain available in Expo Go.');
+    }
+    return;
+  }
 
   try {
     const { Notifications, Device } = await loadNativeModules();
