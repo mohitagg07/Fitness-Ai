@@ -1646,8 +1646,8 @@ const S = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: COLORS.border, gap: 13,
   },
   headerTopRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerTitleCol: { flex: 1 },
-  headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  headerTitleCol: { flex: 1, minWidth: 0 },
+  headerTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   headerTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 21, fontWeight: '600', letterSpacing: -0.45 },
   proBadge: {
     backgroundColor: alpha(COLORS.coachPurple, 0.16), borderRadius: 7,
