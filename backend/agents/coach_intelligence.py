@@ -382,7 +382,7 @@ def _recent_workout_proposal_reference(
 def _session_constraints_from_answer(question_key: str | None, answer: str) -> dict:
     text = _normalise(answer)
     if question_key in {"training_setup", "training_location", "available_equipment"}:
-        is_home = _has_any(text, ("at home", "home workout", "home gym", "home setup")) or bool(re.search(r"\\bhome\\b", text))
+        is_home = _has_any(text, ("at home", "home workout", "home gym", "home setup")) or bool(re.search(r"\bhome\b", text))
         if is_home:
             equipment = []
             equipment_terms = (
@@ -559,7 +559,10 @@ def enforce_minimum_question_policy(decision: dict, intent: dict) -> dict:
         # Do not turn greetings, direct education answers or completed set
         # reports into onboarding. For other intents, retain a single model
         # question when it is genuinely needed and bound its choices.
-        if intent.get("primary_intent") in {"greeting", "general_education", "set_log"}:
+        if (
+            intent.get("primary_intent") in {"greeting", "general_education", "set_log"}
+            or "greeting" in (intent.get("intent_tags") or [])
+        ):
             decision["follow_up_question"] = None
             decision["question_options"] = []
             decision["question_key"] = None
