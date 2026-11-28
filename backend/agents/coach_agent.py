@@ -77,28 +77,31 @@ def _load_nutrition_today(user_id: str, timezone_name: str | None = None) -> dic
     intentionally separate (not imported) to avoid a route->agent import
     cycle; both read the same nutrition_logs rows so they can never disagree.
     """
-    from db.supabase_client import get_supabase
-    sb = get_supabase()
-    today = str(local_today(timezone_name))
     try:
+        from db.supabase_client import get_supabase
+
+        today = str(local_today(timezone_name))
         res = (
-            sb.table("nutrition_logs")
+            get_supabase().table("nutrition_logs")
             .select("calories, protein_g, carbs_g, fat_g, water_ml")
             .eq("user_id", user_id)
             .eq("log_date", today)
             .execute()
         )
         logs = res.data or []
-    except Exception:
-        logs = []
-    return {
-        "calories":  sum(l.get("calories")  or 0 for l in logs),
-        "protein_g": round(sum(l.get("protein_g") or 0 for l in logs), 1),
-        "carbs_g":   round(sum(l.get("carbs_g")   or 0 for l in logs), 1),
-        "fat_g":     round(sum(l.get("fat_g")     or 0 for l in logs), 1),
-        "water_ml":  sum(l.get("water_ml")  or 0 for l in logs),
-        "logged":    len(logs) > 0,
-    }
+        return {
+            "available": True,
+            "date": today,
+            "calories": round(sum(float(row.get("calories") or 0) for row in logs), 1),
+            "protein_g": round(sum(float(row.get("protein_g") or 0) for row in logs), 1),
+            "carbs_g": round(sum(float(row.get("carbs_g") or 0) for row in logs), 1),
+            "fat_g": round(sum(float(row.get("fat_g") or 0) for row in logs), 1),
+            "water_ml": round(sum(float(row.get("water_ml") or 0) for row in logs), 1),
+            "logged": bool(logs),
+        }
+    except Exception as exc:
+        logger.warning("Coach nutrition snapshot unavailable (%s)", type(exc).__name__)
+        return {"available": False, "logged": False}
 
 
 def _load_weight_trend(user_id: str, lookback_days: int = 30, timezone_name: str | None = None) -> dict:
@@ -109,13 +112,14 @@ def _load_weight_trend(user_id: str, lookback_days: int = 30, timezone_name: str
     can say "no weight logged yet" instead of fabricating a number.
     """
     from datetime import timedelta as _timedelta
-    from db.supabase_client import get_supabase
-    sb = get_supabase()
-    today = local_today(timezone_name)
-    cutoff = str(today - _timedelta(days=lookback_days))
+
     try:
+        from db.supabase_client import get_supabase
+
+        today = local_today(timezone_name)
+        cutoff = str(today - _timedelta(days=lookback_days))
         res = (
-            sb.table("progress_metrics")
+            get_supabase().table("progress_metrics")
             .select("weight_kg, recorded_date")
             .eq("user_id", user_id)
             .not_.is_("weight_kg", "null")
@@ -124,25 +128,29 @@ def _load_weight_trend(user_id: str, lookback_days: int = 30, timezone_name: str
             .order("recorded_date")
             .execute()
         )
-        rows = [r for r in (res.data or []) if r.get("weight_kg")]
-    except Exception:
-        rows = []
+        rows = [
+            row for row in (res.data or [])
+            if row.get("weight_kg") is not None
+        ]
+        if not rows:
+            return {"available": True, "has_data": False, "window_days": lookback_days}
 
-    if not rows:
-        return {"has_data": False}
-
-    latest = rows[-1]["weight_kg"]
-    earliest = rows[0]["weight_kg"]
-    delta = round(latest - earliest, 1)
-    return {
-        "has_data": True,
-        "latest_kg": latest,
-        "latest_date": rows[-1]["recorded_date"],
-        "delta_kg": delta,
-        "direction": "up" if delta > 0.1 else "down" if delta < -0.1 else "stable",
-        "entries_count": len(rows),
-        "window_days": lookback_days,
-    }
+        latest = float(rows[-1]["weight_kg"])
+        earliest = float(rows[0]["weight_kg"])
+        delta = round(latest - earliest, 1)
+        return {
+            "available": True,
+            "has_data": True,
+            "latest_kg": latest,
+            "latest_date": rows[-1]["recorded_date"],
+            "delta_kg": delta,
+            "direction": "up" if delta > 0.1 else "down" if delta < -0.1 else "stable",
+            "entries_count": len(rows),
+            "window_days": lookback_days,
+        }
+    except Exception as exc:
+        logger.warning("Coach weight snapshot unavailable (%s)", type(exc).__name__)
+        return {"available": False, "has_data": False, "window_days": lookback_days}
 
 
 COACH_STYLE_INSTRUCTIONS = {
@@ -598,20 +606,22 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
     # values above) — lets the coach say "you're 40g short on protein
     # today" or "you're down 1.2kg this month" grounded in real logs.
     nutrition_today = state.get("nutrition_today")
-    if nutrition_today and nutrition_today.get("logged"):
+    if nutrition_today is None or nutrition_today.get("available") is False:
+        nutrition_text = "Nutrition data unavailable this turn. Do not state that no meals were logged."
+    elif nutrition_today.get("logged"):
         nutrition_text = (
             f"Logged today: {round(nutrition_today['calories'])} kcal, "
             f"{nutrition_today['protein_g']}g protein, "
             f"{nutrition_today['carbs_g']}g carbs, {nutrition_today['fat_g']}g fat, "
             f"{nutrition_today['water_ml']}ml water."
         )
-    elif nutrition_today is not None:
-        nutrition_text = "No meals logged yet today."
     else:
-        nutrition_text = "Nutrition data unavailable this turn."
+        nutrition_text = "The nutrition query succeeded; no meals were logged today."
 
     weight_trend = state.get("weight_trend")
-    if weight_trend and weight_trend.get("has_data"):
+    if weight_trend is None or weight_trend.get("available") is False:
+        weight_text = "Body-weight data unavailable this turn. Do not state that the athlete has no weigh-ins."
+    elif weight_trend.get("has_data"):
         direction_word = {"up": "up", "down": "down", "stable": "stable"}[weight_trend["direction"]]
         weight_text = (
             f"Latest logged weight: {weight_trend['latest_kg']}kg on {weight_trend['latest_date']}. "
@@ -619,7 +629,10 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
             f"{abs(weight_trend['delta_kg'])}kg ({weight_trend['entries_count']} weigh-ins logged)."
         )
     else:
-        weight_text = "No body-weight log entries yet — encourage a weigh-in if relevant, never invent a number."
+        weight_text = (
+            f"The weight query succeeded; no body-weight entries were logged in the last "
+            f"{weight_trend.get('window_days', 30)} days. Never infer a current weight."
+        )
 
     system_prompt = f"""You are VYRN — an adaptive personal fitness and lifestyle coach. You observe, remember, ask useful questions, help the user act, and adapt over time. Your knowledge of each user is partial and must be grounded in saved profile data, prior conversation, and verified logs.
 
