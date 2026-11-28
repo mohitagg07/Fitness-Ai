@@ -1342,25 +1342,25 @@ export default function CoachScreen() {
             <View style={S.suggestionsCount}><Text style={S.suggestionsCountText}>11 TOPICS</Text></View>
           </View>
           <View style={S.suggestions}>
-            {SUGGESTIONS.map((s, i) => (
-              <Reveal key={'suggestion-' + i} delay={i * 28} distance={9} style={S.suggestionReveal}>
-                <PressableScale
-                  style={[S.suggestion, { borderColor: alpha(s.color, 0.30) }]}
-                  onPress={() => sendMessage(s.prompt)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ask Coach: ${s.title}`}
-                >
-                  <View style={[S.suggestionIcon, { backgroundColor: alpha(s.color, 0.14), borderColor: alpha(s.color, 0.24) }]}>
-                    <Ionicons name={s.icon as any} size={19} color={s.color} />
-                  </View>
-                  <Text style={S.suggestionTitle} numberOfLines={2}>{s.title}</Text>
-                  <Text style={S.suggestionText} numberOfLines={2}>{s.description}</Text>
-                  <View style={S.suggestionArrow}>
-                    <Ionicons name="arrow-up-right-box" size={13} color={s.color} />
-                  </View>
-                </PressableScale>
-              </Reveal>
-            ))}
+            {SUGGESTIONS.slice(0, 6).map((suggestion, index) => {
+              const accent = index % 2 === 0 ? COLORS.primaryGreen : COLORS.primaryBlue;
+              return (
+                <Reveal key={`suggestion-${index}`} delay={index * 24} distance={7} style={S.suggestionReveal}>
+                  <PressableScale
+                    style={S.suggestion}
+                    onPress={() => sendMessage(suggestion.prompt)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ask Coach: ${suggestion.title}`}
+                  >
+                    <View style={[S.suggestionIcon, { backgroundColor: alpha(accent, 0.09), borderColor: alpha(accent, 0.24) }]}>
+                      <Ionicons name={suggestion.icon as any} size={17} color={accent} />
+                    </View>
+                    <Text style={S.suggestionTitle} numberOfLines={2}>{suggestion.title}</Text>
+                    <Text style={S.suggestionText} numberOfLines={2}>{suggestion.description}</Text>
+                  </PressableScale>
+                </Reveal>
+              );
+            })}
           </View>
         </ScrollView>
       ) : (
@@ -1396,30 +1396,25 @@ export default function CoachScreen() {
 
       {/* Input row */}
       <View style={[S.inputRow, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-        <LinearGradient
-          colors={[alpha(COLORS.coachCyan, 0.74), alpha(COLORS.coachPurple, 0.82), alpha(COLORS.coachCoral, 0.70)]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={S.inputGlowBorder}
-        >
+        <View style={S.inputGlowBorder}>
           <View style={S.inputField}>
-            <Ionicons name="sparkles" size={16} color={COLORS.coachLavender} />
+            <Ionicons name="chatbubble-ellipses-outline" size={16} color={COLORS.primaryBlue} />
             <TextInput
               style={S.input}
               value={input}
               onChangeText={setInput}
-              placeholder="Ask VYRN about training, food or recovery..."
-              placeholderTextColor={COLORS.textDim}
+              placeholder="Ask about a workout, movement or recovery..."
+              placeholderTextColor={COLORS.textSecondary}
               multiline
               maxLength={2000}
               onSubmitEditing={() => sendMessage()}
               blurOnSubmit={false}
-              keyboardAppearance="light"
-              selectionColor={COLORS.coachCyan}
+              keyboardAppearance="dark"
+              selectionColor={COLORS.primaryBlue}
               underlineColorAndroid="transparent"
             />
           </View>
-        </LinearGradient>
+        </View>
         <PressableScale
           style={[S.sendBtn, (!input.trim() || isStreaming || isEnrichingResponse) && S.sendBtnOff]}
           onPress={() => sendMessage()}
@@ -1427,14 +1422,7 @@ export default function CoachScreen() {
           accessibilityRole="button"
           accessibilityLabel="Send message to VYRN Coach"
         >
-          <LinearGradient
-            colors={input.trim() && !isStreaming && !isEnrichingResponse
-              ? [COLORS.coachCyan, COLORS.coachPurple, COLORS.coachCoral]
-              : [COLORS.cardElevated, COLORS.card]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
-          />
+
           <Ionicons
             name="arrow-up"
             size={19}
@@ -1553,74 +1541,40 @@ const S = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
 
   header: {
-    paddingHorizontal: 20, paddingBottom: 14,
+    paddingHorizontal: 18, paddingBottom: 12,
     backgroundColor: COLORS.background,
-    borderBottomWidth: 1, borderBottomColor: COLORS.border, gap: 13,
+    borderBottomWidth: 1, borderBottomColor: COLORS.border, gap: 10,
   },
-  headerTopRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerTitleCol: { flex: 1, minWidth: 0 },
-  headerTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  headerTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 21, fontWeight: '600', letterSpacing: -0.45 },
-  proBadge: {
-    backgroundColor: alpha(COLORS.coachPurple, 0.16), borderRadius: 7,
-    paddingHorizontal: 7, paddingVertical: 3, borderWidth: 1, borderColor: alpha(COLORS.coachCyan, 0.40),
-  },
-  proBadgeText: { color: COLORS.coachLavender, fontFamily: FONTS.bold, fontSize: 9, fontWeight: '800', letterSpacing: 0.85 },
-  headerSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, letterSpacing: 0.1, marginTop: 1 },
-  headerIcons: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  headerTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerTitleCol: { flex: 1, minWidth: 0, gap: 2 },
+  headerTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, fontWeight: '600', letterSpacing: -0.5 },
+  headerSub: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, letterSpacing: 0.05 },
+  headerIcons: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   notifDot: {
     position: 'absolute', top: -1, right: -1, width: 7, height: 7, borderRadius: 4,
     backgroundColor: COLORS.recoveryHigh, borderWidth: 1.5, borderColor: COLORS.background,
   },
   // Live training context stays secondary to the actual coaching actions.
-  briefCard: { minHeight: 38, paddingHorizontal: 12, paddingVertical: 8, marginTop: 2, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: alpha(COLORS.coachPurple, 0.10), borderRadius: 12, borderWidth: 1, borderColor: alpha(COLORS.coachPurple, 0.24) },
-  briefContextTitle: { fontFamily: FONTS.bold, color: COLORS.textMuted, fontSize: 10, letterSpacing: 0.8 },
-  briefDividerVertical: { width: 1, height: 15, backgroundColor: COLORS.border },
-  briefMetricInline: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10 },
+  briefCard: { minHeight: 36, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: alpha(COLORS.coachCyan, 0.055), borderRadius: 11, borderWidth: 1, borderColor: COLORS.border },
+  briefContextTitle: { fontFamily: FONTS.bold, color: COLORS.textSecondary, fontSize: 9, letterSpacing: 0.7 },
+  briefDividerVertical: { width: 1, height: 14, backgroundColor: COLORS.border },
+  briefMetricInline: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11 },
   dailyBriefCard: {
-    marginTop: 13, padding: 15, backgroundColor: COLORS.cardElevated,
-    borderRadius: 22, borderWidth: 1, borderColor: alpha(COLORS.coachPurple, 0.42),
-    gap: 11, overflow: 'hidden', position: 'relative',
-    shadowColor: COLORS.coachPurple, shadowOpacity: 0.20, shadowRadius: 22,
-    shadowOffset: { width: 0, height: 10 }, elevation: 7,
+    marginTop: 10, padding: 13, backgroundColor: COLORS.card,
+    borderRadius: 17, borderWidth: 1, borderColor: COLORS.border,
+    gap: 8, overflow: 'hidden',
   },
-  dailyBriefTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7 },
+  dailyBriefTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dailyBriefEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  dailyBriefLiveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.primaryGreen },
-  dailyBriefEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.15 },
-  dailyBriefStatus: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.65 },
-  dailyBriefHeroRow: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 120 },
-  dailyBriefHeroCopy: { flex: 1, minWidth: 0, gap: 8, paddingRight: 2 },
-  dailyBriefOrbWrap: { width: 118, height: 122, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
-  dailyBriefOrbFallback: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.coachPurple, 0.16), borderWidth: 1, borderColor: alpha(COLORS.coachCyan, 0.35) },
-  dailyBriefTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 23, lineHeight: 28, letterSpacing: -0.55 },
-  dailyBriefMessage: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
-  dailyBriefScheduleNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 12, backgroundColor: alpha(COLORS.recoveryMed, 0.08), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.2) },
-  dailyBriefScheduleNoticeText: { flex: 1, color: COLORS.recoveryMed, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  dailyBriefWhy: { gap: 4, paddingTop: 2 },
-  dailyBriefWhyLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.9 },
-  dailyBriefWhyText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  dailyBriefSchedule: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.backgroundTop, borderRadius: 14, borderWidth: 1, borderColor: COLORS.border, padding: 11, marginTop: 1 },
-  dailyBriefScheduleIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.primaryGreen, 0.12) },
-  dailyBriefScheduleLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.9 },
-  dailyBriefScheduleTime: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 14, marginTop: 2 },
-  dailyBriefScheduleNote: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 13, marginTop: 2 },
-  dailyBriefSetTime: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingTop: 7 },
-  dailyBriefSetTimeText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 10 },
-  dailyBriefExercises: { paddingTop: 3, gap: 7 },
-  dailyBriefExercisesTitle: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1, marginBottom: 1 },
-  dailyBriefExerciseRow: { minHeight: 35, flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: COLORS.border, paddingVertical: 5 },
-  dailyBriefExerciseIndex: { width: 25, height: 25, borderRadius: 8, backgroundColor: alpha(COLORS.primaryGreen, 0.10), alignItems: 'center', justifyContent: 'center' },
-  dailyBriefExerciseIndexText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 9 },
-  dailyBriefExerciseName: { color: COLORS.text, fontFamily: FONTS.medium, fontSize: 11, flex: 1 },
-  dailyBriefExerciseTarget: { color: COLORS.textSecondary, fontFamily: FONTS.numericSemibold, fontSize: 10 },
-  dailyBriefMoreExercises: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 9, paddingTop: 3 },
-  dailyBriefPlanNote: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  dailyBriefActions: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 3 },
-  dailyBriefPrimary: { flex: 1, minHeight: 44, borderRadius: 13, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 10, overflow: 'hidden' },
-  dailyBriefPrimaryText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, flex: 1 },
-  dailyBriefSecondary: { minWidth: 82, minHeight: 44, borderRadius: 13, backgroundColor: alpha(COLORS.coachCyan, 0.07), borderWidth: 1, borderColor: alpha(COLORS.coachCyan, 0.32), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 11 },
-  dailyBriefSecondaryText: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11 },
+  dailyBriefLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
+  dailyBriefEyebrow: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.1 },
+  dailyBriefStatus: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.35 },
+  dailyBriefTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 23, letterSpacing: -0.35 },
+  dailyBriefMessage: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17 },
+  dailyBriefFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 2 },
+  dailyBriefScheduleNote: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 14, flex: 1 },
+  dailyBriefPrimary: { minHeight: 36, borderRadius: 11, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 12 },
+  dailyBriefPrimaryText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11 },
   offlineBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: alpha(COLORS.recoveryMed, 0.10), paddingVertical: 9, paddingHorizontal: 16,
@@ -1629,28 +1583,26 @@ const S = StyleSheet.create({
   offlineBannerText: { fontFamily: FONTS.regular,  color: COLORS.recoveryMed, fontSize: 11, flex: 1, lineHeight: 16 },
 
   emptyScroll: { flex: 1 },
-  emptyContent: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24 },
-  emptyHero: { alignItems: 'flex-start', marginBottom: 22, paddingTop: 6 },
-  emptyEyebrow: { fontFamily: FONTS.bold, color: COLORS.coachCyan, fontSize: 9, fontWeight: '800', letterSpacing: 1.7, marginBottom: 9 },
-  emptyTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 33, fontWeight: '700', letterSpacing: -0.8, marginBottom: 8, maxWidth: 320 },
-  emptySubtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 19, maxWidth: 340 },
-  suggestionsHeading: { marginBottom: 13, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
-  suggestionsHeadingLabel: { fontFamily: FONTS.bold, color: COLORS.coachLavender, fontSize: 9, fontWeight: '800', letterSpacing: 1.35 },
-  suggestionsSubheading: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 17, marginTop: 4 },
-  suggestionsCount: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: alpha(COLORS.coachPurple, 0.34), backgroundColor: alpha(COLORS.coachPurple, 0.10) },
-  suggestionsCountText: { color: COLORS.coachLavender, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.8 },
-  suggestions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  emptyContent: { paddingHorizontal: 16, paddingTop: 15, paddingBottom: 16 },
+  emptyHero: { alignItems: 'flex-start', marginBottom: 13, paddingTop: 2 },
+  emptyEyebrow: { fontFamily: FONTS.bold, color: COLORS.primaryBlue, fontSize: 9, fontWeight: '800', letterSpacing: 1.25, marginBottom: 6 },
+  emptyTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 23, lineHeight: 28, fontWeight: '700', letterSpacing: -0.55, marginBottom: 5, maxWidth: 320 },
+  emptySubtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17, maxWidth: 340 },
+  suggestionsHeading: { marginBottom: 10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
+  suggestionsHeadingLabel: { fontFamily: FONTS.bold, color: COLORS.textSecondary, fontSize: 9, fontWeight: '800', letterSpacing: 1.05 },
+  suggestionsSubheading: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 15, marginTop: 3 },
+  suggestionsCount: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
+  suggestionsCountText: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.2 },
+  suggestions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
   suggestionReveal: { width: '48.5%' },
   suggestion: {
-    width: '100%', minHeight: 126, flexDirection: 'column', alignItems: 'flex-start',
-    gap: 8, backgroundColor: COLORS.card, borderRadius: 17, padding: 12,
+    width: '100%', minHeight: 98, flexDirection: 'column', alignItems: 'flex-start',
+    gap: 6, backgroundColor: COLORS.card, borderRadius: 14, padding: 10,
     borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden',
-    shadowColor: COLORS.coachPurple, shadowOpacity: 0.08, shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 }, elevation: 2,
   },
-  suggestionIcon: { width: 38, height: 38, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  suggestionTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 16 },
-  suggestionText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14, flex: 1 },
+  suggestionIcon: { width: 31, height: 31, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  suggestionTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 15 },
+  suggestionText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13, flex: 1 },
   suggestionArrow: { position: 'absolute', right: 10, top: 10, width: 23, height: 23, borderRadius: 8, backgroundColor: alpha(COLORS.text, 0.035), alignItems: 'center', justifyContent: 'center' },
 
   messageList: { padding: 16, paddingBottom: 12 },
@@ -1684,25 +1636,24 @@ const S = StyleSheet.create({
   thinkingText: { fontFamily: FONTS.regular,  color: COLORS.textMuted, fontSize: 13 },
 
   inputRow: {
-    flexDirection: 'row', alignItems: 'flex-end', gap: 10,
-    paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10,
-    backgroundColor: COLORS.background, borderTopWidth: 1, borderTopColor: alpha(COLORS.coachPurple, 0.22),
+    flexDirection: 'row', alignItems: 'flex-end', gap: 9,
+    paddingHorizontal: 14, paddingTop: 8, paddingBottom: 8,
+    backgroundColor: COLORS.background, borderTopWidth: 1, borderTopColor: COLORS.border,
   },
-  inputGlowBorder: { flex: 1, padding: 1.2, borderRadius: 18 },
+  inputGlowBorder: { flex: 1, padding: 1, borderRadius: 16, backgroundColor: COLORS.border },
   inputField: {
     minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 9,
-    backgroundColor: COLORS.inputBg, borderRadius: 17, paddingHorizontal: 12,
+    backgroundColor: COLORS.inputBg, borderRadius: 15, paddingHorizontal: 12,
   },
   input: {
     flex: 1, backgroundColor: 'transparent', borderRadius: 0,
-    paddingHorizontal: 0, paddingVertical: 11, color: COLORS.text,
-    fontFamily: FONTS.regular, fontSize: 13, maxHeight: 110,
+    paddingHorizontal: 0, paddingVertical: 10, color: COLORS.text,
+    fontFamily: FONTS.regular, fontSize: 14, maxHeight: 110,
   },
   sendBtn: {
-    width: 48, height: 48, borderRadius: 17,
-    backgroundColor: COLORS.coachPurple, alignItems: 'center', justifyContent: 'center',
-    overflow: 'hidden', shadowColor: COLORS.coachCyan, shadowOpacity: 0.22,
-    shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 5,
+    width: 46, height: 46, borderRadius: 15,
+    backgroundColor: COLORS.primaryGreen, alignItems: 'center', justifyContent: 'center',
+    overflow: 'hidden',
   },
-  sendBtnOff: { backgroundColor: COLORS.cardElevated, shadowOpacity: 0, elevation: 0 },
+  sendBtnOff: { backgroundColor: COLORS.cardElevated },
 });
