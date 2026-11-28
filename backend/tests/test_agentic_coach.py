@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from types import SimpleNamespace
 
 from agents.agentic_research import MAX_TOOL_ROUNDS, route_after_agent
@@ -285,3 +286,46 @@ def test_recovery_tool_uses_local_date_window_and_user_scope(monkeypatch):
     assert any(item[0:2] == ("gte", "local_date") for item in client.query.filters)
     assert any(item[0:2] == ("lte", "local_date") for item in client.query.filters)
     assert result["source_type"] == "athlete_reported"
+
+def test_nutrition_tool_uses_the_athletes_local_calendar_date(monkeypatch):
+    class Query:
+        def __init__(self):
+            self.filters = []
+        def select(self, *_args, **_kwargs):
+            return self
+        def eq(self, key, value):
+            self.filters.append((key, value))
+            return self
+        def order(self, *_args, **_kwargs):
+            return self
+        def execute(self):
+            return SimpleNamespace(data=[{
+                "meal_name": "Breakfast",
+                "calories": 450,
+                "protein_g": 25,
+                "carbs_g": 55,
+                "fat_g": 12,
+                "water_ml": 300,
+                "log_date": "2026-11-28",
+            }])
+
+    class Supabase:
+        def __init__(self):
+            self.query = Query()
+        def table(self, name):
+            assert name == "nutrition_logs"
+            return self.query
+
+    client = Supabase()
+    monkeypatch.setattr("agents.coach_tools.get_supabase", lambda: client)
+    monkeypatch.setattr("agents.coach_tools.local_today", lambda _timezone: date(2026, 11, 28))
+    tool = next(t for t in build_coach_tools(
+        "athlete-123",
+        profile={"timezone": "Asia/Kolkata"},
+    ) if t.name == "get_nutrition_today")
+    result = json.loads(tool.invoke({}))
+
+    assert ("user_id", "athlete-123") in client.query.filters
+    assert ("log_date", "2026-11-28") in client.query.filters
+    assert result["date"] == "2026-11-28"
+    assert result["totals"]["protein_g"] == 25
