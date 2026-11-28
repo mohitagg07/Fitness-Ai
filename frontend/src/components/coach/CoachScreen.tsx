@@ -430,7 +430,7 @@ function NutritionCard({ sd, onOpenNutrition }: { sd: any; onOpenNutrition?: () 
   const plans = Array.isArray(sd.meal_plan) ? sd.meal_plan : [];
 
   return (
-    <CardShell color={COLORS.cardElevated} icon="nutrition-outline" label="TODAY'S FOOD PLAN" accent={COLORS.calories}>
+    <CardShell color={COLORS.cardElevated} icon="nutrition-outline" label="NUTRITION SNAPSHOT" accent={COLORS.calories}>
       {Object.keys(targets).length > 0 && (
         <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
           <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.2, marginBottom: 8 }}>
@@ -526,7 +526,9 @@ function NutritionCard({ sd, onOpenNutrition }: { sd: any; onOpenNutrition?: () 
             {sd.nutrition_data_unavailable
               ? 'Today’s intake could not be loaded. Open Nutrition to refresh your targets and food log.'
               : sd.meal_plan_unavailable
-                ? 'This response includes your verified food log only. Open Nutrition to review any available target calculation and choose foods to log; no meal macros are being guessed here.'
+                ? (today.logged
+                  ? 'This response shows your verified food log only. Open Nutrition to review any available target calculation; no meal macros are being guessed here.'
+                  : 'A verified meal plan is not available in this response. Open Nutrition to review your profile-based targets and log food.')
                 : 'No meal suggestion is available in this response.'}
           </Text>
         </View>
