@@ -403,10 +403,11 @@ The database is created in Supabase. Run the SQL files below **in this exact ord
 11. `MIGRATION_v10_atomic_workout_set_logging.sql` — ownership-checked, concurrency-safe set logging RPC.
 12. `MIGRATION_v11_protect_admin_role.sql` — prevents authenticated users from changing their own application role.
 13. `MIGRATION_v12_atomic_program_versions.sql` — serializes program-version writes and suppresses duplicate rewrites for the same plan within seven days.
+14. `MIGRATION_v13_daily_recovery_checkins.sql` — adds dated, user-owned sleep, soreness and energy check-ins.
+15. `MIGRATION_v14_complete_training_journey.sql` — adds user-approved versioned workout plans, session lifecycle transitions and immutable workout-session prescriptions.
+16. `MIGRATION_v15_coach_memory_consent.sql` — adds the durable, default-off athlete preference for automatic Coach memory extraction.
 
-Migrations v6–v12 are new for this implementation. Existing user data is preserved; these migrations add columns, policies, constraints, and functions rather than resetting tables. Most are idempotent, but still stop and resolve any SQL error before proceeding. **Do not drop existing tables or reset a database containing real user data.**
-
-After v11, explicitly promote the intended administrator using the commented SQL in `MIGRATION_v6_security_roles.sql`. Run that promotion from the Supabase SQL Editor as a database owner. No account is made an administrator automatically.
+Migrations v6–v15 are additive. Existing user data is preserved; these migrations add columns, policies, constraints and functions rather than resetting tables. Some are idempotent, but stop and resolve any SQL error before proceeding. **Do not drop existing tables or reset a database containing real user data.** Apply v13, v14 and v15 after v12 and before deploying the Coach build that depends on the corresponding schema. In particular, the automatic-memory toggle cannot be saved successfully until v15 has been applied.
 
 The base schema includes:
 
@@ -462,7 +463,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 Put that value in `SECRET_KEY` and keep it stable. Never commit `.env`, expose the Supabase service-role key in the mobile app, or deploy with the development JWT secret.
 
-Run the five Supabase SQL files in the exact order in Section 4 before trying registration, onboarding, or authenticated API features.
+Run every Supabase SQL file listed in Section 4, in order, before enabling the corresponding backend or mobile features.
 
 Start the backend from the `backend` directory:
 
