@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from agents.coach_intelligence import (
     classify_coach_intent,
     enforce_minimum_question_policy,
@@ -271,7 +273,8 @@ def test_memory_deletion_is_scoped_by_both_id_and_user(monkeypatch):
     ]
     monkeypatch.setattr("db.supabase_client.get_supabase", lambda: client)
 
-    memory_client.forget(user_id, "memory-2")
+    with pytest.raises(LookupError):
+        memory_client.forget(user_id, "memory-2")
 
     assert len(client.memories) == 2
     assert ("id", "memory-2") in client.queries[-1].filters
@@ -283,3 +286,17 @@ def test_memory_table_missing_detection_is_specific():
         RuntimeError("PGRST205: Could not find the table 'public.coach_memories' in schema cache")
     )
     assert not memory_client._is_missing_memory_table(RuntimeError("network timeout"))
+
+
+def test_memory_recall_ranks_relevant_personal_facts(monkeypatch):
+    monkeypatch.setattr(
+        memory_client,
+        "recall_all",
+        lambda _user_id: [
+            {"fact": "I prefer evening workouts"},
+            {"fact": "I avoid peanuts and dairy"},
+            {"fact": "I train at home with dumbbells"},
+        ],
+    )
+    result = memory_client.recall("athlete-123", "build an evening workout", n_results=2)
+    assert result[0] == "I prefer evening workouts"
