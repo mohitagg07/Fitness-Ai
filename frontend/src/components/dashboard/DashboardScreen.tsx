@@ -134,7 +134,9 @@ function QuickAction({
         <Text style={styles.quickTitle} numberOfLines={1}>{title}</Text>
         <Text style={styles.quickSubtitle} numberOfLines={2}>{subtitle}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={15} color={COLORS.textMuted} />
+      <View style={styles.quickArrow}>
+        <Ionicons name="arrow-up-right" size={14} color={COLORS.textSecondary} />
+      </View>
     </PressableScale>
   );
 }
@@ -1086,7 +1088,7 @@ const styles = StyleSheet.create({
   quickCopy: { flex: 1, minWidth: 0, gap: 3 },
   quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
   quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 13 },
-  quickArrow: { position: 'absolute', right: 14, top: 14, width: 27, height: 27, borderRadius: 10, backgroundColor: alpha(COLORS.text, 0.05), alignItems: 'center', justifyContent: 'center' },
+  quickArrow: { position: 'absolute', right: 10, top: 10, width: 24, height: 24, borderRadius: 8, backgroundColor: COLORS.cardElevated, alignItems: 'center', justifyContent: 'center' },
   errorScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background, paddingHorizontal: 28 },
   errorIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
   errorTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, textAlign: 'center', marginBottom: 8 },
