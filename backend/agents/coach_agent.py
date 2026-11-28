@@ -1130,45 +1130,82 @@ async def run_coach(
 
 
 # ─── Auto Memory Extraction Helper ───────────────────────────────────────────
-_MEMORY_CATEGORY_SIGNALS = {
-    "schedule": ["morning", "evening", "afternoon", "always train", "prefer to train", "work out at", "train at"],
-    "food_preference": ["i like", "i love", "i hate", "i prefer", "i avoid", "i eat", "paneer", "oats", "vegan", "vegetarian"],
-    "injury": ["my knee", "my shoulder", "my back", "my wrist", "pain in", "sore", "injured", "discomfort"],
-    "equipment": ["home gym", "no equipment", "smith machine", "only dumbbells", "no barbell"],
-    "goal_progress": ["trying to", "my goal is", "aiming for", "working towards"],
-    "coaching_style": ["too hard", "motivate me", "be strict", "be gentle", "push me harder"],
-}
+_MEMORY_CAPTURE_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "schedule",
+        re.compile(
+            r"^(?:i (?:usually |normally |always |prefer to )?(?:train|work out) (?:at|in|on)\b"
+            r"|my (?:usual )?training (?:time|days?) (?:is|are)\b"
+            r"|i can only train on\b)"
+        ),
+    ),
+    (
+        "food_preference",
+        re.compile(r"^i (?:like|love|hate|prefer|avoid|eat|follow)\b"),
+    ),
+    (
+        "injury",
+        re.compile(
+            r"^(?:i have (?:a )?(?:(?:recurring|chronic|ongoing|diagnosed) )?"
+            r"(?:pain|injury|restriction) in\b"
+            r"|my (?:left |right )?(?:knee|shoulder|back|wrist|hip|ankle) "
+            r"(?:has a chronic issue|is chronically injured)\b)"
+        ),
+    ),
+    (
+        "equipment",
+        re.compile(
+            r"^(?:i (?:train|work out) at home\b|i only have\b|my gym has\b"
+            r"|i (?:do not|don't) have\b|i have access to\b)"
+        ),
+    ),
+    (
+        "goal_progress",
+        re.compile(
+            r"^(?:my goal is\b|i am working toward\b|i'm working toward\b"
+            r"|i want to (?:gain|lose|build|improve)\b)"
+        ),
+    ),
+    (
+        "coaching_style",
+        re.compile(
+            r"^(?:i prefer (?:direct|strict|gentle|supportive) coaching\b"
+            r"|please be (?:direct|strict|gentle|supportive)\b"
+            r"|i want you to be (?:direct|strict|gentle|supportive)\b)"
+        ),
+    ),
+)
+
+_MEMORY_UNCERTAINTY = re.compile(
+    r"\b(?:if i|what if|suppose|hypothetically|imagine|my friend|someone else)\b"
+)
+_MEMORY_NEGATION = re.compile(
+    r"\b(?:no longer|does not|doesn't|is not|isn't|was not|wasn't|never had)\b"
+)
 
 
 def _auto_extract_memories(user_id: str, message: str) -> None:
-    """Auto-detect and store durable personal facts from conversation."""
-    msg_lower = message.lower()
-    detected_category = None
-    for category, signals in _MEMORY_CATEGORY_SIGNALS.items():
-        if any(sig in msg_lower for sig in signals):
-            detected_category = category
-            break
+    """Store only explicit, durable first-person facts when consent is enabled.
 
-    if detected_category:
-        remember(user_id, message[:500], category=detected_category)
+    This deliberately avoids an LLM extraction call: speculative questions,
+    negated symptoms and hypothetical examples must not become remembered
+    facts. Less certain facts can still be saved manually by the athlete.
+    """
+    if not isinstance(message, str):
+        return
+    fact = message.strip()
+    if len(fact) < 8 or len(fact) > 500 or "?" in fact:
         return
 
-    # LLM-based detection for longer messages
-    if len(message.split()) > 8:
-        llm = get_llm()
-        extract_prompt = (
-            'Does this fitness app message contain a durable personal fact worth storing for coaching?\n'
-            'Examples worth storing: preferences, habits, injuries, schedule, equipment constraints.\n'
-            'Examples NOT worth storing: questions, one-off requests, workout logs.\n\n'
-            f'Message: "{message[:300]}"\n\n'
-            'Reply ONLY with JSON: {"store": true/false, "category": "food_preference|injury|schedule|equipment|goal_progress|general", "fact": "compact fact"}\n'
-            'If store is false, set fact to empty string.'
-        )
-        try:
-            resp = llm.invoke([HumanMessage(content=extract_prompt)])
-            raw = resp.content.strip().replace("```json", "").replace("```", "").strip()
-            extracted = json.loads(raw)
-            if extracted.get("store") and extracted.get("fact"):
-                remember(user_id, extracted["fact"][:300], category=extracted.get("category", "general"))
-        except Exception:
-            pass
+    msg_lower = fact.lower()
+    if _MEMORY_UNCERTAINTY.search(msg_lower):
+        return
+
+    for category, pattern in _MEMORY_CAPTURE_RULES:
+        if not pattern.search(msg_lower):
+            continue
+        if category == "injury" and _MEMORY_NEGATION.search(msg_lower):
+            return
+        # Store the athlete's own words, not a model-generated paraphrase.
+        remember(user_id, fact, category=category)
+        return
