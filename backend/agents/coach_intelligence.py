@@ -314,12 +314,34 @@ def classify_coach_intent(user_message: str, user_profile: dict | None = None) -
 
 
 def enforce_minimum_question_policy(decision: dict, intent: dict) -> dict:
-    """Enforce one necessary question at most; suppress optional model questions."""
+    """Enforce one focused question at most and honor deterministic blockers."""
     question = intent.get("required_follow_up")
     if not isinstance(question, dict):
-        decision["follow_up_question"] = None
-        decision["question_options"] = []
-        decision["question_key"] = None
+        # Do not turn greetings, direct education answers or completed set
+        # reports into onboarding. For other intents, retain a single model
+        # question when it is genuinely needed and bound its choices.
+        if intent.get("primary_intent") in {"greeting", "general_education", "set_log"}:
+            decision["follow_up_question"] = None
+            decision["question_options"] = []
+            decision["question_key"] = None
+            return decision
+
+        existing_question = decision.get("follow_up_question")
+        if not isinstance(existing_question, str) or not existing_question.strip():
+            decision["follow_up_question"] = None
+            decision["question_options"] = []
+            decision["question_key"] = None
+            return decision
+
+        decision["follow_up_question"] = existing_question.strip()[:240]
+        options = decision.get("question_options")
+        decision["question_options"] = [
+            value.strip()[:90]
+            for value in (options if isinstance(options, list) else [])
+            if isinstance(value, str) and value.strip()
+        ][:5]
+        key = decision.get("question_key")
+        decision["question_key"] = key.strip()[:64] if isinstance(key, str) and key.strip() else None
         return decision
 
     decision["response_type"] = question.get("response_type") or "chat"
