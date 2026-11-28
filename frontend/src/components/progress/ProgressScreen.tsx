@@ -454,7 +454,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
           </View>
           <Text style={styles.headerSub}>{isStandaloneNutrition ? 'Nutrition' : 'Progress'}</Text>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 12) + 44 }}>
           <SkeletonCard height={110} /><SkeletonCard height={80} /><SkeletonCard height={160} />
         </ScrollView>
       </View>
@@ -540,7 +540,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
         <Reveal key="overview" distance={7}>
           <ScrollView
             style={styles.hubScroll}
-            contentContainerStyle={[styles.hubContent, { width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center' }]}
+            contentContainerStyle={[styles.hubContent, { width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: Math.max(insets.bottom, 12) + 44 }]}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primaryGreen} />}
             showsVerticalScrollIndicator={false}
           >
@@ -586,7 +586,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
         <Reveal key={activeTab} distance={7}><WeeklyReviewScreen /></Reveal>
       ) : activeTab === 'analytics' ? (
         <Reveal key={activeTab} distance={7}><ScrollView
-          contentContainerStyle={[styles.scroll, { width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: responsive.gutter * 3 }]}
+          contentContainerStyle={[styles.scroll, { width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: Math.max(insets.bottom, 12) + 44 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primaryGreen} />}
         >
           <AnalyticsScreen
@@ -601,7 +601,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
         </ScrollView></Reveal>
       ) : (
         <Reveal key={activeTab} distance={7}><ScrollView
-          contentContainerStyle={[styles.scroll, { width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: responsive.gutter * 3 }]}
+          contentContainerStyle={[styles.scroll, { width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: Math.max(insets.bottom, 12) + 44 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primaryGreen} />}
         >
           {activeTab === 'body' && (
