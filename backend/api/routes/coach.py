@@ -68,6 +68,7 @@ async def chat(
     user_id = current_user["user_id"]
 
     profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
+    profile = {**profile, "timezone": payload.timezone}
 
     # Load prior conversation for context injection
     prior_messages = await asyncio.to_thread(
@@ -153,6 +154,7 @@ def _sse_event(event: str, data: dict) -> str:
 async def _stream_coach_reply(payload: ChatMessage, user_id: str):
     try:
         profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
+        profile = {**profile, "timezone": payload.timezone}
         prior_messages = await asyncio.to_thread(
             _load_prior_messages, user_id, 10, payload.session_id
         )
