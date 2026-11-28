@@ -248,6 +248,15 @@ def build_coach_tools(user_id: str, profile: dict | None = None) -> list[Structu
             snapshot = version.get("snapshot") if isinstance(version.get("snapshot"), dict) else {}
             schedule = snapshot.get("schedule") if isinstance(snapshot.get("schedule"), dict) else plan.get("schedule") or {}
             raw_days = snapshot.get("workouts_by_day")
+            if not isinstance(raw_days, dict) or not raw_days:
+                legacy_workout = snapshot.get("workout")
+                if isinstance(legacy_workout, dict):
+                    legacy_type = str(legacy_workout.get("workout_type") or "").strip().lower()
+                    raw_days = {
+                        day: legacy_workout
+                        for day, kind in schedule.items()
+                        if str(kind).strip().lower() == legacy_type and legacy_type
+                    }
             workouts_by_day = {}
             if isinstance(raw_days, dict):
                 for day, workout in list(raw_days.items())[:7]:
