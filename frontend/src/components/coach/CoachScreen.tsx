@@ -1304,7 +1304,7 @@ export default function CoachScreen() {
         {brief && (
           <View style={S.briefCard}>
             <Ionicons name="pulse-outline" size={14} color={COLORS.recoveryHigh} />
-            <Text style={S.briefContextTitle}>TODAY'S CONTEXT</Text>
+            <Text style={S.briefContextTitle}>TODAY'S SIGNALS</Text>
             <View style={S.briefDividerVertical} />
             <Text style={S.briefMetricInline}>Recovery <Text style={{ color: brief.recoveryScore == null ? COLORS.textMuted : recoveryColor(brief.recoveryScore) }}>{brief.recoveryScore == null ? '—' : Math.round(brief.recoveryScore)}</Text></Text>
             <View style={S.briefDividerVertical} />
@@ -1396,18 +1396,18 @@ export default function CoachScreen() {
       {chatHistory.length === 0 ? (
         <ScrollView style={S.emptyScroll} contentContainerStyle={S.emptyContent} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
           <Reveal distance={12} duration={520} style={S.emptyHero}>
-            <Text style={S.emptyEyebrow}>VYRN · LIVE INTELLIGENCE</Text>
-            <Text style={S.emptyTitle}>A smarter training day starts here.</Text>
+            <Text style={S.emptyEyebrow}>ASK YOUR COACH</Text>
+            <Text style={S.emptyTitle}>What are we working on today?</Text>
             <Text style={S.emptySubtitle}>
-              Your training context is ready. Ask for a plan, understand a signal or work through your next set with your coach.
+              Ask about your workout, exercise technique, strength progress or recovery. Your plan and training history stay in context.
             </Text>
           </Reveal>
           <View style={S.suggestionsHeading}>
             <View>
-              <Text style={S.suggestionsHeadingLabel}>YOUR COACHING STUDIO</Text>
-              <Text style={S.suggestionsSubheading}>Choose where to go deeper</Text>
+              <Text style={S.suggestionsHeadingLabel}>QUICK START</Text>
+              <Text style={S.suggestionsSubheading}>Useful starting points</Text>
             </View>
-            <View style={S.suggestionsCount}><Text style={S.suggestionsCountText}>11 TOPICS</Text></View>
+            <View style={S.suggestionsCount}><Text style={S.suggestionsCountText}>6 STARTERS</Text></View>
           </View>
           <View style={S.suggestions}>
             {SUGGESTIONS.slice(0, 6).map((suggestion, index) => {
