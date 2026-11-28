@@ -1,12 +1,9 @@
 // VYRN — Coach Memory Modal
 //
-// The backend has extracted and stored real memories (profile prefs,
-// injuries, and freeform facts recalled from ChromaDB — see GET
-// /coach/memory's docstring) since earlier work, but nothing in the app
-// ever showed them to the user. Without this, there's no way to know the
-// coach remembers anything at all. This modal is the missing UI for that
-// existing, real endpoint — every value shown here is something the coach
-// actually has access to on every chat turn, not a separate display copy.
+// Shows profile facts, injury constraints and saved personal memories,
+// together with the actual persistence status reported by the backend.
+// Facts are available to the Coach when relevant; they are not injected
+// into every reply or treated as verified medical advice.
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -27,7 +24,12 @@ interface MemoryData {
     food_preference?: string | null;
   };
   injuries: { body_part: string; issue_type: string; severity: number }[];
-  freeform_memories: string[];
+  freeform_memories: Array<{ id: string; fact: string; category: string; source?: string }>;
+  memory_storage?: {
+    status: 'durable' | 'migration_required' | 'unavailable';
+    migration_required?: boolean;
+    migration_file?: string;
+  };
 }
 
 function cap(s?: string | null): string {
@@ -143,9 +145,45 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
             <View style={styles.introCard}>
               <Ionicons name="sparkles" size={20} color={COLORS.primaryGreen} />
               <Text style={styles.introText}>
-                This is what your coach actually remembers about you — the same data it reads before every reply.
+                Review the facts and constraints available to your Coach. They are retrieved when relevant, not forced into every answer.
               </Text>
             </View>
+
+            {data?.memory_storage?.status === 'migration_required' ? (
+              <View style={[styles.storageNotice, styles.storageNoticeWarning]}>
+                <Ionicons name="alert-circle-outline" size={19} color={COLORS.recoveryMed} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.storageNoticeTitle, { color: COLORS.recoveryMed }]}>
+                    Durable memory setup required
+                  </Text>
+                  <Text style={styles.storageNoticeText}>
+                    Existing legacy facts may still be visible, but new facts cannot be saved durably yet. Apply MIGRATION_v16_coach_memories_supabase.sql in your Supabase SQL Editor, then refresh this screen.
+                  </Text>
+                </View>
+              </View>
+            ) : data?.memory_storage?.status === 'unavailable' ? (
+              <View style={[styles.storageNotice, styles.storageNoticeUnavailable]}>
+                <Ionicons name="cloud-offline-outline" size={19} color={COLORS.textMuted} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.storageNoticeTitle}>Memory storage unavailable</Text>
+                  <Text style={styles.storageNoticeText}>
+                    The Coach cannot confirm that new memories can be saved right now. Your current facts have not been changed.
+                  </Text>
+                </View>
+              </View>
+            ) : data?.memory_storage?.status === 'durable' ? (
+              <View style={[styles.storageNotice, styles.storageNoticeReady]}>
+                <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.primaryGreen} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.storageNoticeTitle, { color: COLORS.primaryGreen }]}>
+                    Secure cloud memory active
+                  </Text>
+                  <Text style={styles.storageNoticeText}>
+                    Saved facts are stored in your user-scoped account data and remain available after backend restarts.
+                  </Text>
+                </View>
+              </View>
+            ) : null}
 
             <View style={styles.preferenceCard}>
               <View style={{ flex: 1, paddingRight: 14 }}>
@@ -308,6 +346,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center',
     padding: 14, marginBottom: 20, borderRadius: 12,
     backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border,
+  },
+
+  storageNotice: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+    padding: 13, marginTop: -7, marginBottom: 18,
+    borderRadius: 13, borderWidth: 1, backgroundColor: COLORS.cardElevated,
+  },
+  storageNoticeWarning: {
+    borderColor: COLORS.recoveryMed + '55',
+    backgroundColor: COLORS.recoveryMed + '0D',
+  },
+  storageNoticeUnavailable: {
+    borderColor: COLORS.borderLight,
+  },
+  storageNoticeReady: {
+    borderColor: COLORS.primaryGreen + '45',
+    backgroundColor: COLORS.primaryGreen + '0B',
+  },
+  storageNoticeTitle: {
+    color: COLORS.text, fontSize: 12, fontWeight: '700', marginBottom: 4,
+  },
+  storageNoticeText: {
+    color: COLORS.textSecondary, fontSize: 11, lineHeight: 16,
   },
   preferenceTitle: { color: COLORS.text, fontSize: 13, fontWeight: '700', marginBottom: 5 },
   preferenceDescription: { color: COLORS.textMuted, fontSize: 11.5, lineHeight: 17 },
