@@ -6,12 +6,12 @@
     "scheme": "vyrn",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#080B11",
+    "backgroundColor": "#060B0D",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "cover",
-      "backgroundColor": "#080B11"
+      "backgroundColor": "#060B0D"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -23,7 +23,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#080B11"
+        "backgroundColor": "#060B0D"
       },
       "package": "com.vyrn.app",
       "softwareKeyboardLayoutMode": "resize",
@@ -49,7 +49,7 @@
         "expo-notifications",
         {
           "icon": "./assets/icon.png",
-          "color": "#D0FF55"
+          "color": "#A8FF00"
         }
       ]
     ],
