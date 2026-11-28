@@ -1111,6 +1111,7 @@ export default function CoachScreen() {
               .filter((item: any) => typeof item === 'string')
               .slice(0, 20)
           : [],
+        session_equipment_confirmed: plan?.session_constraints?.confirmed_for_session === true,
         workout: {
           label: (workoutType.replace(/_/g, ' ') + ' session').slice(0, 80),
           workout_type: workoutType,
