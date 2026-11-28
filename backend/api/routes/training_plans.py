@@ -95,6 +95,39 @@ class PlanDraftRequest(BaseModel):
     evidence: dict[str, Any] = Field(default_factory=dict)
     session_date: date | None = None
     change_reason: str | None = Field(default=None, max_length=1000)
+    # Explicit, session-only equipment supplied by the athlete in response to
+    # a Coach setup question. It never mutates the permanent profile.
+    session_equipment: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("session_equipment")
+    @classmethod
+    def validate_session_equipment(cls, values: list[str]) -> list[str]:
+        allowed = {
+            "barbell", "dumbbell", "machine", "cable", "squat_rack",
+            "pull_up_bar", "bench", "resistance_bands", "kettlebell",
+            "smith_machine", "bodyweight", "treadmill", "stationary_bike",
+            "leg_press_machine",
+        }
+        aliases = {
+            "dumbbells": "dumbbell",
+            "bands": "resistance_bands",
+            "resistance_band": "resistance_bands",
+            "pull up bar": "pull_up_bar",
+            "pull-up bar": "pull_up_bar",
+            "smith machine": "smith_machine",
+            "squat rack": "squat_rack",
+            "stationary bike": "stationary_bike",
+            "leg press machine": "leg_press_machine",
+        }
+        normalized = []
+        for raw in values or []:
+            value = str(raw).strip().lower().replace("-", "_").replace(" ", "_")
+            value = aliases.get(value, value)
+            if value not in allowed:
+                raise ValueError(f"Unsupported session equipment: {raw}")
+            if value not in normalized:
+                normalized.append(value)
+        return normalized
 
     @field_validator("schedule")
     @classmethod
@@ -348,10 +381,15 @@ def _validated_plan_snapshot(
 
         snapshot["schedule"] = schedule
         snapshot["workouts_by_day"] = {
-            day: validate_workout_constraints(workout, equipment, injuries)
+            day: validate_workout_constraints(
+                workout,
+                [*(equipment or []), *(payload.session_equipment or [])],
+                injuries,
+            )
             for day, workout in day_models.items()
         }
         snapshot["target_session_date"] = str(target_date)
+        snapshot["session_equipment"] = list(payload.session_equipment or [])
         snapshot.pop("workout", None)
         return snapshot
 
@@ -359,7 +397,11 @@ def _validated_plan_snapshot(
     schedule = {day: "rest" for day in week}
     schedule.update(payload.schedule)
     day_prescriptions = {
-        day: validate_workout_constraints(workout, equipment, injuries)
+        day: validate_workout_constraints(
+            workout,
+            [*(equipment or []), *(payload.session_equipment or [])],
+            injuries,
+        )
         for day, workout in payload.workouts_by_day.items()
     }
     for day, kind in schedule.items():
@@ -379,6 +421,7 @@ def _validated_plan_snapshot(
 
     snapshot["schedule"] = schedule
     snapshot["workouts_by_day"] = day_prescriptions
+    snapshot["session_equipment"] = list(payload.session_equipment or [])
     snapshot.pop("workout", None)
     if payload.session_date:
         snapshot["target_session_date"] = str(payload.session_date)
