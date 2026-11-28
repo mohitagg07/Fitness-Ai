@@ -360,7 +360,11 @@ def _recent_workout_proposal_reference(
             "continuation_of": "recent_workout_proposal",
             "follow_up_answer": str(turn.get("content") or "")[:300],
             "proposal_revision_request": current_text[:300],
-            "session_constraints": {},
+            "session_constraints": (
+                decision.get("session_constraints")
+                if isinstance(decision.get("session_constraints"), dict)
+                else {}
+            ),
         }
     return None
 
