@@ -893,3 +893,241 @@ def test_agentic_research_prefetch_is_bounded_to_five_tools(monkeypatch):
 
     assert len(called) == 5
     assert len(result["findings"]) == 5
+
+
+def test_agentic_research_prefetches_user_required_read_only_tools(monkeypatch):
+    import asyncio
+    import json
+    from langchain_core.messages import AIMessage, ToolMessage
+    from langchain_core.tools import StructuredTool
+    from agents import agentic_research
+
+    calls = []
+
+    def recent_workouts(days: int = 30, limit: int = 8) -> str:
+        calls.append((days, limit))
+        return json.dumps({
+            "available": True,
+            "window_days": days,
+            "count": 1,
+            "sessions": [{
+                "session_date": "2026-11-28",
+                "workout_type": "push",
+                "status": "completed",
+            }],
+            "exercise_logs": [],
+        })
+
+    tool = StructuredTool.from_function(
+        recent_workouts,
+        name="get_recent_workouts",
+        description="Read the authenticated athlete's workout history.",
+    )
+
+    class FakeModel:
+        def __init__(self):
+            self.seen_messages = []
+
+        def bind_tools(self, _tools):
+            return self
+
+        async def ainvoke(self, messages):
+            self.seen_messages = messages
+            return AIMessage(content="I checked your verified training history.")
+
+    fake = FakeModel()
+    monkeypatch.setattr(agentic_research, "build_coach_tools", lambda **_kwargs: [tool])
+    result = asyncio.run(agentic_research.run_agentic_research(
+        llm=fake,
+        user_id="athlete-123",
+        user_message="Review my last month of training.",
+        user_profile={"timezone": "Asia/Kolkata"},
+        intent_context={"required_tools": ["get_recent_workouts"]},
+    ))
+
+    assert calls == [(60, 20)]
+    assert result["tools_used"] == ["get_recent_workouts"]
+    assert result["tools_unavailable"] == []
+    assert result["findings"][0]["available"] is True
+    assert any(isinstance(message, ToolMessage) for message in fake.seen_messages)
+
+
+def test_agentic_research_required_tool_failure_is_not_empty_data(monkeypatch):
+    import asyncio
+    from langchain_core.messages import AIMessage, ToolMessage
+    from langchain_core.tools import StructuredTool
+    from agents import agentic_research
+
+    def broken_profile() -> str:
+        raise RuntimeError("Supabase unavailable")
+
+    tool = StructuredTool.from_function(
+        broken_profile,
+        name="get_profile_constraints",
+        description="Read user profile and exercise constraints.",
+    )
+
+    class FakeModel:
+        def __init__(self):
+            self.seen_messages = []
+
+        def bind_tools(self, _tools):
+            return self
+
+        async def ainvoke(self, messages):
+            self.seen_messages = messages
+            return AIMessage(content="I could not verify your profile constraints.")
+
+    fake = FakeModel()
+    monkeypatch.setattr(agentic_research, "build_coach_tools", lambda **_kwargs: [tool])
+    result = asyncio.run(agentic_research.run_agentic_research(
+        llm=fake,
+        user_id="athlete-123",
+        user_message="Build a workout.",
+        intent_context={"required_tools": ["get_profile_constraints"]},
+    ))
+
+    assert result["tools_used"] == []
+    assert result["tools_unavailable"] == ["get_profile_constraints"]
+    tool_messages = [m for m in fake.seen_messages if isinstance(m, ToolMessage)]
+    assert len(tool_messages) == 1
+    assert '"available": false' in tool_messages[0].content.lower()
+
+
+def test_agentic_research_required_prefetch_is_bounded_to_five_sources(monkeypatch):
+    import asyncio
+    from langchain_core.messages import AIMessage
+    from langchain_core.tools import StructuredTool
+    from agents import agentic_research
+
+    called = []
+
+    def make_tool(name):
+        def lookup() -> str:
+            called.append(name)
+            return '{"available": true}'
+        return StructuredTool.from_function(
+            lookup,
+            name=name,
+            description=f"Read {name}",
+        )
+
+    names = [
+        "get_profile_constraints",
+        "get_active_training_plan",
+        "get_recent_workouts",
+        "get_recovery_checkins",
+        "get_nutrition_today",
+        "get_weight_trend",
+    ]
+    tools = [make_tool(name) for name in names]
+
+    class FakeModel:
+        def bind_tools(self, _tools):
+            return self
+
+        async def ainvoke(self, _messages):
+            return AIMessage(content="I checked the available records.")
+
+    monkeypatch.setattr(agentic_research, "build_coach_tools", lambda **_kwargs: tools)
+    result = asyncio.run(agentic_research.run_agentic_research(
+        llm=FakeModel(),
+        user_id="athlete-123",
+        user_message="Review my progress and help me plan.",
+        intent_context={"required_tools": names},
+    ))
+
+    assert len(called) == 5
+    assert len(result["findings"]) == 5
+
+
+def test_server_metric_cards_use_the_same_user_scoped_tool_findings():
+    import json
+    from agents.coach_agent import load_nutrition_and_weight_node
+
+    state = {
+        "emergency": False,
+        "agent_tool_context": [
+            {
+                "tool": "get_nutrition_today",
+                "available": True,
+                "result": json.dumps({
+                    "available": True,
+                    "date": "2026-11-28",
+                    "logged": True,
+                    "totals": {
+                        "calories": 620,
+                        "protein_g": 42,
+                        "carbs_g": 70,
+                        "fat_g": 18,
+                        "water_ml": 400,
+                    },
+                }),
+            },
+            {
+                "tool": "get_weight_trend",
+                "available": True,
+                "result": json.dumps({
+                    "available": True,
+                    "has_data": True,
+                    "window_days": 30,
+                    "entry_count": 3,
+                    "latest_entry": {
+                        "weight_kg": 70.2,
+                        "recorded_date": "2026-11-28",
+                    },
+                    "change_kg": -0.8,
+                }),
+            },
+        ],
+    }
+
+    load_nutrition_and_weight_node(state)
+
+    assert state["nutrition_today"]["available"] is True
+    assert state["nutrition_today"]["protein_g"] == 42
+    assert state["weight_trend"]["available"] is True
+    assert state["weight_trend"]["latest_kg"] == 70.2
+    assert state["weight_trend"]["delta_kg"] == -0.8
+
+
+def test_failed_nutrition_tool_does_not_become_an_empty_card():
+    from agents.coach_agent import load_nutrition_and_weight_node
+
+    state = {
+        "emergency": False,
+        "agent_tool_context": [{
+            "tool": "get_nutrition_today",
+            "available": False,
+            "result": '{"available": false, "message": "Supabase unavailable"}',
+        }],
+    }
+
+    load_nutrition_and_weight_node(state)
+
+    assert state["nutrition_today"]["available"] is False
+    assert state["nutrition_today"]["logged"] is False
+
+
+def test_successful_empty_weight_tool_is_not_reported_as_unavailable():
+    import json
+    from agents.coach_agent import load_nutrition_and_weight_node
+
+    state = {
+        "emergency": False,
+        "agent_tool_context": [{
+            "tool": "get_weight_trend",
+            "available": True,
+            "result": json.dumps({
+                "available": True,
+                "has_data": False,
+                "window_days": 30,
+                "message": "No body-weight entries were logged in this window.",
+            }),
+        }],
+    }
+
+    load_nutrition_and_weight_node(state)
+
+    assert state["weight_trend"]["available"] is True
+    assert state["weight_trend"]["has_data"] is False
