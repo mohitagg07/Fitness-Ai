@@ -1141,8 +1141,12 @@ _MEMORY_CAPTURE_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
     (
         "food_preference",
-        re.compile(r"^i (?:like|love|hate|prefer|avoid|eat|follow)\b"),
-    ),
+        re.compile(
+            r"^(?:i (?:like|love|hate|prefer|avoid|eat|follow)"
+            r"|i am (?:vegetarian|vegan)|i'm (?:vegetarian|vegan)"
+            r"|i (?:do not|don't) eat)\b"
+        ),
+
     (
         "injury",
         re.compile(
@@ -1182,6 +1186,10 @@ _MEMORY_UNCERTAINTY = re.compile(
 _MEMORY_NEGATION = re.compile(
     r"\b(?:no longer|does not|doesn't|is not|isn't|was not|wasn't|never had)\b"
 )
+_MEMORY_FOOD_CONTEXT = re.compile(
+    r"\b(?:vegetarian|vegan|paneer|oats|milk|dairy|egg|eggs|chicken|fish|meat|"
+    r"whey|lactose|gluten|soy|tofu|peanut|nuts|seafood|plant[- ]based|protein powder)\b"
+)
 
 
 def _auto_extract_memories(user_id: str, message: str) -> None:
@@ -1203,6 +1211,8 @@ def _auto_extract_memories(user_id: str, message: str) -> None:
 
     for category, pattern in _MEMORY_CAPTURE_RULES:
         if not pattern.search(msg_lower):
+            continue
+        if category == "food_preference" and not _MEMORY_FOOD_CONTEXT.search(msg_lower):
             continue
         if category == "injury" and _MEMORY_NEGATION.search(msg_lower):
             return
