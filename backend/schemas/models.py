@@ -1,5 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Literal
 from datetime import date, datetime
 from enum import Enum
 
@@ -376,6 +376,40 @@ class CoachSummary(BaseModel):
     reason: Optional[str] = Field(default=None, max_length=500)
 
 
+class NutritionSnapshot(BaseModel):
+    """Server-assembled nutrition log values; no targets are inferred here."""
+    model_config = ConfigDict(extra="ignore")
+
+    date: str = Field(min_length=10, max_length=10)
+    logged: bool
+    consumed: dict[str, float] = Field(default_factory=dict)
+    targets: dict[str, float] = Field(default_factory=dict)
+    remaining: dict[str, float] = Field(default_factory=dict)
+    nutrition_target_source: Optional[Literal["personalized", "estimated_defaults"]] = None
+    missing_measurements: List[str] = Field(default_factory=list, max_length=8)
+
+
+class WeeklyDay(BaseModel):
+    """One local calendar day; unlogged days are not misrepresented as rest."""
+    model_config = ConfigDict(extra="ignore")
+
+    label: str = Field(min_length=1, max_length=3)
+    date: str = Field(min_length=10, max_length=10)
+    trained: bool = False
+    rest: bool = False
+    status: Literal["trained", "rest", "in_progress", "unlogged"] = "unlogged"
+
+
+class WeeklyStats(BaseModel):
+    """Deterministic weekly totals derived from owned workout-session rows."""
+    model_config = ConfigDict(extra="ignore")
+
+    sessions: int = Field(default=0, ge=0, le=50)
+    total_volume_kg: Optional[float] = Field(default=None, ge=0, le=1000000)
+    avg_recovery: Optional[float] = Field(default=None, ge=0, le=100)
+    protein_days: Optional[int] = Field(default=None, ge=0, le=7)
+
+
 class StructuredDecision(BaseModel):
     """
     Validated public Coach response. This schema is used by both JSON and SSE
@@ -396,6 +430,14 @@ class StructuredDecision(BaseModel):
     recovery: Optional[int] = Field(default=None, ge=0, le=100)
     intensity: Optional[Intensity] = None
     workout_type: Optional[str] = None
+    nutrition_today: Optional[NutritionSnapshot] = None
+    meal_plan: List[dict] = Field(default_factory=list, max_length=8)
+    trend: Optional[Literal["up", "down", "stable"]] = None
+    trend_label: Optional[str] = Field(default=None, max_length=180)
+    days: List[WeeklyDay] = Field(default_factory=list, max_length=7)
+    stats: Optional[WeeklyStats] = None
+    new_prs: List[dict] = Field(default_factory=list, max_length=20)
+    prs: List[dict] = Field(default_factory=list, max_length=20)
 
     # Server-authored metadata. Never accept model-invented citations or tool labels.
     knowledge_sources: List[dict] = Field(default_factory=list, max_length=6)
