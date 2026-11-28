@@ -653,6 +653,10 @@ def test_coach_prior_messages_only_apply_session_filter_when_explicit(monkeypatc
             self.filters.append(("is", key, value))
             return self
 
+        def or_(self, expression):
+            self.or_expression = expression
+            return self
+
         def order(self, *_args, **_kwargs):
             return self
 
@@ -674,11 +678,13 @@ def test_coach_prior_messages_only_apply_session_filter_when_explicit(monkeypatc
 
     assert coach._load_prior_messages("user-123", session_id=None)
     assert ("eq", "user_id", "user-123") in fake.query.filters
-    assert not any(f[1] == "session_id" for f in fake.query.filters)
+    assert fake.query.or_expression == "session_id.is.null,session_id.neq.__vyrn_memory__"
+    assert not any(f[0] == "eq" and f[1] == "session_id" for f in fake.query.filters)
 
     fake.query = Query()
     assert coach._load_prior_messages("user-123", session_id="chat-123")
     assert ("eq", "session_id", "chat-123") in fake.query.filters
+    assert fake.query.or_expression == "session_id.is.null,session_id.neq.__vyrn_memory__"
 
 
 def test_historical_weekly_review_cache_does_not_require_fresh_timestamp(monkeypatch) -> None:
