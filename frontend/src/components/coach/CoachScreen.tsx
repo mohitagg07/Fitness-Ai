@@ -278,7 +278,14 @@ function WorkoutCard({ sd, onStartWorkout, onSaveDraft }: { sd: any; onStartWork
   const exercises = sd.exercises || [];
   const summary   = sd.summary   || {};
   const tips      = sd.tips      || [];
-  const targetMuscles = [...new Set(exercises.flatMap(muscleTargetsForExercise))].slice(0, 6);
+  const targetMuscles: string[] = Array.from(
+    new Set<string>(
+      (exercises as any[]).reduce<string[]>(
+        (all, exercise) => all.concat(muscleTargetsForExercise(exercise)),
+        []
+      )
+    )
+  ).slice(0, 6);
 
   const intColor = (i: string) => {
     if (!i) return COLORS.textMuted;
