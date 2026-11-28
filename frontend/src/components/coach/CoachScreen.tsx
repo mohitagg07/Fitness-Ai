@@ -1297,8 +1297,11 @@ export default function CoachScreen() {
           </View>
           <View style={S.headerIcons}>
             <ProfileAvatar size={36} onPress={() => router.push('/(tabs)/profile')} />
-            <PressableScale hitSlop={10} onPress={() => setMemoryVisible(true)} accessibilityRole="button" accessibilityLabel="Open coach memory">
-              <Ionicons name="bookmark-outline" size={21} color={COLORS.textSecondary} />
+            <PressableScale style={S.memoryHeaderButton} hitSlop={8}
+              onPress={() => setMemoryVisible(true)} accessibilityRole="button"
+              accessibilityLabel="Open Coach memory and saved facts">
+              <Ionicons name="bookmark-outline" size={15} color={COLORS.actionGradientStart} />
+              <Text style={S.memoryHeaderButtonText}>Memory</Text>
             </PressableScale>
           </View>
         </View>
@@ -1635,7 +1638,14 @@ const S = StyleSheet.create({
   headerTitleCol: { flex: 1, minWidth: 0, gap: 2 },
   headerTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, fontWeight: '600', letterSpacing: -0.5 },
   headerSub: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, letterSpacing: 0.05 },
-  headerIcons: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerIcons: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  memoryHeaderButton: {
+    minHeight: 40, paddingHorizontal: 11, borderRadius: 13,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    backgroundColor: alpha(COLORS.actionGradientStart, 0.09),
+    borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.24),
+  },
+  memoryHeaderButtonText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10 },
   notifDot: {
     position: 'absolute', top: -1, right: -1, width: 7, height: 7, borderRadius: 4,
     backgroundColor: COLORS.recoveryHigh, borderWidth: 1.5, borderColor: COLORS.background,
