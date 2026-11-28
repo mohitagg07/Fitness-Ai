@@ -56,6 +56,22 @@ export default function AmbientGlow({ variant, recoveryScore0to100 }: Props) {
     opacity: reduceMotion ? 0.10 : 0.07 + pulse.value * 0.045,
     transform: [{ scale: 1 + pulse.value * 0.035 }],
   }), [reduceMotion]);
+  const cyanAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: reduceMotion ? 0.10 : 0.07 + pulse.value * 0.045,
+    transform: [
+      { translateX: reduceMotion ? 0 : (pulse.value - 0.5) * 14 },
+      { translateY: reduceMotion ? 0 : pulse.value * 4 },
+      { scale: 1 + pulse.value * 0.025 },
+    ],
+  }), [reduceMotion]);
+  const coralAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: reduceMotion ? 0.10 : 0.07 + pulse.value * 0.045,
+    transform: [
+      { translateX: reduceMotion ? 0 : (0.5 - pulse.value) * 12 },
+      { translateY: reduceMotion ? 0 : (0.5 - pulse.value) * 5 },
+      { scale: 1.015 - pulse.value * 0.02 },
+    ],
+  }), [reduceMotion]);
 
   const color = colorFor(variant, recoveryScore0to100);
 
@@ -71,7 +87,7 @@ export default function AmbientGlow({ variant, recoveryScore0to100 }: Props) {
       </Animated.View>
       {(variant === 'coach' || variant === 'recovery') ? (
         <>
-          <Animated.View style={[styles.cyanBloom, animatedStyle]}>
+          <Animated.View style={[styles.cyanBloom, variant === "coach" ? animatedStyle : cyanAnimatedStyle]}>
             <LinearGradient
               colors={[
                 alpha(COLORS.coachCyan, variant === 'coach' ? 0.27 : 0.18),
@@ -82,7 +98,7 @@ export default function AmbientGlow({ variant, recoveryScore0to100 }: Props) {
               style={styles.secondaryBlob}
             />
           </Animated.View>
-          <Animated.View style={[styles.coralBloom, animatedStyle]}>
+          <Animated.View style={[styles.coralBloom, variant === "coach" ? animatedStyle : coralAnimatedStyle]}>
             <LinearGradient
               colors={[
                 alpha(COLORS.coachCoral, variant === 'coach' ? 0.22 : 0.13),
