@@ -123,9 +123,14 @@ function QuickAction({
 }) {
   return (
     <PressableScale style={styles.quickAction} onPress={onPress}>
-      <View style={[styles.quickIcon, { backgroundColor: alpha(accent, 0.14), borderColor: alpha(accent, 0.28) }]}>
+      <LinearGradient
+        colors={[alpha(accent, 0.26), alpha(accent, 0.055)]}
+        start={{ x: 0.08, y: 0.05 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.quickIcon, { borderColor: alpha(accent, 0.38) }]}
+      >
         <Ionicons name={icon} size={21} color={accent} />
-      </View>
+      </LinearGradient>
       <View style={styles.quickCopy}>
         <Text style={styles.quickTitle}>{title}</Text>
         <Text style={styles.quickSubtitle}>{subtitle}</Text>
@@ -287,6 +292,18 @@ export default function DashboardScreen() {
             colors={['rgba(5,9,13,0.12)', 'rgba(5,9,13,0.52)', 'rgba(5,9,13,0.97)']}
             locations={[0, 0.42, 1]}
             style={StyleSheet.absoluteFillObject}
+          />
+          <LinearGradient
+            colors={[
+              alpha(COLORS.coachPurple, 0.34),
+              alpha(COLORS.coachCyan, 0.11),
+              alpha(COLORS.coachCoral, 0),
+            ]}
+            locations={[0, 0.58, 1]}
+            start={{ x: 0.08, y: 0.08 }}
+            end={{ x: 0.94, y: 1 }}
+            style={styles.heroAura}
+            pointerEvents="none"
           />
           <View style={styles.heroContent}>
             <View style={styles.heroTopline}>
@@ -663,6 +680,15 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderLight,
   },
   heroImage: { borderRadius: 28 },
+  heroAura: {
+    position: 'absolute',
+    width: 250,
+    height: 250,
+    borderRadius: 125,
+    top: -105,
+    right: -62,
+    opacity: 0.82,
+  },
   heroContent: { flex: 1, justifyContent: 'space-between', padding: 19, minHeight: 380 },
   heroTopline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(4,8,12,0.56)', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
