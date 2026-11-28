@@ -26,7 +26,7 @@ export const COLORS = {
   borderLight:    '#3A4B5C',
 
   // Recovery semantics: never use these for decorative UI.
-  recoveryHigh:   '#CFFF77',
+  recoveryHigh:   '#C6EC72',
   recoveryMed:    '#FFD087',
   recoveryLow:    '#FF7E8D',
 
@@ -37,25 +37,26 @@ export const COLORS = {
   recoveryBlue:   '#70BFFF',
 
   // VYRN action accent.
-  primaryGreen:   '#D0FF55',
-  primaryBlue:    '#69D5F5',
+  primaryGreen:   '#B7F34A',
+  primaryBlue:    '#23BFEA',
 
   // Coach intelligence.
-  coachPurple:    '#B7A0FF',
-  coachLavender:  '#D6C4FF',
-  coachCyan:      '#6EDDF6',
-  coachCoral:     '#FF93B7',
-  coachMint:      '#70E6C2',
-  coachDeep:      '#17162F',
+  // Coach UI uses the same lime-to-cyan identity as the VYRN emblem.
+  coachPurple:    '#0C829D',
+  coachLavender:  '#A5E8F2',
+  coachCyan:      '#23BFEA',
+  coachCoral:     '#B7F34A',
+  coachMint:      '#75DDBB',
+  coachDeep:      '#0B222B',
 
   // Semantic aliases.
-  success: '#CFFF77',
+  success: '#C6EC72',
   warning: '#FFD087',
   danger:  '#FF7E8D',
   info:    '#69D5F5',
 
   // Persistent bottom navigation.
-  tabActive:   '#D0FF55',
+  tabActive:   '#B7F34A',
   tabInactive: '#8795A3',
   tabBg:       '#0A111A',
   tabBorder:   '#293847',
@@ -69,7 +70,7 @@ export const COLORS = {
   // Nutrition data families.
   calories: '#FF9C78',
   protein:  '#F08CB6',
-  carbs:    '#D0FF55',
+  carbs:    '#B7F34A',
   fat:      '#72C9F4',
   water:    '#62D0F4',
 
