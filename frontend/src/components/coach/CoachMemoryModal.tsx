@@ -1,22 +1,15 @@
-// VYRN — Coach Memory Modal
-//
-// The backend has extracted and stored real memories (profile prefs,
-// injuries, and freeform facts recalled from ChromaDB — see GET
-// /coach/memory's docstring) since earlier work, but nothing in the app
-// ever showed them to the user. Without this, there's no way to know the
-// coach remembers anything at all. This modal is the missing UI for that
-// existing, real endpoint — every value shown here is something the coach
-// actually has access to on every chat turn, not a separate display copy.
-
+// Coach Memory — explicit, user-controlled memory centre.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Modal, View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  ActivityIndicator, Switch, Alert, TextInput,
+  ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { coachApi, describeApiError, memoryApi } from '../../utils/api';
-import { COLORS } from '../../theme/colors';
+import { COLORS, alpha } from '../../theme/colors';
+import { FONTS } from '../../theme/typography';
+import PressableScale from '../ui/PressableScale';
 
 interface MemoryData {
   known_preferences: {
@@ -29,6 +22,7 @@ interface MemoryData {
   injuries: { body_part: string; issue_type: string; severity: number }[];
   freeform_memories: string[];
 }
+type MemoryFact = { id: string; fact: string; category: string };
 
 function cap(s?: string | null): string {
   if (!s) return '';
@@ -39,8 +33,11 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [factsError, setFactsError] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [preferenceError, setPreferenceError] = useState<string | null>(null);
   const [data, setData] = useState<MemoryData | null>(null);
-  const [memoryFacts, setMemoryFacts] = useState<Array<{ id: string; fact: string; category: string }>>([]);
+  const [memoryFacts, setMemoryFacts] = useState<MemoryFact[]>([]);
   const [autoMemoryEnabled, setAutoMemoryEnabled] = useState(false);
   const [savingPreference, setSavingPreference] = useState(false);
   const [memoryDraft, setMemoryDraft] = useState('');
@@ -49,37 +46,62 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
   const load = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
+    setFactsError(null);
+    setSettingsError(null);
+    setPreferenceError(null);
     try {
-      const [coachResult, factsResult, settingsResult] = await Promise.all([
-        coachApi.getMemory(),
-        memoryApi.getAll().catch(() => ({ data: { facts: [] } })),
-        memoryApi.getSettings().catch(() => ({ data: { auto_memory_enabled: false } })),
+      const coachResult = await coachApi.getMemory();
+      setData(coachResult.data || null);
+      const [factsResult, settingsResult] = await Promise.allSettled([
+        memoryApi.getAll(),
+        memoryApi.getSettings(),
       ]);
-      setData(coachResult.data);
-      setMemoryFacts(Array.isArray(factsResult.data?.facts) ? factsResult.data.facts : []);
-      setAutoMemoryEnabled(Boolean(settingsResult.data?.auto_memory_enabled));
+      if (factsResult.status === 'fulfilled') {
+        setMemoryFacts(Array.isArray(factsResult.value.data?.facts) ? factsResult.value.data.facts : []);
+      } else {
+        setMemoryFacts([]);
+        setFactsError(describeApiError(factsResult.reason).message);
+      }
+      if (settingsResult.status === 'fulfilled') {
+        setAutoMemoryEnabled(Boolean(settingsResult.value.data?.auto_memory_enabled));
+      } else {
+        setAutoMemoryEnabled(false);
+        setSettingsError(describeApiError(settingsResult.reason).message);
+      }
     } catch (err: any) {
-      const { message } = describeApiError(err);
-      setErrorMsg(message);
+      setErrorMsg(describeApiError(err).message);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { if (visible) load(); }, [visible, load]);
+  useEffect(() => { if (visible) void load(); }, [visible, load]);
 
   const prefs = data?.known_preferences;
-  const hasAnyPrefs = !!(prefs && (prefs.goal || prefs.experience_level || prefs.workout_time_preference || prefs.food_preference || prefs.equipment?.length));
-  const memoryCount = memoryFacts.length;
+  const hasAnyPrefs = !!(prefs && (
+    prefs.goal || prefs.experience_level || prefs.workout_time_preference
+    || prefs.food_preference || prefs.equipment?.length
+  ));
 
   const updateAutoMemory = async (enabled: boolean) => {
-    if (savingPreference) return;
+    if (savingPreference || enabled === autoMemoryEnabled) return;
+    const previous = autoMemoryEnabled;
+    setAutoMemoryEnabled(enabled);
     setSavingPreference(true);
+    setPreferenceError(null);
+    setSettingsError(null);
     try {
       const result = await memoryApi.updateSettings(enabled);
       setAutoMemoryEnabled(Boolean(result.data?.auto_memory_enabled));
     } catch (err: any) {
-      Alert.alert('Could not update memory preference', describeApiError(err).message);
+      setAutoMemoryEnabled(previous);
+      const detail = err?.response?.data?.detail;
+      const message = typeof detail === 'string' ? detail : describeApiError(err).message;
+      setPreferenceError(
+        err?.response?.status === 503
+          ? message + ' Apply MIGRATION_v15_coach_memory_consent.sql in your Supabase SQL Editor, then try again.'
+          : message
+      );
     } finally {
       setSavingPreference(false);
     }
@@ -91,11 +113,11 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
     setSavingMemory(true);
     try {
       const result = await memoryApi.add(fact);
-      setMemoryFacts((current) => [
-        ...current,
-        { id: result.data.id, fact: result.data.fact, category: result.data.category || 'general' },
-      ]);
+      setMemoryFacts((current) => [...current, {
+        id: result.data.id, fact: result.data.fact, category: result.data.category || 'general',
+      }]);
       setMemoryDraft('');
+      setFactsError(null);
     } catch (err: any) {
       Alert.alert('Could not save memory', describeApiError(err).message);
     } finally {
@@ -103,11 +125,12 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
     }
   };
 
-  const confirmDeleteMemory = (fact: { id: string; fact: string }) => {
+  const confirmDeleteMemory = (fact: MemoryFact) => {
     Alert.alert('Forget this memory?', 'The Coach will no longer use this saved fact in future conversations.', [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Forget', style: 'destructive',
+        text: 'Forget',
+        style: 'destructive',
         onPress: () => {
           void memoryApi.delete(fact.id)
             .then(() => setMemoryFacts((current) => current.filter((item) => item.id !== fact.id)))
@@ -117,143 +140,145 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
     ]);
   };
 
+  const memoryStatusLabel = savingPreference ? 'SAVING' : autoMemoryEnabled ? 'ON' : 'OFF';
+
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.root}>
-        <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
-          <View style={{ width: 60 }} />
-          <Text style={styles.title}>Coach Memory</Text>
-          <TouchableOpacity onPress={onClose} style={{ width: 60, alignItems: 'flex-end' }}>
-            <Text style={styles.closeText}>Close</Text>
-          </TouchableOpacity>
+        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+          <View style={styles.headerMark}><Ionicons name="sparkles" size={17} color={COLORS.actionGradientStart} /></View>
+          <View style={styles.headerTitleWrap}>
+            <Text style={styles.title}>Coach memory</Text>
+            <Text style={styles.headerSubtitle}>Your facts. Your control.</Text>
+          </View>
+          <PressableScale onPress={onClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Close Coach memory">
+            <Ionicons name="close" size={19} color={COLORS.textSecondary} />
+          </PressableScale>
         </View>
 
         {loading ? (
-          <View style={styles.center}><ActivityIndicator color={COLORS.primaryGreen} /></View>
+          <View style={styles.center}>
+            <ActivityIndicator color={COLORS.actionGradientStart} size="large" />
+            <Text style={styles.stateText}>Loading what Coach remembers…</Text>
+          </View>
         ) : errorMsg ? (
           <View style={styles.center}>
             <Ionicons name="cloud-offline-outline" size={28} color={COLORS.textMuted} />
-            <Text style={styles.emptyText}>{errorMsg}</Text>
-            <TouchableOpacity style={styles.retryBtn} onPress={load}>
-              <Text style={styles.retryText}>Retry</Text>
-            </TouchableOpacity>
+            <Text style={styles.stateText}>{errorMsg}</Text>
+            <PressableScale style={styles.retryButton} onPress={() => void load()}>
+              <Text style={styles.retryText}>Try again</Text>
+            </PressableScale>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={styles.list}>
+          <ScrollView
+            contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, 12) + 28 }]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={styles.introCard}>
-              <Ionicons name="sparkles" size={20} color={COLORS.primaryGreen} />
-              <Text style={styles.introText}>
-                This is what your coach actually remembers about you — the same data it reads before every reply.
-              </Text>
+              <View style={styles.introIcon}><Ionicons name="brain-outline" size={20} color={COLORS.actionGradientStart} /></View>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={styles.introTitle}>A coach that remembers context.</Text>
+                <Text style={styles.introText}>These preferences and facts are the context Coach can use to make future training, recovery and nutrition advice more personal.</Text>
+              </View>
             </View>
 
-            <View style={styles.preferenceCard}>
-              <View style={{ flex: 1, paddingRight: 14 }}>
-                <Text style={styles.preferenceTitle}>Automatically remember useful facts</Text>
+            <Text style={styles.sectionLabel}>PERSONAL MEMORY</Text>
+            <PressableScale
+              style={[styles.preferenceCard, savingPreference && styles.preferenceDisabled]}
+              onPress={() => void updateAutoMemory(!autoMemoryEnabled)}
+              disabled={savingPreference}
+              accessibilityRole="switch"
+              accessibilityLabel="Automatically remember useful facts"
+              accessibilityState={{ checked: autoMemoryEnabled, disabled: savingPreference }}
+            >
+              <View style={styles.preferenceCopy}>
+                <View style={styles.preferenceTitleRow}>
+                  <Text style={styles.preferenceTitle}>Automatically remember useful facts</Text>
+                  <View style={[styles.statusPill, autoMemoryEnabled && styles.statusPillOn]}>
+                    <Text style={[styles.statusPillText, autoMemoryEnabled && styles.statusPillTextOn]}>{memoryStatusLabel}</Text>
+                  </View>
+                </View>
                 <Text style={styles.preferenceDescription}>
                   {autoMemoryEnabled
-                    ? 'On. The Coach may save durable preferences and training constraints from future conversations. You can delete saved facts below.'
-                    : 'Off by default. Turn this on only when you want the Coach to save durable preferences from future conversations.'}
+                    ? 'Coach can save durable preferences and training constraints from future conversations. You can review or delete them below.'
+                    : 'Off. Turn this on to let Coach retain useful preferences you share in conversation.'}
                 </Text>
+                {settingsError ? <Text style={styles.inlineError}>{settingsError}</Text> : null}
+                {preferenceError ? <Text style={styles.inlineError}>{preferenceError}</Text> : null}
               </View>
-              <Switch
-                value={autoMemoryEnabled}
-                onValueChange={updateAutoMemory}
-                disabled={savingPreference}
-                trackColor={{ false: COLORS.borderLight, true: COLORS.primaryGreen + '88' }}
-                thumbColor={autoMemoryEnabled ? COLORS.primaryGreen : COLORS.textMuted}
-                accessibilityLabel="Automatically remember useful facts"
-              />
-            </View>
+              <View style={[styles.toggleTrack, autoMemoryEnabled && styles.toggleTrackOn]}>
+                {savingPreference ? <ActivityIndicator size="small" color={COLORS.background} /> : (
+                  <View style={[styles.toggleThumb, autoMemoryEnabled && styles.toggleThumbOn]} />
+                )}
+              </View>
+            </PressableScale>
+            <Text style={styles.privacyNote}>You can switch this off or remove any saved fact at any time.</Text>
 
-            <SectionLabel text="WHAT YOUR COACH KNOWS" />
+            <Text style={styles.sectionLabel}>WHAT YOUR COACH KNOWS</Text>
             {hasAnyPrefs ? (
               <View style={styles.card}>
                 {!!prefs?.goal && <MemoryRow icon="flag-outline" label="Goal" value={cap(prefs.goal)} />}
                 {!!prefs?.experience_level && <MemoryRow icon="trending-up-outline" label="Experience" value={cap(prefs.experience_level)} />}
-                {!!prefs?.workout_time_preference && <MemoryRow icon="time-outline" label="Preferred Time" value={cap(prefs.workout_time_preference)} />}
+                {!!prefs?.workout_time_preference && <MemoryRow icon="time-outline" label="Preferred time" value={cap(prefs.workout_time_preference)} />}
                 {!!prefs?.food_preference && <MemoryRow icon="nutrition-outline" label="Diet" value={cap(prefs.food_preference)} />}
-                {!!prefs?.equipment?.length && (
-                  <MemoryRow icon="barbell-outline" label="Equipment" value={prefs.equipment.map(cap).join(', ')} last />
-                )}
+                {!!prefs?.equipment?.length && <MemoryRow icon="barbell-outline" label="Equipment" value={prefs.equipment.map(cap).join(', ')} last />}
               </View>
             ) : (
-              <View style={styles.card}>
-                <Text style={styles.emptyHint}>No preferences on file yet — complete your profile so the coach can personalize sessions.</Text>
-              </View>
+              <View style={styles.card}><Text style={styles.emptyHint}>No profile preferences yet. Add your goal, available equipment and preferred training time to personalise Coach.</Text></View>
             )}
 
-            <SectionLabel text="INJURY AWARENESS" />
+            <Text style={styles.sectionLabel}>INJURY AWARENESS</Text>
             {data?.injuries?.length ? (
               <View style={styles.card}>
                 {data.injuries.map((inj, i) => (
-                  <MemoryRow
-                    key={i}
-                    icon="shield-checkmark-outline"
-                    label={cap(inj.body_part)}
-                    value={`${cap(inj.issue_type)} · ${inj.severity}/10`}
+                  <MemoryRow key={i} icon="shield-checkmark-outline" label={cap(inj.body_part)}
+                    value={cap(inj.issue_type) + ' · ' + inj.severity + '/10'}
                     last={i === data.injuries.length - 1}
-                    valueColor={inj.severity >= 7 ? COLORS.recoveryLow : COLORS.recoveryMed}
-                  />
+                    valueColor={inj.severity >= 7 ? COLORS.recoveryLow : COLORS.recoveryMed} />
                 ))}
               </View>
             ) : (
-              <View style={styles.card}>
-                <Text style={styles.emptyHint}>No injuries are recorded. Add any current pain or training constraints before asking for a detailed exercise plan.</Text>
-              </View>
+              <View style={styles.card}><Text style={styles.emptyHint}>No injuries are recorded. Add current pain or exercise restrictions so Coach can take them into account.</Text></View>
             )}
 
-            <SectionLabel text="ADD A MEMORY" />
+            <Text style={styles.sectionLabel}>ADD A MEMORY</Text>
             <View style={styles.card}>
-              <TextInput
-                value={memoryDraft}
-                onChangeText={setMemoryDraft}
-                placeholder="Example: I prefer training in the evening."
-                placeholderTextColor={COLORS.textMuted}
-                maxLength={500}
-                multiline
-                textAlignVertical="top"
-                style={styles.memoryInput}
-                accessibilityLabel="Write a fact for your coach to remember"
-              />
-              <TouchableOpacity
-                onPress={saveManualMemory}
+              <TextInput value={memoryDraft} onChangeText={setMemoryDraft}
+                placeholder="Example: I prefer training after work."
+                placeholderTextColor={COLORS.textMuted} maxLength={500} multiline
+                textAlignVertical="top" style={styles.memoryInput}
+                accessibilityLabel="Write a fact for your coach to remember" />
+              <PressableScale onPress={() => void saveManualMemory()}
                 disabled={savingMemory || memoryDraft.trim().length < 3}
-                style={[styles.saveMemoryButton, (savingMemory || memoryDraft.trim().length < 3) && { opacity: 0.45 }]}
-                accessibilityRole="button"
-              >
+                style={styles.saveMemoryButton} accessibilityRole="button" accessibilityLabel="Save memory">
+                <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFillObject} />
+                {savingMemory ? <ActivityIndicator color={COLORS.background} /> : <Ionicons name="bookmark-outline" size={16} color={COLORS.background} />}
                 <Text style={styles.saveMemoryText}>{savingMemory ? 'Saving…' : 'Save memory'}</Text>
-              </TouchableOpacity>
+              </PressableScale>
             </View>
 
-            <SectionLabel text={`STORED MEMORIES (${memoryCount})`} />
-            {memoryCount > 0 ? (
+            <Text style={styles.sectionLabel}>STORED MEMORIES ({memoryFacts.length})</Text>
+            {factsError ? <Text style={styles.inlineError}>{factsError}</Text> : null}
+            {memoryFacts.length > 0 ? (
               <View style={styles.card}>
                 {memoryFacts.map((fact, i) => (
-                  <View key={fact.id} style={[styles.freeformRow, i === memoryCount - 1 && { borderBottomWidth: 0 }]}>
-                    <Ionicons name="bookmark-outline" size={13} color={COLORS.textMuted} style={{ marginTop: 2 }} />
-                    <View style={{ flex: 1 }}>
+                  <View key={fact.id} style={[styles.freeformRow, i === memoryFacts.length - 1 && styles.lastRow]}>
+                    <View style={styles.memoryBullet}><Ionicons name="bookmark" size={13} color={COLORS.actionGradientStart} /></View>
+                    <View style={styles.memoryCopy}>
                       <Text style={styles.freeformText}>{fact.fact}</Text>
                       <Text style={styles.memoryCategory}>{cap(fact.category)}</Text>
                     </View>
-                    <TouchableOpacity
-                      onPress={() => confirmDeleteMemory(fact)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Forget saved memory"
-                      hitSlop={10}
-                      style={styles.forgetButton}
-                    >
+                    <PressableScale onPress={() => confirmDeleteMemory(fact)}
+                      accessibilityRole="button" accessibilityLabel="Forget saved memory" style={styles.forgetButton}>
                       <Ionicons name="trash-outline" size={16} color={COLORS.recoveryLow} />
-                    </TouchableOpacity>
+                    </PressableScale>
                   </View>
                 ))}
               </View>
             ) : (
-              <View style={styles.card}>
-                <Text style={styles.emptyHint}>
-                  No saved facts yet. You can add a fact manually, or enable automatic memory above.
-                </Text>
-              </View>
+              <View style={styles.card}><Text style={styles.emptyHint}>No saved facts yet. Add one above, or enable automatic memory.</Text></View>
             )}
           </ScrollView>
         )}
@@ -262,17 +287,13 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
   );
 }
 
-function SectionLabel({ text }: { text: string }) {
-  return <Text style={styles.sectionLabel}>{text}</Text>;
-}
-
-function MemoryRow({
-  icon, label, value, last, valueColor,
-}: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; last?: boolean; valueColor?: string }) {
+function MemoryRow({ icon, label, value, last, valueColor }: {
+  icon: keyof typeof Ionicons.glyphMap; label: string; value: string; last?: boolean; valueColor?: string;
+}) {
   return (
-    <View style={[styles.row, last && { borderBottomWidth: 0 }]}>
+    <View style={[styles.row, last && styles.lastRow]}>
       <View style={styles.rowLeft}>
-        <Ionicons name={icon} size={14} color={COLORS.textMuted} />
+        <Ionicons name={icon} size={15} color={COLORS.textMuted} />
         <Text style={styles.rowLabel}>{label}</Text>
       </View>
       <Text style={[styles.rowValue, valueColor ? { color: valueColor } : null]}>{value}</Text>
@@ -282,63 +303,52 @@ function MemoryRow({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingBottom: 14, paddingHorizontal: 16,
-    borderBottomWidth: 1, borderBottomColor: COLORS.border,
-  },
-  title: { color: COLORS.text, fontSize: 16, fontWeight: '700' },
-  closeText: { color: COLORS.primaryGreen, fontSize: 14, fontWeight: '600' },
-
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 32 },
-  emptyText: { color: COLORS.textMuted, fontSize: 13, textAlign: 'center', lineHeight: 19 },
-  retryBtn: { marginTop: 6, backgroundColor: COLORS.cardElevated, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 9, borderWidth: 1, borderColor: COLORS.border },
-  retryText: { color: COLORS.primaryGreen, fontSize: 13, fontWeight: '700' },
-
-  list: { padding: 16, paddingBottom: 40 },
-
-  introCard: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    backgroundColor: COLORS.primaryGreen + '12', borderRadius: 12,
-    borderWidth: 1, borderColor: COLORS.primaryGreen + '30',
-    padding: 14, marginBottom: 20,
-  },
-  introText: { flex: 1, color: COLORS.textSecondary, fontSize: 12.5, lineHeight: 18 },
-  preferenceCard: {
-    flexDirection: 'row', alignItems: 'center',
-    padding: 14, marginBottom: 20, borderRadius: 12,
-    backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border,
-  },
-  preferenceTitle: { color: COLORS.text, fontSize: 13, fontWeight: '700', marginBottom: 5 },
-  preferenceDescription: { color: COLORS.textMuted, fontSize: 11.5, lineHeight: 17 },
-
-  sectionLabel: { color: COLORS.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 1.3, marginBottom: 8, marginTop: 4 },
-
-  card: {
-    backgroundColor: COLORS.cardElevated, borderRadius: 12,
-    borderWidth: 1, borderColor: COLORS.border,
-    padding: 4, marginBottom: 20,
-  },
-  emptyHint: { color: COLORS.textMuted, fontSize: 12.5, lineHeight: 18, padding: 12 },
-
-  row: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 12, paddingVertical: 11,
-    borderBottomWidth: 1, borderBottomColor: COLORS.border,
-  },
-  rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rowLabel: { color: COLORS.textSecondary, fontSize: 13 },
-  rowValue: { color: COLORS.text, fontSize: 13, fontWeight: '600', maxWidth: '55%', textAlign: 'right' },
-
-  freeformRow: {
-    flexDirection: 'row', gap: 8, alignItems: 'flex-start',
-    paddingHorizontal: 12, paddingVertical: 10,
-    borderBottomWidth: 1, borderBottomColor: COLORS.border,
-  },
-  freeformText: { flex: 1, color: COLORS.textSecondary, fontSize: 12.5, lineHeight: 18 },
-  memoryCategory: { color: COLORS.textMuted, fontSize: 10, marginTop: 4 },
-  memoryInput: { minHeight: 76, color: COLORS.text, fontSize: 13, lineHeight: 19, paddingHorizontal: 10, paddingVertical: 9 },
-  saveMemoryButton: { alignSelf: 'flex-end', backgroundColor: COLORS.primaryGreen, borderRadius: 9, paddingHorizontal: 14, paddingVertical: 9, marginHorizontal: 8, marginBottom: 8 },
-  saveMemoryText: { color: COLORS.background, fontSize: 12, fontWeight: '700' },
-  forgetButton: { padding: 6, marginLeft: 4 },
+  header: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingBottom: 13, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  headerMark: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.actionGradientStart, 0.10), borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.20) },
+  headerTitleWrap: { flex: 1, gap: 2 },
+  title: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 24 },
+  headerSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 10 },
+  closeButton: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 28 },
+  stateText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, textAlign: 'center', lineHeight: 18 },
+  retryButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderRadius: 13, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border },
+  retryText: { color: COLORS.actionGradientStart, fontFamily: FONTS.bold, fontSize: 12 },
+  list: { padding: 18 },
+  introCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16, marginBottom: 22, borderRadius: 20, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.borderLight },
+  introIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.actionGradientStart, 0.10) },
+  introTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 14 },
+  introText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
+  sectionLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.4, marginBottom: 9, marginTop: 3 },
+  preferenceCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginBottom: 8, borderRadius: 19, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.borderLight },
+  preferenceDisabled: { opacity: 0.75 },
+  preferenceCopy: { flex: 1, minWidth: 0, gap: 7 },
+  preferenceTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
+  preferenceTitle: { flex: 1, minWidth: 140, color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 13, lineHeight: 18 },
+  preferenceDescription: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: alpha(COLORS.textMuted, 0.12) },
+  statusPillOn: { backgroundColor: alpha(COLORS.actionGradientStart, 0.14) },
+  statusPillText: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.8 },
+  statusPillTextOn: { color: COLORS.actionGradientStart },
+  toggleTrack: { width: 50, height: 30, borderRadius: 999, backgroundColor: COLORS.borderLight, padding: 4, justifyContent: 'center', alignItems: 'flex-start' },
+  toggleTrackOn: { backgroundColor: alpha(COLORS.actionGradientStart, 0.35), alignItems: 'flex-end' },
+  toggleThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: COLORS.textSecondary },
+  toggleThumbOn: { backgroundColor: COLORS.actionGradientStart },
+  inlineError: { color: COLORS.recoveryLow, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 15, marginTop: 6 },
+  privacyNote: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15, marginBottom: 20, marginLeft: 2 },
+  card: { backgroundColor: COLORS.card, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border, padding: 5, marginBottom: 18 },
+  emptyHint: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17, padding: 13 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  lastRow: { borderBottomWidth: 0 },
+  rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1, minWidth: 0 },
+  rowLabel: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 12 },
+  rowValue: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, maxWidth: '58%', textAlign: 'right' },
+  memoryInput: { minHeight: 92, marginHorizontal: 8, marginTop: 8, color: COLORS.text, fontFamily: FONTS.regular, fontSize: 13, lineHeight: 19, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: COLORS.inputBg, borderRadius: 13, borderWidth: 1, borderColor: COLORS.border, textAlignVertical: 'top' },
+  saveMemoryButton: { minHeight: 46, marginHorizontal: 8, marginTop: 10, marginBottom: 8, borderRadius: 13, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  saveMemoryText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 12 },
+  freeformRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  memoryBullet: { width: 25, height: 25, borderRadius: 9, backgroundColor: alpha(COLORS.actionGradientStart, 0.09), alignItems: 'center', justifyContent: 'center' },
+  memoryCopy: { flex: 1, minWidth: 0, gap: 4 },
+  freeformText: { color: COLORS.text, fontFamily: FONTS.medium, fontSize: 12, lineHeight: 18 },
+  memoryCategory: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7 },
+  forgetButton: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.recoveryLow, 0.08) },
 });
