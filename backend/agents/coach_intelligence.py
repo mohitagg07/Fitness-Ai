@@ -27,9 +27,11 @@ ACUTE_SAFETY_PHRASES = (
 )
 
 PAIN_TERMS = (
-    "pain", "ache", "aching", "sore", "soreness", "hurt", "hurts",
-    "discomfort", "injury", "injured", "strain", "swollen",
+    "pain", "ache", "aching", "hurt", "hurts", "discomfort",
+    "injury", "injured", "strain", "swollen",
 )
+
+RECOVERY_SOreness_TERMS = ("sore", "soreness", "doms", "muscle soreness")
 
 BODY_PART_TERMS = (
     "shoulder", "knee", "back", "lower back", "upper back", "neck",
@@ -89,7 +91,7 @@ RESPONSE_TYPE_HINTS = {
 
 
 def _normalise(text: str) -> str:
-    return re.sub(r"\\s+", " ", str(text or "").lower()).strip()
+    return re.sub(r"\s+", " ", str(text or "").lower()).strip()
 
 
 def _has_any(text: str, phrases: tuple[str, ...] | list[str]) -> bool:
@@ -99,8 +101,8 @@ def _has_any(text: str, phrases: tuple[str, ...] | list[str]) -> bool:
 def _looks_like_completed_set(text: str) -> bool:
     """Recognise reported performance, not questions or future prescriptions."""
     has_metric = bool(
-        re.search(r"\\b\\d+(?:\\.\\d+)?\\s*(?:kg|kgs|lb|lbs)\\b", text)
-        and re.search(r"\\b\\d+\\s*(?:reps?|sets?|x|rpe)\\b|[x×]\\s*\\d+", text)
+        re.search(r"\b\d+(?:\.\d+)?\s*(?:kg|kgs|lb|lbs)\b", text)
+        and re.search(r"\b\d+\s*(?:reps?|sets?|x|rpe)\b|[x×]\s*\d+", text)
     )
     if not has_metric:
         return False
@@ -123,6 +125,8 @@ def _detect_tags(text: str, is_set_log: bool) -> list[str]:
     injury = _has_any(text, PAIN_TERMS)
     if injury:
         tags.append("injury")
+    elif _has_any(text, RECOVERY_SOreness_TERMS):
+        tags.append("recovery")
     if is_set_log:
         tags.append("set_log")
     if _has_any(text, (
