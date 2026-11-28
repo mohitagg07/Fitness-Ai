@@ -149,11 +149,13 @@ def _detect_tags(text: str, is_set_log: bool) -> list[str]:
     if _has_any(text, (
         "workout plan", "training plan", "build me a workout", "make me a workout",
         "today's workout", "todays workout", "workout for today", "training routine",
-        "workout routine", "training split", "program for me", "plan my week",
-        "adjust my week", "what should i train", "restart my routine",
-        "start training again", "build my week", "make my week",
+        "workout routine", "training split", "weekly program", "program for me",
+        "plan my week", "adjust my week", "what should i train",
+        "restart my routine", "start training again", "build my week", "make my week",
         "workout today", "what's my workout", "whats my workout",
-        "what is my workout",
+        "what is my workout", "what is on my plan", "what's on my plan",
+        "what does my plan say", "my scheduled workout", "what is planned today",
+        "today's plan", "todays plan", "what's my split", "what is my split",
     )):
         tags.append("workout_plan")
     elif _has_any(text, ("workout", "routine", "training split", "program")) and _has_any(
@@ -171,6 +173,8 @@ def _detect_tags(text: str, is_set_log: bool) -> list[str]:
         "nutrition", "protein", "calorie", "calories", "macros",
         "food log", "meal log", "what did i eat", "how much did i eat",
         "i ate ", "i had ", "i drank ", "logged my meal",
+        "log breakfast", "log lunch", "log dinner", "log snack",
+        "add to my food log", "record my meal", "log my meal",
     )):
         tags.append("nutrition_review")
 
@@ -212,7 +216,9 @@ def _detect_tags(text: str, is_set_log: bool) -> list[str]:
 
     if _has_any(text, (
         "progress", "plateau", "personal record", "pr", "strength",
-        "muscle growth", "muscle gain", "getting stronger", "not growing",
+        "muscle growth", "muscle gain", "gaining muscle", "not gaining muscle",
+        "not building muscle", "getting stronger", "not getting stronger",
+        "isn't growing", "is not growing", "not growing", "strength is stuck",
         "last workout", "last session", "recent workouts", "recent sessions",
         "training history", "what did i train", "what have i trained",
         "what did i do last week", "how many workouts", "weekly training",
