@@ -223,3 +223,87 @@ def test_workout_prescription_retains_warmup_and_cooldown_notes(monkeypatch):
 
     assert prescription["warmup_notes"].startswith("5 minutes")
     assert prescription["cooldown_notes"].startswith("Gentle chest")
+
+
+
+def test_approval_revalidation_rejects_equipment_removed_after_draft_creation():
+    from fastapi import HTTPException
+    from api.routes.training_plans import _revalidate_saved_plan_constraints
+
+    snapshot = {
+        "schedule": {"mon": "push"},
+        "workouts_by_day": {"mon": _workout("push").model_dump()},
+    }
+
+    with pytest.raises(HTTPException) as error:
+        _revalidate_saved_plan_constraints(snapshot, ["dumbbell"], [])
+
+    assert error.value.status_code == 422
+    assert "requires equipment" in error.value.detail
+
+
+def test_approval_revalidation_rejects_new_injury_restriction():
+    from fastapi import HTTPException
+    from api.routes.training_plans import _revalidate_saved_plan_constraints
+
+    snapshot = {
+        "schedule": {"mon": "push"},
+        "workouts_by_day": {"mon": _workout("push").model_dump()},
+    }
+    current_injuries = [{
+        "body_part": "left_shoulder",
+        "severity": 8,
+        "doctor_restriction": True,
+    }]
+
+    with pytest.raises(HTTPException) as error:
+        _revalidate_saved_plan_constraints(
+            snapshot,
+            ["barbell", "bench"],
+            current_injuries,
+        )
+
+    assert error.value.status_code == 409
+    assert "injury restriction" in error.value.detail
+
+
+def test_approval_revalidation_accepts_unchanged_current_constraints():
+    from api.routes.training_plans import _revalidate_saved_plan_constraints
+
+    snapshot = {
+        "schedule": {"mon": "push", "tue": "rest"},
+        "workouts_by_day": {"mon": _workout("push").model_dump()},
+    }
+
+    _revalidate_saved_plan_constraints(snapshot, ["barbell", "bench"], [])
+
+
+def test_approval_revalidation_preserves_legacy_single_workout_plan():
+    from api.routes.training_plans import _revalidate_saved_plan_constraints
+
+    snapshot = {
+        "schedule": {"mon": "push", "wed": "push", "fri": "rest"},
+        "workout": _workout("push").model_dump(),
+    }
+
+    _revalidate_saved_plan_constraints(snapshot, ["barbell", "bench"], [])
+
+
+def test_approval_revalidation_rejects_legacy_mixed_workout_types():
+    from fastapi import HTTPException
+    from api.routes.training_plans import _revalidate_saved_plan_constraints
+
+    snapshot = {
+        "schedule": {"mon": "push", "wed": "pull"},
+        "workout": _workout("push").model_dump(),
+    }
+
+    with pytest.raises(HTTPException) as error:
+        _revalidate_saved_plan_constraints(
+            snapshot,
+            ["barbell", "bench", "cable"],
+            [],
+        )
+
+    assert error.value.status_code == 409
+    assert "multiple workout types" in error.value.detail
