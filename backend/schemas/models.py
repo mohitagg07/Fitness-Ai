@@ -432,6 +432,8 @@ class StructuredDecision(BaseModel):
     workout_type: Optional[str] = None
     nutrition_today: Optional[NutritionSnapshot] = None
     meal_plan: List[dict] = Field(default_factory=list, max_length=8)
+    nutrition_data_unavailable: bool = False
+    meal_plan_unavailable: bool = False
     trend: Optional[Literal["up", "down", "stable"]] = None
     trend_label: Optional[str] = Field(default=None, max_length=180)
     days: List[WeeklyDay] = Field(default_factory=list, max_length=7)
