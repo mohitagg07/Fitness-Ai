@@ -32,10 +32,11 @@ import { FONTS } from '../../theme/typography';
 import { RADIUS } from '../../theme/spacing';
 import ProfileAvatar from '../shared/ProfileAvatar';
 import Logo from '../shared/Logo';
+
+const ExerciseMuscleScene = React.lazy(() => import('./ExerciseMuscleScene'));
 import AmbientGlow from '../shared/AmbientGlow';
 
 import CoachMemoryModal from './CoachMemoryModal';
-const CoachOrbScene = React.lazy(() => import('./CoachOrbScene'));
 import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -854,7 +855,7 @@ export default function CoachScreen() {
   // same summary endpoint the Dashboard uses, so the two screens never
   // disagree about "how am I today". No fabricated Sleep/Readiness rings
   // here since the backend doesn't return those as distinct scores.
-  const [brief, setBrief] = useState<{ recoveryScore: number; cnsFatigue: number; message: string } | null>(null);
+  const [brief, setBrief] = useState<{ recoveryScore: number | null; cnsFatigue: number | null; message: string } | null>(null);
   const [todaysPrescription, setTodaysPrescription] = useState<any | null>(null);
   const [trainingPlanLoaded, setTrainingPlanLoaded] = useState(false);
   const [savingCoachDraft, setSavingCoachDraft] = useState(false);
@@ -920,8 +921,14 @@ export default function CoachScreen() {
   useEffect(() => {
     if (!missionSummary) return;
     setBrief({
-      recoveryScore: missionSummary.recovery?.score_pct ?? (missionSummary.recovery?.score ?? 0) * 10,
-      cnsFatigue: (missionSummary.cns_fatigue ?? 0) * 10,
+      recoveryScore: missionSummary.recovery?.score_pct != null
+        ? missionSummary.recovery.score_pct
+        : missionSummary.recovery?.score != null
+          ? missionSummary.recovery.score * 10
+          : null,
+      cnsFatigue: missionSummary.cns_fatigue != null
+        ? missionSummary.cns_fatigue * 10
+        : null,
       message: missionSummary.recovery?.message || "Recovery data will show up here once you've logged a session.",
     });
   }, [missionSummary]);
@@ -1208,15 +1215,10 @@ export default function CoachScreen() {
       {/* Header */}
       <View style={[S.header, { paddingTop: insets.top + 12 }]}>
         <View style={S.headerTopRow}>
-          <Logo size="sm" />
+          <Logo size="md" />
           <View style={S.headerTitleCol}>
-            <View style={S.headerTitleRow}>
-              <Text style={S.headerTitle}>Coach</Text>
-              <View style={S.proBadge}>
-                <Text style={S.proBadgeText}>VYRN INTELLIGENCE</Text>
-              </View>
-            </View>
-            <Text style={S.headerSub}>Your training, in context</Text>
+            <Text style={S.headerTitle}>Coach</Text>
+            <Text style={S.headerSub}>Training · technique · recovery</Text>
           </View>
           <View style={S.headerIcons}>
             <ProfileAvatar size={36} onPress={() => router.push('/(tabs)/profile')} />
@@ -1236,23 +1238,16 @@ export default function CoachScreen() {
             <Ionicons name="pulse-outline" size={14} color={COLORS.recoveryHigh} />
             <Text style={S.briefContextTitle}>TODAY'S CONTEXT</Text>
             <View style={S.briefDividerVertical} />
-            <Text style={S.briefMetricInline}>Recovery <Text style={{ color: recoveryColor(brief.recoveryScore) }}>{Math.round(brief.recoveryScore)}</Text></Text>
+            <Text style={S.briefMetricInline}>Recovery <Text style={{ color: brief.recoveryScore == null ? COLORS.textMuted : recoveryColor(brief.recoveryScore) }}>{brief.recoveryScore == null ? '—' : Math.round(brief.recoveryScore)}</Text></Text>
             <View style={S.briefDividerVertical} />
-            <Text style={S.briefMetricInline}>CNS load <Text style={{ color: brief.cnsFatigue <= 30 ? COLORS.recoveryHigh : brief.cnsFatigue <= 60 ? COLORS.recoveryMed : COLORS.recoveryLow }}>{Math.round(brief.cnsFatigue)}</Text></Text>
+            <Text style={S.briefMetricInline}>CNS load <Text style={{ color: brief.cnsFatigue == null ? COLORS.textMuted : brief.cnsFatigue <= 30 ? COLORS.recoveryHigh : brief.cnsFatigue <= 60 ? COLORS.recoveryMed : COLORS.recoveryLow }}>{brief.cnsFatigue == null ? '—' : Math.round(brief.cnsFatigue)}</Text></Text>
           </View>
         )}
         <View style={S.dailyBriefCard}>
-          <LinearGradient
-            pointerEvents="none"
-            colors={[alpha(COLORS.coachPurple, 0.30), alpha(COLORS.coachCyan, 0.11), alpha(COLORS.coachDeep, 0.02)]}
-            start={{ x: 0.0, y: 0.0 }}
-            end={{ x: 1.0, y: 1.0 }}
-            style={StyleSheet.absoluteFillObject}
-          />
           <View style={S.dailyBriefTop}>
             <View style={S.dailyBriefEyebrowRow}>
               <View style={S.dailyBriefLiveDot} />
-              <Text style={S.dailyBriefEyebrow}>YOUR COACH · DAILY BRIEF</Text>
+              <Text style={S.dailyBriefEyebrow}>TODAY'S SESSION</Text>
             </View>
             <Text style={S.dailyBriefStatus}>
               {missionSummary?.recovery?.action === 'pain_review'
@@ -1262,93 +1257,32 @@ export default function CoachScreen() {
                   : trainingWindowStatus((missionSummary as any)?.training_time)}
             </Text>
           </View>
-          <View style={S.dailyBriefHeroRow}>
-            <View style={S.dailyBriefHeroCopy}>
-              <Text style={S.dailyBriefTitle}>
-                {(missionSummary as any)?.mission
-                  || (missionSummary as any)?.workout_today?.type?.replace(/_/g, ' ')?.replace(/\b\w/g, (m: string) => m.toUpperCase())
-                  || 'Your training direction'}
-              </Text>
-              <Text style={S.dailyBriefMessage} numberOfLines={3}>
-                {(missionSummary as any)?.proactive_brief?.coach_message
-                  || (missionSummary as any)?.proactive_brief?.todays_focus
-                  || (missionSummary as any)?.workout_today?.message
-                  || 'Your coach will update this briefing when your training and recovery data is available.'}
-              </Text>
-            </View>
-            <View style={S.dailyBriefOrbWrap}>
-              <Suspense fallback={<View style={S.dailyBriefOrbFallback}><ActivityIndicator color={COLORS.coachLavender} /></View>}>
-                <CoachOrbScene size={chatHistory.length === 0 ? 118 : 88} />
-              </Suspense>
-            </View>
-          </View>
-          {(missionSummary as any)?.workout_today?.rescheduled ? (
-            <View style={S.dailyBriefScheduleNotice}>
-              <Ionicons name="calendar-outline" size={14} color={COLORS.recoveryMed} />
-              <Text style={S.dailyBriefScheduleNoticeText}>
-                This recommendation accounts for a missed session. Your approved weekly schedule has not been changed; any adjustment still needs your approval.
-              </Text>
-            </View>
-          ) : null}
-          {(missionSummary as any)?.proactive_brief?.why_summary ? (
-            <View style={S.dailyBriefWhy}>
-              <Text style={S.dailyBriefWhyLabel}>WHY THIS RECOMMENDATION</Text>
-              <Text style={S.dailyBriefWhyText}>{(missionSummary as any).proactive_brief.why_summary}</Text>
-            </View>
-          ) : null}
 
-          <View style={S.dailyBriefSchedule}>
-            <View style={S.dailyBriefScheduleIcon}>
-              <Ionicons name="time-outline" size={16} color={COLORS.primaryGreen} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={S.dailyBriefScheduleLabel}>
-                {(missionSummary as any)?.training_time?.source === 'training_history'
-                  ? 'USUAL START TIME'
-                  : 'PREFERRED TRAINING WINDOW'}
-              </Text>
-              <Text style={S.dailyBriefScheduleTime}>
-                {(missionSummary as any)?.training_time?.display_label || 'Not set in your profile'}
-              </Text>
-              <Text style={S.dailyBriefScheduleNote}>
-                {(missionSummary as any)?.training_time?.display_label
-                  ? (missionSummary as any)?.training_time?.note
-                    || 'A suggested window based on your profile preference, not a booked appointment.'
-                  : 'Choose morning, afternoon or evening in your profile to personalise timing.'}
-              </Text>
-              {!(missionSummary as any)?.training_time?.display_label ? (
-                <PressableScale
-                  style={S.dailyBriefSetTime}
-                  onPress={() => router.push('/(tabs)/profile')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Set preferred training time in Profile"
-                >
-                  <Text style={S.dailyBriefSetTimeText}>Set training window</Text>
-                  <Ionicons name="arrow-forward" size={13} color={COLORS.primaryGreen} />
-                </PressableScale>
-              ) : null}
-            </View>
-          </View>
+          <Text style={S.dailyBriefTitle}>
+            {(missionSummary as any)?.recovery?.action === 'pain_review'
+              ? 'Review before training.'
+              : (missionSummary as any)?.recovery?.action === 'rest'
+                ? 'Make room to recover.'
+                : (missionSummary as any)?.workout_today?.type
+                  ? String((missionSummary as any).workout_today.type).replace(/[_-]+/g, ' ').replace(/\b\w/g, (m: string) => m.toUpperCase())
+                  : 'Your next session'}
+          </Text>
+          <Text style={S.dailyBriefMessage} numberOfLines={2}>
+            {(missionSummary as any)?.proactive_brief?.todays_focus
+              || (missionSummary as any)?.proactive_brief?.coach_message
+              || (missionSummary as any)?.workout_today?.message
+              || 'Ask me to shape a session around your training history, equipment and time.'}
+          </Text>
 
-          {Array.isArray(todaysPrescription?.exercises) && todaysPrescription.exercises.length > 0 ? (
-            <View style={S.dailyBriefExercises}>
-              <Text style={S.dailyBriefExercisesTitle}>TODAY'S PRESCRIBED SESSION</Text>
-              {todaysPrescription.exercises.slice(0, 3).map((exercise: any, index: number) => (
-                <View key={exercise.exercise_id || exercise.name || index} style={S.dailyBriefExerciseRow}>
-                  <View style={S.dailyBriefExerciseIndex}><Text style={S.dailyBriefExerciseIndexText}>{String(index + 1).padStart(2, '0')}</Text></View>
-                  <Text style={S.dailyBriefExerciseName} numberOfLines={1}>{exercise.name}</Text>
-                  <Text style={S.dailyBriefExerciseTarget}>{exercise.sets} × {exercise.reps}</Text>
-                </View>
-              ))}
-              {todaysPrescription.exercises.length > 3 ? (
-                <Text style={S.dailyBriefMoreExercises}>+ {todaysPrescription.exercises.length - 3} more movements in your session</Text>
-              ) : null}
-            </View>
-          ) : trainingPlanLoaded && missionSummary?.workout_today?.type && missionSummary.workout_today.type !== 'rest' ? (
-            <Text style={S.dailyBriefPlanNote}>Your training day is set. Open Train to review the active prescription or prepare a session.</Text>
-          ) : null}
-
-          <View style={S.dailyBriefActions}>
+          <View style={S.dailyBriefFooter}>
+            <Text style={S.dailyBriefScheduleNote} numberOfLines={1}>
+              {Array.isArray(todaysPrescription?.exercises) && todaysPrescription.exercises.length > 0
+                ? `${todaysPrescription.exercises.length} movements`
+                : (missionSummary as any)?.training_time?.display_label || 'Training time not set'}
+              {(missionSummary as any)?.training_time?.display_label && Array.isArray(todaysPrescription?.exercises) && todaysPrescription.exercises.length > 0
+                ? ` · ${(missionSummary as any).training_time.display_label}`
+                : ''}
+            </Text>
             <PressableScale
               style={S.dailyBriefPrimary}
               onPress={() => {
@@ -1368,34 +1302,12 @@ export default function CoachScreen() {
                   : activeSession ? 'Continue current workout' : 'Review today’s training session'
               }
             >
-              <LinearGradient
-                colors={[COLORS.coachCyan, COLORS.primaryGreen]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFillObject}
-              />
-              <Ionicons
-                name={missionSummary?.recovery?.action === 'pain_review'
-                  ? 'shield-checkmark-outline'
-                  : activeSession ? 'play' : 'barbell-outline'}
-                size={15}
-                color={COLORS.background}
-              />
               <Text style={S.dailyBriefPrimaryText}>
                 {missionSummary?.recovery?.action === 'pain_review'
                   ? 'Read guidance'
                   : activeSession ? 'Continue session' : 'Review in Train'}
               </Text>
               <Ionicons name="arrow-forward" size={14} color={COLORS.background} />
-            </PressableScale>
-            <PressableScale
-              style={S.dailyBriefSecondary}
-              onPress={openNutritionFromCoach}
-              accessibilityRole="button"
-              accessibilityLabel="Open nutrition and log food"
-            >
-              <Ionicons name="nutrition-outline" size={15} color={COLORS.text} />
-              <Text style={S.dailyBriefSecondaryText}>Food</Text>
             </PressableScale>
           </View>
         </View>
