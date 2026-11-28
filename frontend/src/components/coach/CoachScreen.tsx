@@ -705,6 +705,9 @@ const CoachMessage = React.memo(function CoachMessage({
   const checkedData = Array.isArray(sd?.agent_activity?.tools_used)
     ? sd.agent_activity.tools_used.map((name: string) => toolLabels[name]).filter(Boolean)
     : [];
+  const unavailableData = Array.isArray(sd?.agent_activity?.tools_unavailable)
+    ? sd.agent_activity.tools_unavailable.map((name: string) => toolLabels[name]).filter(Boolean)
+    : [];
 
   const renderCard = () => {
     if (!sd) return null;
@@ -723,17 +726,36 @@ const CoachMessage = React.memo(function CoachMessage({
   return (
     <>
       {coachText ? <Text style={S.messageText}>{coachText}</Text> : null}
-      {checkedData.length > 0 && (
+      {(checkedData.length > 0 || unavailableData.length > 0) && (
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 8, marginBottom: 4 }}>
-          <Ionicons name="checkmark-circle-outline" size={12} color={COLORS.primaryGreen} />
-          <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.semibold, fontSize: 9, letterSpacing: 0.8 }}>DATA CHECKED</Text>
-          <Text style={{ color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10 }}>{checkedData.join(' · ')}</Text>
+          <Ionicons
+            name={unavailableData.length > 0 ? 'alert-circle-outline' : 'checkmark-circle-outline'}
+            size={12}
+            color={unavailableData.length > 0 ? COLORS.recoveryMed : COLORS.primaryGreen}
+          />
+          <Text style={{ color: unavailableData.length > 0 ? COLORS.recoveryMed : COLORS.textMuted, fontFamily: FONTS.semibold, fontSize: 9, letterSpacing: 0.8 }}>
+            {checkedData.length > 0 && unavailableData.length > 0
+              ? 'PARTIAL DATA CHECK'
+              : checkedData.length > 0
+                ? 'DATA CHECKED'
+                : 'DATA UNAVAILABLE'}
+          </Text>
+          {checkedData.length > 0 && (
+            <Text style={{ color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10 }}>
+              {checkedData.join(' · ')}
+            </Text>
+          )}
+          {unavailableData.length > 0 && (
+            <Text style={{ color: COLORS.recoveryMed, fontFamily: FONTS.regular, fontSize: 10 }}>
+              {unavailableData.map((name: string) => `${name} unavailable`).join(' · ')}
+            </Text>
+          )}
         </View>
       )}
       {renderCard()}
       {Array.isArray(sd?.knowledge_sources) && sd.knowledge_sources.length > 0 && (
         <View style={S.sourcesBlock}>
-          <Text style={S.sourcesLabel}>EVIDENCE USED</Text>
+          <Text style={S.sourcesLabel}>SOURCE MATERIAL RETRIEVED</Text>
           {sd.knowledge_sources.slice(0, 4).map((source: any, index: number) => (
             <PressableScale
               key={String(source.url || index)}
