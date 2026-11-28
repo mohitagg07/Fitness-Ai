@@ -382,3 +382,56 @@ def test_memory_write_fails_closed_when_durable_table_is_missing(monkeypatch):
     )
 
     assert result is None
+
+
+def test_readiness_question_reads_recovery_and_recent_training():
+    result = classify_coach_intent("Can I train today?")
+    assert result["primary_intent"] == "recovery"
+    assert result["required_tools"] == [
+        "get_recovery_checkins",
+        "get_recent_workouts",
+    ]
+
+
+def test_training_history_question_reads_recent_sessions():
+    result = classify_coach_intent("What did I train last week?")
+    assert result["primary_intent"] == "training_progress"
+    assert "get_recent_workouts" in result["required_tools"]
+
+
+def test_motivation_and_consistency_question_uses_training_context():
+    result = classify_coach_intent("I don't feel like training today")
+    assert result["primary_intent"] == "consistency"
+    assert "get_recent_workouts" in result["required_tools"]
+
+
+def test_home_with_barbell_is_a_session_only_constraint():
+    result = classify_coach_intent("Build a workout at home with a barbell")
+    assert result["required_follow_up"] is None
+    assert result["session_constraints"] == {
+        "gym_or_home": "home",
+        "equipment": ["barbell"],
+        "confirmed_for_session": True,
+    }
+
+
+def test_plain_gym_answer_asks_for_equipment_instead_of_assuming_full_gym():
+    original = classify_coach_intent("Build me a workout")
+    prior = [{
+        "role": "assistant",
+        "content": original["required_follow_up"]["question"],
+        "metadata": {
+            "coach_intelligence": original,
+            "structured_decision": {
+                "follow_up_question": original["required_follow_up"]["question"],
+                "question_key": "training_setup",
+            },
+        },
+    }]
+
+    result = classify_coach_intent("Gym", {}, prior_messages=prior)
+
+    assert result["continuation"] is True
+    assert result["required_follow_up"]["key"] == "available_equipment"
+    assert result["required_follow_up"]["question"] == "Which equipment can you use at that gym?"
+    assert result["session_constraints"]["confirmed_for_session"] is False
