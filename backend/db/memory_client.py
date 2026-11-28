@@ -251,6 +251,24 @@ def _migrate_legacy_memories(sb, user_id: str) -> None:
         logger.warning("Legacy Coach memory import incomplete for user %s (%s)", user_id, type(exc).__name__)
 
 
+def get_memory_storage_status() -> dict:
+    """Expose whether durable Supabase memory storage is ready."""
+    try:
+        from db.supabase_client import get_supabase
+
+        get_supabase().table("coach_memories").select("id").limit(1).execute()
+        return {"status": "durable", "migration_required": False}
+    except Exception as exc:
+        if _is_missing_memory_table(exc):
+            return {
+                "status": "migration_required",
+                "migration_required": True,
+                "migration_file": "MIGRATION_v16_coach_memories_supabase.sql",
+            }
+        logger.warning("Coach memory storage status unavailable (%s)", type(exc).__name__)
+        return {"status": "unavailable", "migration_required": False}
+
+
 def remember(
     user_id: str,
     fact: str,
@@ -296,27 +314,12 @@ def remember(
         return str(result.data[0]["id"]) if result.data else None
     except Exception as exc:
         if _is_missing_memory_table(exc):
-            # Backwards-compatible fallback only while v16 is unapplied.
-            # Render Free storage is ephemeral; this path is intentionally
-            # logged as temporary and must not be mistaken for durable memory.
             logger.error(
-                "Supabase coach_memories table is missing. Applying "
-                "MIGRATION_v16_coach_memories_supabase.sql is required for "
-                "durable memory. Using temporary Chroma fallback for user %s.",
-                user_id,
+                "Supabase coach_memories table is missing. Apply "
+                "MIGRATION_v16_coach_memories_supabase.sql before accepting new "
+                "Coach memories. Refusing to claim a temporary local write was saved."
             )
-            try:
-                collection = get_memory_collection()
-                fact_id = str(uuid.uuid4())
-                collection.add(
-                    ids=[fact_id],
-                    documents=[clean_fact],
-                    metadatas=[{"user_id": user_id, "category": category}],
-                )
-                return fact_id
-            except Exception as legacy_exc:
-                logger.error("Temporary Coach memory fallback failed (%s)", type(legacy_exc).__name__)
-                return None
+            return None
         logger.warning("Failed to persist Coach memory for user %s (%s)", user_id, type(exc).__name__)
         return None
 
