@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Modal,
   RefreshControl,
   ScrollView,
-  ImageBackground,
   StyleSheet,
   Text,
   View,
@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '../../store';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useMissionSummary, useRefreshDashboard } from '../../hooks/useDashboardQueries';
 import { describeApiError, notificationsApi, recoveryApi } from '../../utils/api';
 import { COLORS, alpha, recoveryColor } from '../../theme/colors';
@@ -150,6 +151,8 @@ function QuickAction({
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const responsive = useResponsiveLayout();
+  const reduceMotion = useReducedMotion();
+  const heroMotion = useRef(new Animated.Value(0)).current;
   const user = useStore((state) => state.user);
   const profile = useStore((state) => state.profile);
 
@@ -187,6 +190,20 @@ export default function DashboardScreen() {
   useEffect(() => {
     void loadNotifications();
   }, [loadNotifications]);
+
+  useEffect(() => {
+    heroMotion.stopAnimation();
+    if (reduceMotion) {
+      heroMotion.setValue(0);
+      return undefined;
+    }
+    const cinematicPan = Animated.loop(Animated.sequence([
+      Animated.timing(heroMotion, { toValue: 1, duration: 18000, useNativeDriver: true }),
+      Animated.timing(heroMotion, { toValue: 0, duration: 18000, useNativeDriver: true }),
+    ]));
+    cinematicPan.start();
+    return () => cinematicPan.stop();
+  }, [heroMotion, reduceMotion]);
 
   const openNotifications = () => {
     setNotificationsVisible(true);
@@ -335,7 +352,7 @@ export default function DashboardScreen() {
           styles.content,
           {
             paddingTop: insets.top + 12,
-            paddingBottom: Math.max(insets.bottom, 12) + 30,
+            paddingBottom: Math.max(insets.bottom, 12) + 46,
             paddingHorizontal: responsive.gutter,
             maxWidth: responsive.pageMaxWidth,
           },
@@ -350,13 +367,24 @@ export default function DashboardScreen() {
           />
         }
       >
-        <ImageBackground
-          source={HOME_HERO_IMAGE}
-          resizeMode="cover"
+        <View
           style={[styles.heroCard, { minHeight: responsive.width < 360 ? 432 : 448 }]}
-          imageStyle={styles.heroImage}
+          accessible
           accessibilityLabel="Athlete training with weights in a strength gym"
         >
+          <Animated.Image
+            source={HOME_HERO_IMAGE}
+            resizeMode="cover"
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFillObject,
+              styles.heroImage,
+              { transform: [
+                { scale: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [1.025, 1.075] }) },
+                { translateX: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [-2, 3] }) },
+              ] },
+            ]}
+          />
           <LinearGradient
             colors={['rgba(5,9,13,0.74)', 'rgba(5,9,13,0.18)', 'rgba(5,9,13,0.90)']}
             locations={[0, 0.48, 1]}
@@ -492,7 +520,7 @@ export default function DashboardScreen() {
               </PressableScale>
             </View>
           </View>
-        </ImageBackground>
+        </View>
 
         <View style={styles.sectionHeading}>
           <View>
