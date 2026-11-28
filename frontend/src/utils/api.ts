@@ -168,8 +168,11 @@ export const profileApi = {
 };
 
 export const coachApi = {
-  chat: (content: string, session_id?: string) =>
-    api.post('/coach/chat', { content, session_id }),
+  chat: (content: string, session_id?: string) => {
+    let timezone = 'UTC';
+    try { timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { /* keep UTC */ }
+    return api.post('/coach/chat', { content, session_id, timezone });
+  },
   getHistory: (limit = 20, sessionId?: string) =>
     api.get('/coach/history', {
       params: { limit, ...(sessionId ? { session_id: sessionId } : {}) },
