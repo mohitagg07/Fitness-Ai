@@ -300,3 +300,85 @@ def test_memory_recall_ranks_relevant_personal_facts(monkeypatch):
     )
     result = memory_client.recall("athlete-123", "build an evening workout", n_results=2)
     assert result[0] == "I prefer evening workouts"
+
+
+def test_memory_storage_status_reports_durable_supabase_table(monkeypatch):
+    client = _FakeMemorySupabase()
+    monkeypatch.setattr("db.supabase_client.get_supabase", lambda: client)
+
+    status = memory_client.get_memory_storage_status()
+
+    assert status == {"status": "durable", "migration_required": False}
+
+
+def test_memory_storage_status_reports_missing_migration(monkeypatch):
+    class MissingTableQuery:
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def limit(self, *_args, **_kwargs):
+            return self
+
+        def execute(self):
+            raise RuntimeError(
+                "PGRST205: Could not find the table 'public.coach_memories' in schema cache"
+            )
+
+    class MissingTableSupabase:
+        def table(self, name):
+            assert name == "coach_memories"
+            return MissingTableQuery()
+
+    monkeypatch.setattr(
+        "db.supabase_client.get_supabase",
+        lambda: MissingTableSupabase(),
+    )
+
+    status = memory_client.get_memory_storage_status()
+
+    assert status["status"] == "migration_required"
+    assert status["migration_required"] is True
+    assert status["migration_file"] == "MIGRATION_v16_coach_memories_supabase.sql"
+
+
+def test_memory_write_fails_closed_when_durable_table_is_missing(monkeypatch):
+    class MissingTableQuery:
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def eq(self, *_args, **_kwargs):
+            return self
+
+        def limit(self, *_args, **_kwargs):
+            return self
+
+        def execute(self):
+            raise RuntimeError(
+                "PGRST205: Could not find the table 'public.coach_memories' in schema cache"
+            )
+
+    class MissingTableSupabase:
+        def table(self, name):
+            assert name == "coach_memories"
+            return MissingTableQuery()
+
+    user_id = "athlete-migration-pending"
+    monkeypatch.setattr(memory_client, "_migrate_legacy_memories", lambda *_args: None)
+    monkeypatch.setattr(
+        "db.supabase_client.get_supabase",
+        lambda: MissingTableSupabase(),
+    )
+    monkeypatch.setattr(
+        memory_client,
+        "get_memory_collection",
+        lambda: (_ for _ in ()).throw(AssertionError("must not write to ephemeral Chroma")),
+    )
+
+    result = memory_client.remember(
+        user_id,
+        "I prefer evening training",
+        category="schedule",
+        source="manual",
+    )
+
+    assert result is None
