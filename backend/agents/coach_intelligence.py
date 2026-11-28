@@ -226,20 +226,17 @@ def _missing_detail(primary_intent: str, text: str, profile: dict) -> dict | Non
     if primary_intent == "workout_plan":
         location = _normalise(str(profile.get("gym_or_home") or ""))
         equipment = profile.get("equipment") or []
-        if location not in {"home", "gym", "hybrid"} and not equipment:
+        if not equipment or location not in {"home", "gym", "hybrid"}:
             return {
-                "key": "training_location",
-                "question": "Where will you train for this session?",
-                "options": ["At home", "At a gym", "Both"],
-                "coach_message": "I can build the session around what you can actually use. I just need your training location.",
-                "response_type": "chat",
-            }
-        if location == "gym" and not equipment:
-            return {
-                "key": "available_equipment",
-                "question": "Which equipment can you use today?",
-                "options": ["Full gym", "Dumbbells only", "Machines and cables", "Bodyweight only"],
-                "coach_message": "Your profile says gym, but it doesn't list the equipment. I won't guess and give you a plan you can't perform.",
+                "key": "training_setup",
+                "question": "What setup do you have for this session?",
+                "options": [
+                    "Home — bodyweight only",
+                    "Home — dumbbells or bands",
+                    "Full gym access",
+                    "Machines and cables only",
+                ],
+                "coach_message": "I already have your goal and training history. I just need to match the exercises to the equipment you can actually use today.",
                 "response_type": "chat",
             }
 
@@ -262,11 +259,100 @@ def _missing_detail(primary_intent: str, text: str, profile: dict) -> dict | Non
     return None
 
 
-def classify_coach_intent(user_message: str, user_profile: dict | None = None) -> dict[str, Any]:
+def _pending_follow_up(prior_messages: list[dict] | None) -> tuple[dict, dict] | None:
+    """Find an unanswered structured Coach question at the end of the thread."""
+    if not prior_messages:
+        return None
+    last = prior_messages[-1]
+    if last.get("role") != "assistant":
+        return None
+    metadata = last.get("metadata") if isinstance(last.get("metadata"), dict) else {}
+    decision = metadata.get("structured_decision") if isinstance(metadata.get("structured_decision"), dict) else {}
+    if not decision.get("follow_up_question"):
+        return None
+    return decision, metadata
+
+
+def _intent_from_pending_question(decision: dict, metadata: dict) -> dict | None:
+    saved = metadata.get("coach_intelligence")
+    if isinstance(saved, dict):
+        return dict(saved)
+    key = decision.get("question_key")
+    mapping = {
+        "pain_location": "injury",
+        "training_setup": "workout_plan",
+        "training_location": "workout_plan",
+        "available_equipment": "workout_plan",
+        "dietary_safety": "nutrition_plan",
+        "technique_exercise": "exercise_technique",
+    }
+    primary = mapping.get(key)
+    if not primary:
+        return None
+    tools = TOOL_POLICY.get(primary, [])
+    return {
+        "primary_intent": primary,
+        "intent_tags": [primary],
+        "response_type_hint": RESPONSE_TYPE_HINTS.get(primary, "chat"),
+        "required_tools": tools,
+        "requires_research": bool(tools),
+        "requires_evidence": primary == "exercise_technique",
+    }
+
+
+def _session_constraints_from_answer(question_key: str | None, answer: str) -> dict:
+    text = _normalise(answer)
+    if question_key in {"training_setup", "training_location", "available_equipment"}:
+        if _has_any(text, ("home bodyweight", "bodyweight only", "at home", "home workout", "no equipment")):
+            return {"gym_or_home": "home", "equipment": [], "confirmed_for_session": True}
+        if _has_any(text, ("home dumbbell", "dumbbells", "resistance band", "bands")):
+            return {
+                "gym_or_home": "home",
+                "equipment": ["dumbbell", "resistance_bands"] if _has_any(text, ("band", "bands")) else ["dumbbell"],
+                "confirmed_for_session": True,
+            }
+        if _has_any(text, ("full gym", "at a gym", "gym access", "gym")):
+            return {
+                "gym_or_home": "gym",
+                "equipment": ["barbell", "dumbbell", "machine", "cable", "squat_rack", "pull_up_bar", "bench"],
+                "confirmed_for_session": True,
+            }
+        if _has_any(text, ("machines and cables", "machines", "cables")):
+            return {"gym_or_home": "gym", "equipment": ["machine", "cable"], "confirmed_for_session": True}
+    return {}
+
+
+def classify_coach_intent(
+    user_message: str,
+    user_profile: dict | None = None,
+    prior_messages: list[dict] | None = None,
+) -> dict[str, Any]:
     """Return deterministic intent tags, minimum data reads and any essential question."""
     text = _normalise(user_message)
     profile = user_profile if isinstance(user_profile, dict) else {}
     acute = _has_any(text, ACUTE_SAFETY_PHRASES)
+
+    # A short answer to the Coach's last question continues that request; it
+    # must not be reclassified as a new greeting or lose the original tool plan.
+    pending = _pending_follow_up(prior_messages)
+    if pending and not acute:
+        decision, metadata = pending
+        previous_intent = _intent_from_pending_question(decision, metadata)
+        if previous_intent:
+            continued = dict(previous_intent)
+            question_key = decision.get("question_key")
+            continued.update({
+                "continuation": True,
+                "continuation_of": question_key or previous_intent.get("primary_intent"),
+                "follow_up_answer": str(user_message)[:300],
+                "required_follow_up": None,
+                "follow_up_required": False,
+                "is_set_log": False,
+                "acute_safety_signal": False,
+                "session_constraints": _session_constraints_from_answer(question_key, str(user_message)),
+            })
+            return continued
+
     is_set_log = _looks_like_completed_set(text)
 
     if text in GREETING_MESSAGES:
@@ -322,6 +408,8 @@ def classify_coach_intent(user_message: str, user_profile: dict | None = None) -
         "acute_safety_signal": acute,
         "follow_up_required": question is not None,
         "required_follow_up": question,
+        "continuation": False,
+        "session_constraints": {},
     }
 
 
