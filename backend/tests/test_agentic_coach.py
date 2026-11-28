@@ -721,11 +721,13 @@ def test_auto_memory_only_saves_explicit_durable_first_person_facts(monkeypatch)
     coach_agent._auto_extract_memories("athlete-123", "I usually train at 7pm after work.")
     coach_agent._auto_extract_memories("athlete-123", "I only have dumbbells and resistance bands.")
     coach_agent._auto_extract_memories("athlete-123", "My goal is to improve my squat strength.")
+    coach_agent._auto_extract_memories("athlete-123", "I prefer vegetarian meals with paneer and lentils.")
 
     assert saved == [
         ("athlete-123", "I usually train at 7pm after work.", "schedule"),
         ("athlete-123", "I only have dumbbells and resistance bands.", "equipment"),
         ("athlete-123", "My goal is to improve my squat strength.", "goal_progress"),
+        ("athlete-123", "I prefer vegetarian meals with paneer and lentils.", "food_preference"),
     ]
 
 
@@ -743,5 +745,6 @@ def test_auto_memory_rejects_questions_hypotheticals_and_negated_injuries(monkey
     coach_agent._auto_extract_memories("athlete-123", "If I trained at home, what equipment would I need?")
     coach_agent._auto_extract_memories("athlete-123", "My knee is no longer injured.")
     coach_agent._auto_extract_memories("athlete-123", "My friend prefers vegetarian food.")
+    coach_agent._auto_extract_memories("athlete-123", "I like running after work.")
 
     assert saved == []
