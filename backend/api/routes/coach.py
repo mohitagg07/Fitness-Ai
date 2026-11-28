@@ -203,7 +203,10 @@ async def _stream_coach_reply(payload: ChatMessage, user_id: str):
                 payload.session_id,
                 "assistant",
                 reply_text,
-                {"structured_decision": result.get("structured_decision")},
+                {
+                    "structured_decision": result.get("structured_decision"),
+                    "coach_intelligence": result.get("coach_intelligence"),
+                },
             )
 
             # Plan activation is handled only by the explicit approval endpoint.
