@@ -98,6 +98,10 @@ function Button({
     width: fullWidth ? '100%' : undefined,
   };
 
+  const primaryGradientColors: [string, string] = accentColor === COLORS.primaryGreen
+    ? [COLORS.actionGradientStart, COLORS.actionGradientEnd]
+    : [accentColor, alpha(accentColor, 0.7)];
+
   if (variant === 'primary') {
     return (
       <PressableScale
@@ -109,7 +113,7 @@ function Button({
         style={[styles.base, shape, ELEVATION.glow(accentColor) as any, style]}
       >
         <LinearGradient
-          colors={[accentColor, alpha(accentColor, 0.7)]}
+          colors={primaryGradientColors}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[StyleSheet.absoluteFill, { borderRadius: RADIUS.button }]}

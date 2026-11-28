@@ -15,6 +15,7 @@ import {
   TextInput, Alert, Animated, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import { workoutApi, coachApi, trainingPlanApi } from '../../utils/api';
@@ -811,7 +812,7 @@ function WorkoutHUD() {
       const res = await coachApi.chat("What's my workout today?");
       const decision = res.data?.structured_decision;
       if (!decision || !Array.isArray(decision.exercises) || decision.exercises.length === 0) {
-        const assistantText = String(res.data?.response || res.data?.message || '').trim();
+        const assistantText = String(res.data?.reply || res.data?.response || res.data?.message || '').trim();
         throw new Error(assistantText || 'The Coach response did not include a structured exercise plan. Open Coach, ask for a workout plan, then return to Train.');
       }
       await prepareCoachWorkoutDraft(decision);
@@ -1399,6 +1400,13 @@ function WorkoutHUD() {
           <View style={S.trainActions}>
             <Text style={S.actionSectionLabel}>CHOOSE HOW TO START</Text>
             <PressableScale style={S.startBtn} onPress={askCoachForWorkout} disabled={isRestoringSession || isBuildingPlan || isApprovingPlan} accessibilityRole="button" accessibilityLabel="Review today's workout before starting">
+              <LinearGradient
+                colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFillObject}
+                pointerEvents="none"
+              />
               <View style={S.actionCopy}>
                 <Text style={S.startBtnText}>
                   {isRestoringSession
@@ -1975,7 +1983,7 @@ const S = StyleSheet.create({
   actionCopy: { flex: 1, alignItems: 'flex-start', minWidth: 0, gap: 3 },
   actionHelper: { color: alpha(COLORS.background, 0.72), fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
   coachHelper: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  startBtn: { backgroundColor: COLORS.primaryGreen, borderRadius: RADIUS.button, paddingVertical: SPACING.lg, paddingHorizontal: SPACING.lg, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, marginBottom: SPACING.xs },
+  startBtn: { backgroundColor: COLORS.cardElevated, borderRadius: RADIUS.button, overflow: 'hidden', paddingVertical: SPACING.lg, paddingHorizontal: SPACING.lg, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, marginBottom: SPACING.xs },
   startBtnText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 15, letterSpacing: 0.1 },
   coachBtn: { backgroundColor: COLORS.cardElevated, borderRadius: RADIUS.button, paddingVertical: SPACING.lg, paddingHorizontal: SPACING.lg, width: '100%', alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderLight, flexDirection: 'row', justifyContent: 'flex-start', gap: SPACING.md },
   coachBtnText: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 13 },
