@@ -180,91 +180,236 @@ def set_auto_memory_enabled(user_id: str, enabled: bool) -> None:
         raise RuntimeError("The user's profile preference row could not be updated.")
 
 
-def remember(user_id: str, fact: str, category: str = "general") -> str | None:
-    """
-    Store a new long-term fact about a user.
-    category examples: "food_preference", "schedule_pattern", "injury",
-    "training_preference", "general"
+MEMORY_CATEGORIES = {
+    "schedule", "food_preference", "equipment", "injury",
+    "coaching_style", "goal_progress", "recovery_pattern", "general",
+}
+MEMORY_SOURCES = {"manual", "automatic", "legacy_import"}
+_legacy_migration_checked: set[str] = set()
 
-    Returns None on failure instead of raising — coach_agent.py already
-    wraps its call to this in a try/except (a failed memory write should
-    never break the chat response that triggered it), but this function
-    fails safe on its own too in case anything else calls it directly.
-    """
+
+def _is_missing_memory_table(exc: Exception) -> bool:
+    message = str(exc).lower()
+    return (
+        "coach_memories" in message
+        and any(marker in message for marker in (
+            "pgrst205", "42p01", "does not exist", "could not find the table",
+            "schema cache",
+        ))
+    )
+
+
+def _legacy_memory_rows(user_id: str) -> list[dict]:
+    """Read any pre-v16 Chroma facts for a one-time Supabase import."""
     try:
         collection = get_memory_collection()
-        fact_id = str(uuid.uuid4())
-        collection.add(
-            ids=[fact_id],
-            documents=[fact],
-            metadatas=[{"user_id": user_id, "category": category}],
-        )
-        return fact_id
-    except Exception as e:
-        if _is_stale_collection_error(e):
-            # Self-heal in get_memory_collection() already tried once this
-            # call; if we're still here, the rebuild itself failed (e.g. a
-            # locked/corrupt chroma_store directory) and needs manual
-            # attention rather than another silent retry.
-            logger.error(
-                f"Memory collection self-heal failed — could not store a "
-                f"new memory for user {user_id} even after rebuild attempt. "
-                f"chroma_store may be corrupt; consider wiping it entirely. ({e})"
+        result = collection.get(where={"user_id": user_id})
+        return [
+            {
+                "id": doc_id,
+                "fact": doc,
+                "category": (metadata or {}).get("category", "general"),
+            }
+            for doc_id, doc, metadata in zip(
+                result.get("ids", []),
+                result.get("documents", []),
+                result.get("metadatas", []),
             )
-        else:
-            logger.warning(f"Failed to store memory for user {user_id}: {e}")
+            if isinstance(doc, str) and doc.strip()
+        ]
+    except Exception as exc:
+        logger.warning("Legacy Coach memory read unavailable for user %s (%s)", user_id, type(exc).__name__)
+        return []
+
+
+def _migrate_legacy_memories(sb, user_id: str) -> None:
+    """Import still-present Chroma facts once, without deleting the source."""
+    if user_id in _legacy_migration_checked:
+        return
+    try:
+        legacy_rows = _legacy_memory_rows(user_id)
+        for row in legacy_rows[:500]:
+            category = row.get("category") or "general"
+            if category not in MEMORY_CATEGORIES:
+                category = "general"
+            sb.table("coach_memories").upsert(
+                {
+                    "user_id": user_id,
+                    "fact": str(row["fact"]).strip()[:500],
+                    "category": category,
+                    "source": "legacy_import",
+                    "legacy_id": str(row["id"]),
+                },
+                on_conflict="user_id,legacy_id",
+            ).execute()
+        _legacy_migration_checked.add(user_id)
+        if legacy_rows:
+            logger.info("Imported %s legacy Coach memories for user %s", min(len(legacy_rows), 500), user_id)
+    except Exception as exc:
+        # The caller still receives current Supabase facts. Retain the legacy
+        # source and retry on a later request if the import was interrupted.
+        logger.warning("Legacy Coach memory import incomplete for user %s (%s)", user_id, type(exc).__name__)
+
+
+def remember(
+    user_id: str,
+    fact: str,
+    category: str = "general",
+    source: str = "manual",
+) -> str | None:
+    """Persist one user-owned fact in Supabase; fail safely if storage is unavailable."""
+    clean_fact = str(fact or "").strip()[:500]
+    if len(clean_fact) < 3:
+        return None
+    if category not in MEMORY_CATEGORIES:
+        category = "general"
+    if source not in MEMORY_SOURCES:
+        source = "manual"
+
+    try:
+        from db.supabase_client import get_supabase
+
+        sb = get_supabase()
+        _migrate_legacy_memories(sb, user_id)
+        existing = (
+            sb.table("coach_memories")
+            .select("id")
+            .eq("user_id", user_id)
+            .eq("fact", clean_fact)
+            .limit(1)
+            .execute()
+        )
+        if existing.data:
+            return str(existing.data[0]["id"])
+
+        result = (
+            sb.table("coach_memories")
+            .insert({
+                "user_id": user_id,
+                "fact": clean_fact,
+                "category": category,
+                "source": source,
+            })
+            .select("id")
+            .execute()
+        )
+        return str(result.data[0]["id"]) if result.data else None
+    except Exception as exc:
+        if _is_missing_memory_table(exc):
+            # Backwards-compatible fallback only while v16 is unapplied.
+            # Render Free storage is ephemeral; this path is intentionally
+            # logged as temporary and must not be mistaken for durable memory.
+            logger.error(
+                "Supabase coach_memories table is missing. Applying "
+                "MIGRATION_v16_coach_memories_supabase.sql is required for "
+                "durable memory. Using temporary Chroma fallback for user %s.",
+                user_id,
+            )
+            try:
+                collection = get_memory_collection()
+                fact_id = str(uuid.uuid4())
+                collection.add(
+                    ids=[fact_id],
+                    documents=[clean_fact],
+                    metadatas=[{"user_id": user_id, "category": category}],
+                )
+                return fact_id
+            except Exception as legacy_exc:
+                logger.error("Temporary Coach memory fallback failed (%s)", type(legacy_exc).__name__)
+                return None
+        logger.warning("Failed to persist Coach memory for user %s (%s)", user_id, type(exc).__name__)
         return None
 
 
-def recall(user_id: str, query_text: str, n_results: int = 5) -> list[str]:
-    """
-    Retrieve the most relevant long-term facts about this specific user
-    given the current conversational context.
-    """
-    collection = get_memory_collection()
-
-    # Guard: ChromaDB >=1.5 raises if n_results exceeds the number of
-    # documents that match the `where` filter. A brand-new user has zero
-    # stored memories on their first chat, so check first and short-circuit
-    # instead of letting `.query()` throw (previously silently swallowed by
-    # the caller's broad except block in coach_agent.py with no logging).
-    try:
-        existing = collection.get(where={"user_id": user_id}, limit=n_results)
-    except Exception as e:
-        logger.warning(f"Memory lookup failed for user {user_id}: {e}")
-        return []
-
-    available = len(existing.get("ids", []))
-    if available == 0:
-        return []
-
-    try:
-        results = collection.query(
-            query_texts=[query_text],
-            n_results=min(n_results, available),
-            where={"user_id": user_id},
-        )
-        docs = results.get("documents") or [[]]
-        return docs[0] if docs else []
-    except Exception as e:
-        logger.warning(f"Memory recall query failed for user {user_id}: {e}")
-        return []
-
-
 def recall_all(user_id: str) -> list[dict]:
-    """Return every stored fact for a user — used by a future 'memory' profile tab."""
-    collection = get_memory_collection()
-    results = collection.get(where={"user_id": user_id})
-    facts = []
-    for doc_id, doc, meta in zip(
-        results.get("ids", []),
-        results.get("documents", []),
-        results.get("metadatas", []),
-    ):
-        facts.append({"id": doc_id, "fact": doc, "category": (meta or {}).get("category", "general")})
-    return facts
+    """Return the user's durable facts, importing any legacy Chroma facts once."""
+    try:
+        from db.supabase_client import get_supabase
+
+        sb = get_supabase()
+        _migrate_legacy_memories(sb, user_id)
+        result = (
+            sb.table("coach_memories")
+            .select("id, fact, category, source, created_at")
+            .eq("user_id", user_id)
+            .order("created_at", desc=True)
+            .limit(500)
+            .execute()
+        )
+        return result.data or []
+    except Exception as exc:
+        if _is_missing_memory_table(exc):
+            logger.error(
+                "Supabase coach_memories table is missing. Applying "
+                "MIGRATION_v16_coach_memories_supabase.sql is required for durable memory."
+            )
+            return _legacy_memory_rows(user_id)
+        logger.warning("Coach memory retrieval unavailable for user %s (%s)", user_id, type(exc).__name__)
+        return []
+
+
+_STOPWORDS = {
+    "about", "after", "again", "also", "and", "are", "because", "been",
+    "before", "but", "can", "could", "did", "does", "for", "from", "get",
+    "have", "help", "how", "into", "just", "like", "make", "me", "my",
+    "need", "not", "our", "please", "should", "that", "the", "their",
+    "them", "then", "there", "this", "through", "today", "want", "what",
+    "when", "where", "which", "with", "would", "you", "your",
+}
+
+
+def recall(user_id: str, query_text: str, n_results: int = 5) -> list[str]:
+    """Retrieve relevant user facts without requiring a vector database."""
+    import re
+    from math import sqrt
+
+    facts = recall_all(user_id)
+    if not facts:
+        return []
+    query_tokens = {
+        token for token in re.findall(r"[a-z0-9]+", str(query_text or "").lower())
+        if len(token) > 2 and token not in _STOPWORDS
+    }
+    if not query_tokens:
+        return [row["fact"] for row in facts[:max(1, n_results)]]
+
+    scored = []
+    for index, row in enumerate(facts):
+        fact = str(row.get("fact") or "")
+        fact_tokens = {
+            token for token in re.findall(r"[a-z0-9]+", fact.lower())
+            if len(token) > 2 and token not in _STOPWORDS
+        }
+        overlap = len(query_tokens & fact_tokens)
+        if overlap:
+            score = overlap / sqrt(max(1, len(query_tokens) * len(fact_tokens)))
+            scored.append((score, index, fact))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    if scored:
+        return [item[2] for item in scored[:max(1, n_results)]]
+    # Recent facts provide useful continuity when the query vocabulary does
+    # not overlap a stored fact. Their age/order is explicit in recall_all().
+    return [str(row.get("fact")) for row in facts[:min(3, max(1, n_results))]]
 
 
 def forget(user_id: str, fact_id: str) -> None:
-    collection = get_memory_collection()
-    collection.delete(ids=[fact_id], where={"user_id": user_id})
+    """Delete only a memory row owned by the authenticated athlete."""
+    try:
+        from db.supabase_client import get_supabase
+
+        result = (
+            get_supabase().table("coach_memories")
+            .delete()
+            .eq("id", fact_id)
+            .eq("user_id", user_id)
+            .select("id")
+            .execute()
+        )
+        if not result.data:
+            raise LookupError("Coach memory not found for this user.")
+    except Exception as exc:
+        if _is_missing_memory_table(exc):
+            collection = get_memory_collection()
+            collection.delete(ids=[fact_id], where={"user_id": user_id})
+            return
+        raise
