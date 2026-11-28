@@ -6,6 +6,7 @@ Those actions are exposed through separate authenticated, user-confirmed APIs.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import json
 from typing import Annotated, Any, TypedDict
@@ -24,6 +25,13 @@ MAX_TOOL_ROUNDS = 3
 class AgenticResearchState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
     tool_rounds: int
+
+
+def _json_result(value: Any) -> str:
+    try:
+        return json.dumps(value, ensure_ascii=False, default=str)
+    except Exception:
+        return json.dumps({"available": False, "message": "The tool returned an unreadable result."})
 
 
 def route_after_agent(state: AgenticResearchState) -> str:
@@ -52,10 +60,57 @@ async def run_agentic_research(
     user_message: str,
     user_profile: dict | None = None,
     prior_messages: list[dict] | None = None,
+    intent_context: dict | None = None,
 ) -> dict:
-    """Run one bounded, user-scoped research/tool cycle and return its trace."""
+    """Run a bounded, user-scoped research cycle with deterministic first reads.
+
+    The classifier selects essential records before the LLM sees the request.
+    The LLM can then request additional reads, but it cannot accidentally skip
+    the records the application policy says are required for this intent.
+    """
     tools = build_coach_tools(user_id=user_id, profile=user_profile)
+    tools_by_name = {tool.name: tool for tool in tools}
     model = llm.bind_tools(tools)
+
+    # Deterministically retrieve up to three first-party sources required by
+    # the request. These are still the same read-only, user-scoped LangChain
+    # tools; prefetching just removes the LLM's ability to forget a mandatory
+    # lookup. Failures are represented as unavailable, never as empty records.
+    required_names = []
+    for name in (intent_context or {}).get("required_tools") or []:
+        if name in tools_by_name and name not in required_names:
+            required_names.append(name)
+    required_names = required_names[:3]
+    tool_args = {
+        "get_recent_workouts": {"days": 60, "limit": 20},
+        "get_recovery_checkins": {"days": 14},
+        "get_weight_trend": {"days": 30},
+    }
+    prefetched_messages = []
+    prefetched_calls = []
+    for index, name in enumerate(required_names):
+        call_id = f"vyrn_required_{index}_{name}"
+        args = tool_args.get(name, {})
+        try:
+            result_text = await asyncio.to_thread(tools_by_name[name].invoke, args)
+            if not isinstance(result_text, str):
+                result_text = _json_result(result_text)
+        except Exception as exc:
+            logger.warning("Required Coach tool %s unavailable (%s)", name, type(exc).__name__)
+            result_text = json.dumps({
+                "available": False,
+                "tool": name,
+                "message": "This required source could not be read. Do not infer or invent its contents.",
+            })
+        prefetched_calls.append({
+            "name": name,
+            "args": args,
+            "id": call_id,
+            "type": "tool_call",
+        })
+        prefetched_messages.append(
+            ToolMessage(content=result_text[:6000], tool_call_id=call_id, name=name)
+        )
 
     async def agent_node(state: AgenticResearchState) -> dict:
         response = await model.ainvoke(state["messages"])
@@ -97,7 +152,16 @@ async def run_agentic_research(
             "get_recovery_checkins. Never use general model memory as a substitute "
             "for these records. "
             "Return a concise factual research note after using tools, and "
-            "state when a tool reports data unavailable."
+            "state when a tool reports data unavailable. "
+            "The server may already have pre-fetched required first-party records "
+            "for this intent. Use those results before giving advice. Do not call "
+            "the same tool again for the same date range unless a specific missing "
+            "window or detail is necessary."
+            + (
+                " Required sources for this turn: "
+                + ", ".join(required_names)
+                if required_names else ""
+            )
         )
     )
     conversation = [system]
@@ -111,6 +175,9 @@ async def run_agentic_research(
         elif role == "assistant":
             conversation.append(AIMessage(content=content[:1200]))
     conversation.append(HumanMessage(content=str(user_message)[:3000]))
+    if prefetched_calls:
+        conversation.append(AIMessage(content="", tool_calls=prefetched_calls))
+        conversation.extend(prefetched_messages)
 
     try:
         result = await graph.ainvoke(
