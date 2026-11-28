@@ -372,19 +372,20 @@ export default function DashboardScreen() {
           accessible
           accessibilityLabel="Athlete training with weights in a strength gym"
         >
-          <Animated.Image
-            source={HOME_HERO_IMAGE}
-            resizeMode="cover"
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFillObject,
-              styles.heroImage,
-              { transform: [
-                { scale: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [1.025, 1.075] }) },
-                { translateX: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [-2, 3] }) },
-              ] },
-            ]}
-          />
+          <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+            <Animated.Image
+              source={HOME_HERO_IMAGE}
+              resizeMode="cover"
+              style={[
+                StyleSheet.absoluteFillObject,
+                styles.heroImage,
+                { transform: [
+                  { scale: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [1.025, 1.075] }) },
+                  { translateX: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [-2, 3] }) },
+                ] },
+              ]}
+            />
+          </View>
           <LinearGradient
             colors={['rgba(5,9,13,0.74)', 'rgba(5,9,13,0.18)', 'rgba(5,9,13,0.90)']}
             locations={[0, 0.48, 1]}

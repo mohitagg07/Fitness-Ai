@@ -176,7 +176,7 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.introCard}>
-              <View style={styles.introIcon}><Ionicons name="brain-outline" size={20} color={COLORS.actionGradientStart} /></View>
+              <View style={styles.introIcon}><Ionicons name="sparkles" size={20} color={COLORS.actionGradientStart} /></View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={styles.introTitle}>A coach that remembers context.</Text>
                 <Text style={styles.introText}>These preferences and facts are the context Coach can use to make future training, recovery and nutrition advice more personal.</Text>
