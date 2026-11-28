@@ -25,6 +25,15 @@ interface UseCoachChatStreamOptions {
 
 const CONNECTION_ERROR = 'Connection lost while VYRN was replying. Please try again.';
 
+function getDeviceTimezone(): string {
+  try {
+    const value = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return typeof value === 'string' && value.length > 0 && value.length <= 64 ? value : 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
 export function useCoachChatStream({ onDone, onError }: UseCoachChatStreamOptions) {
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingText, setStreamingText] = useState('');
@@ -68,7 +77,7 @@ export function useCoachChatStream({ onDone, onError }: UseCoachChatStreamOption
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: { content: message, session_id: sessionId },
+          body: { content: message, session_id: sessionId, timezone: getDeviceTimezone() },
         },
         {
           onEvent: (event, data) => {
