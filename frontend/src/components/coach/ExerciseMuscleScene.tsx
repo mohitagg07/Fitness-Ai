@@ -1,8 +1,9 @@
-import React, { Suspense, useRef } from 'react';
+import React, { Component, Suspense, useRef } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Canvas, useFrame } from '@react-three/fiber/native';
 import type { Group } from 'three';
-import { COLORS } from '../../theme/colors';
+import { COLORS, alpha } from '../../theme/colors';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 type MuscleName =
@@ -130,10 +131,31 @@ function MuscleFigure({ muscles, reduceMotion }: { muscles: string[]; reduceMoti
   );
 }
 
+class SceneBoundary extends Component<
+  { children: React.ReactNode; fallback: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error) {
+    if (__DEV__) console.warn('[VYRN] Exercise muscle scene unavailable', error);
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
 function FigureFallback({ size }: { size: number }) {
   return (
     <View style={[styles.fallback, { width: size, height: size }]}>
-      <ActivityIndicator size="small" color={COLORS.primaryBlue} />
+      <View style={styles.fallbackRing}>
+        <Ionicons name="body-outline" size={42} color={COLORS.primaryBlue} />
+      </View>
     </View>
   );
 }
@@ -146,22 +168,30 @@ export default function ExerciseMuscleScene({
   muscles: string[];
   size?: number;
 }) {
-  const reduceMotion = false; // Canvas motion is intentionally subtle and remains user-controlled by the app's OS setting upstream.
+  const reduceMotion = useReducedMotion();
   return (
     <View style={{ width: size, height: size, overflow: 'hidden' }}>
-      <Canvas
-        camera={{ position: [0, 0, 4.7], fov: 36, near: 0.1, far: 20 }}
-        gl={{ alpha: true, antialias: Platform.OS !== 'android' }}
-        onCreated={({ gl }) => gl.setClearColor(0x080b11, 0)}
-      >
-        <Suspense fallback={null}>
-          <MuscleFigure muscles={muscles} reduceMotion={reduceMotion} />
-        </Suspense>
-      </Canvas>
+      <SceneBoundary fallback={<FigureFallback size={size} />}>
+        <Canvas
+          camera={{ position: [0, 0, 4.7], fov: 36, near: 0.1, far: 20 }}
+          gl={{ alpha: true, antialias: Platform.OS !== 'android' }}
+          onCreated={({ gl }) => gl.setClearColor(0x080b11, 0)}
+        >
+          <Suspense fallback={null}>
+            <MuscleFigure muscles={muscles} reduceMotion={reduceMotion} />
+          </Suspense>
+        </Canvas>
+      </SceneBoundary>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fallback: { alignItems: 'center', justifyContent: 'center' },
+  fallbackRing: {
+    width: 92, height: 112, borderRadius: 46,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: alpha(COLORS.primaryBlue, 0.38),
+    backgroundColor: alpha(COLORS.primaryBlue, 0.06),
+  },
 });
