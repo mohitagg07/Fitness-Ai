@@ -31,6 +31,7 @@ import { COLORS, alpha, recoveryColor } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import { RADIUS } from '../../theme/spacing';
 import ProfileAvatar from '../shared/ProfileAvatar';
+import Logo from '../shared/Logo';
 import AmbientGlow from '../shared/AmbientGlow';
 
 import CoachMemoryModal from './CoachMemoryModal';
@@ -1207,7 +1208,7 @@ export default function CoachScreen() {
       {/* Header */}
       <View style={[S.header, { paddingTop: insets.top + 12 }]}>
         <View style={S.headerTopRow}>
-          <ProfileAvatar size={40} onPress={() => router.push('/(tabs)/profile')} />
+          <Logo size="sm" />
           <View style={S.headerTitleCol}>
             <View style={S.headerTitleRow}>
               <Text style={S.headerTitle}>Coach</Text>
@@ -1218,6 +1219,7 @@ export default function CoachScreen() {
             <Text style={S.headerSub}>Your training, in context</Text>
           </View>
           <View style={S.headerIcons}>
+            <ProfileAvatar size={36} onPress={() => router.push('/(tabs)/profile')} />
             <PressableScale hitSlop={10} onPress={() => setMemoryVisible(true)} accessibilityRole="button" accessibilityLabel="Open coach memory">
               <Ionicons name="bookmark-outline" size={21} color={COLORS.textSecondary} />
             </PressableScale>
