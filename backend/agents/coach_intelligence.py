@@ -347,7 +347,7 @@ def _intent_from_pending_question(decision: dict, metadata: dict) -> dict | None
 def _session_constraints_from_answer(question_key: str | None, answer: str) -> dict:
     text = _normalise(answer)
     if question_key in {"training_setup", "training_location", "available_equipment"}:
-        is_home = _has_any(text, ("at home", "home workout", "home gym", "home setup"))
+        is_home = _has_any(text, ("at home", "home workout", "home gym", "home setup")) or bool(re.search(r"\\bhome\\b", text))
         if is_home:
             equipment = []
             equipment_terms = (
@@ -379,6 +379,8 @@ def _session_constraints_from_answer(question_key: str | None, answer: str) -> d
             return {"gym_or_home": "gym", "equipment": ["barbell", "squat_rack"], "confirmed_for_session": True}
         if _has_any(text, ("dumbbells only", "just dumbbells")):
             return {"gym_or_home": None, "equipment": ["dumbbell"], "confirmed_for_session": True}
+        if _has_any(text, ("resistance bands only", "bands only", "resistance band only")):
+            return {"gym_or_home": None, "equipment": ["resistance_bands"], "confirmed_for_session": True}
         if _has_any(text, ("bodyweight only", "no equipment")):
             return {"gym_or_home": None, "equipment": [], "confirmed_for_session": True}
         if _has_any(text, ("gym", "at a gym", "in the gym", "gym access")):
