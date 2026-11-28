@@ -365,3 +365,61 @@ def test_session_equipment_rejects_unknown_values():
             workout=_workout("push"),
             session_equipment=["magic_machine_that_does_not_exist"],
         )
+
+
+def test_single_day_draft_uses_and_stores_athlete_confirmed_session_equipment(monkeypatch):
+    from datetime import date
+    from api.routes.training_plans import _validated_plan_snapshot
+
+    observed = []
+
+    def validate(workout, available_equipment, _injuries):
+        observed.append((workout.workout_type, list(available_equipment)))
+        return workout.model_dump()
+
+    monkeypatch.setattr("api.routes.training_plans.validate_workout_constraints", validate)
+    payload = PlanDraftRequest(
+        session_date=date(2026, 11, 28),
+        workout=_workout("push"),
+        session_equipment=["barbell", "bench"],
+    )
+
+    snapshot = _validated_plan_snapshot(payload, [], [])
+
+    assert observed == [("push", ["barbell", "bench"])]
+    assert snapshot["session_equipment"] == ["barbell", "bench"]
+    assert snapshot["target_session_date"] == "2026-11-28"
+
+
+def test_session_equipment_is_only_used_for_the_target_day_at_approval(monkeypatch):
+    from api.routes.training_plans import _revalidate_saved_plan_constraints
+
+    observed = []
+
+    def validate(workout, available_equipment, _injuries):
+        observed.append((workout.workout_type, list(available_equipment)))
+        return workout.model_dump()
+
+    monkeypatch.setattr("api.routes.training_plans.validate_workout_constraints", validate)
+    snapshot = {
+        "target_session_date": "2026-11-28",
+        "session_equipment": ["barbell", "bench"],
+        "schedule": {"mon": "legs", "sat": "push"},
+        "workouts_by_day": {
+            "mon": _workout("legs").model_dump(),
+            "sat": _workout("push").model_dump(),
+        },
+    }
+
+    _revalidate_saved_plan_constraints(snapshot, ["dumbbell"], [])
+
+    assert ("push", ["dumbbell", "barbell", "bench"]) in observed
+    assert ("legs", ["dumbbell"]) in observed
+
+
+def test_session_equipment_rejects_unknown_equipment_labels():
+    with pytest.raises(ValidationError):
+        PlanDraftRequest(
+            workout=_workout("push"),
+            session_equipment=["fictional_resistance_machine"],
+        )
