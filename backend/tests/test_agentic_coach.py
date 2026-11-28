@@ -547,3 +547,157 @@ def test_nutrition_card_assembly_preserves_verified_values(monkeypatch):
         "fat_g": 12.0,
         "water_ml": 350.0,
     }
+
+
+def test_agentic_research_prefetches_required_read_only_tools(monkeypatch):
+    import asyncio
+    import json
+
+    from langchain_core.messages import AIMessage, ToolMessage
+    from langchain_core.tools import StructuredTool
+    from agents import agentic_research
+
+    calls = []
+
+    def recent_workouts(days: int = 30, limit: int = 8) -> str:
+        calls.append((days, limit))
+        return json.dumps({
+            "available": True,
+            "window_days": days,
+            "count": 1,
+            "sessions": [{"session_date": "2026-11-28", "workout_type": "push", "status": "completed"}],
+            "exercise_logs": [],
+        })
+
+    tool = StructuredTool.from_function(
+        recent_workouts,
+        name="get_recent_workouts",
+        description="Read user-scoped workout history.",
+    )
+
+    class FakeModel:
+        def __init__(self):
+            self.seen_messages = []
+
+        def bind_tools(self, _tools):
+            return self
+
+        async def ainvoke(self, messages):
+            self.seen_messages = messages
+            return AIMessage(content="I checked the verified workout history.")
+
+    fake_model = FakeModel()
+    monkeypatch.setattr(
+        agentic_research,
+        "build_coach_tools",
+        lambda **_kwargs: [tool],
+    )
+
+    result = asyncio.run(
+        agentic_research.run_agentic_research(
+            llm=fake_model,
+            user_id="athlete-123",
+            user_message="Review my recent training.",
+            user_profile={"timezone": "Asia/Kolkata"},
+            intent_context={"required_tools": ["get_recent_workouts"]},
+        )
+    )
+
+    assert calls == [(60, 20)]
+    assert result["available"] is True
+    assert result["tools_used"] == ["get_recent_workouts"]
+    assert result["tools_unavailable"] == []
+    assert result["findings"][0]["available"] is True
+    assert any(isinstance(message, ToolMessage) for message in fake_model.seen_messages)
+
+
+def test_agentic_research_required_prefetch_failure_is_not_empty_data(monkeypatch):
+    import asyncio
+    from langchain_core.messages import AIMessage, ToolMessage
+    from langchain_core.tools import StructuredTool
+    from agents import agentic_research
+
+    def broken_profile() -> str:
+        raise RuntimeError("Supabase unavailable")
+
+    tool = StructuredTool.from_function(
+        broken_profile,
+        name="get_profile_constraints",
+        description="Read user profile constraints.",
+    )
+
+    class FakeModel:
+        def __init__(self):
+            self.seen_messages = []
+
+        def bind_tools(self, _tools):
+            return self
+
+        async def ainvoke(self, messages):
+            self.seen_messages = messages
+            return AIMessage(content="The profile source was unavailable.")
+
+    fake_model = FakeModel()
+    monkeypatch.setattr(
+        agentic_research,
+        "build_coach_tools",
+        lambda **_kwargs: [tool],
+    )
+
+    result = asyncio.run(
+        agentic_research.run_agentic_research(
+            llm=fake_model,
+            user_id="athlete-123",
+            user_message="Build my plan.",
+            intent_context={"required_tools": ["get_profile_constraints"]},
+        )
+    )
+
+    assert result["tools_used"] == []
+    assert result["tools_unavailable"] == ["get_profile_constraints"]
+    tool_messages = [m for m in fake_model.seen_messages if isinstance(m, ToolMessage)]
+    assert len(tool_messages) == 1
+    assert '"available": false' in tool_messages[0].content.lower()
+    assert "do not infer or invent" in tool_messages[0].content.lower()
+
+
+def test_agentic_research_prefetch_is_bounded_to_three_tools(monkeypatch):
+    import asyncio
+    from langchain_core.messages import AIMessage
+    from langchain_core.tools import StructuredTool
+    from agents import agentic_research
+
+    called = []
+
+    def make_tool(name):
+        def lookup() -> str:
+            called.append(name)
+            return '{"available": true}'
+        return StructuredTool.from_function(lookup, name=name, description=f"Read {name}")
+
+    tools = [
+        make_tool("get_recent_workouts"),
+        make_tool("get_nutrition_today"),
+        make_tool("get_recovery_checkins"),
+        make_tool("get_weight_trend"),
+    ]
+
+    class FakeModel:
+        def bind_tools(self, _tools):
+            return self
+
+        async def ainvoke(self, _messages):
+            return AIMessage(content="Required sources checked.")
+
+    monkeypatch.setattr(agentic_research, "build_coach_tools", lambda **_kwargs: tools)
+    result = asyncio.run(
+        agentic_research.run_agentic_research(
+            llm=FakeModel(),
+            user_id="athlete-123",
+            user_message="Review my overall progress.",
+            intent_context={"required_tools": [tool.name for tool in tools]},
+        )
+    )
+
+    assert len(called) == 3
+    assert len(result["findings"]) == 3
