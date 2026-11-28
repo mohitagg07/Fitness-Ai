@@ -251,8 +251,8 @@ export default function AuthScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-  orbitTop: { position: 'absolute', top: -120, right: -105, width: 290, height: 290, borderRadius: 145, backgroundColor: 'rgba(208,255,85,0.055)', borderWidth: 1, borderColor: 'rgba(208,255,85,0.14)' },
-  orbitBottom: { position: 'absolute', bottom: -165, left: -105, width: 320, height: 320, borderRadius: 160, backgroundColor: 'rgba(183,160,255,0.07)', borderWidth: 1, borderColor: 'rgba(183,160,255,0.16)' },
+  orbitTop: { position: 'absolute', top: -120, right: -105, width: 290, height: 290, borderRadius: 145, backgroundColor: 'rgba(183,243,74,0.035)', borderWidth: 1, borderColor: 'rgba(183,243,74,0.10)' },
+  orbitBottom: { position: 'absolute', bottom: -165, left: -105, width: 320, height: 320, borderRadius: 160, backgroundColor: 'rgba(35,191,234,0.035)', borderWidth: 1, borderColor: 'rgba(35,191,234,0.10)' },
   inner: { flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: 34, paddingBottom: 30 },
   brandHeader: { alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   headline: { color: COLORS.text, fontSize: 27, fontWeight: '800', letterSpacing: -0.9, textAlign: 'center', marginBottom: 7 },
