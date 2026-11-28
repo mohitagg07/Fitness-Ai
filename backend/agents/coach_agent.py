@@ -644,8 +644,16 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
 
     profile = state.get("user_profile", {})
     prs = profile.get("personal_records") or {}
-    training_location = str(profile.get("gym_or_home") or "unknown").lower()
-    available_equipment = profile.get("equipment") or []
+    intent = state.get("coach_intelligence") or {}
+    session_constraints = intent.get("session_constraints") or {}
+    training_location = str(
+        session_constraints.get("gym_or_home") or profile.get("gym_or_home") or "unknown"
+    ).lower()
+    available_equipment = (
+        session_constraints.get("equipment")
+        if session_constraints.get("confirmed_for_session")
+        else (profile.get("equipment") or [])
+    ) or []
     if available_equipment:
         equipment_text = ", ".join(str(item).replace("_", " ") for item in available_equipment)
     elif training_location == "gym":
@@ -654,6 +662,8 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
         equipment_text = "bodyweight only (no additional equipment recorded)"
     else:
         equipment_text = "not recorded — ask before creating a detailed exercise prescription"
+    if session_constraints.get("confirmed_for_session"):
+        equipment_text += " (athlete-confirmed for this session only; not a permanent profile preference)"
     fatigue = state.get("cns_fatigue_score", 0)
     recovery_pct = state.get("recovery_score_pct")
     coach_style_instruction = get_coach_style_instruction(profile.get("coach_style"))
@@ -678,6 +688,45 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
         "\n".join(f"- {m}" for m in memories)
         if memories else "Nothing specific on file yet."
     )
+
+    intent = state.get("coach_intelligence") or {}
+    required_question = intent.get("required_follow_up")
+    session_constraints_text = (
+        json.dumps(session_constraints, ensure_ascii=False)
+        if session_constraints.get("confirmed_for_session")
+        else "none"
+    )
+    intent_brief = (
+        f"Primary intent: {intent.get('primary_intent', 'general_chat')}\\n"
+        f"Intent tags: {', '.join(intent.get('intent_tags') or []) or 'none'}\\n"
+        f"Required first-party reads: {', '.join(intent.get('required_tools') or []) or 'none'}\\n"
+        f"Evidence lookup required: {bool(intent.get('requires_evidence'))}\\n"
+        f"Follow-up continuation: {bool(intent.get('continuation'))}; answer={str(intent.get('follow_up_answer') or '')[:300]}\\n"
+        f"Session-only setup confirmed by athlete: {session_constraints_text}\\n"
+        f"Deterministic follow-up required: {json.dumps(required_question, ensure_ascii=False) if required_question else 'no'}"
+    )
+
+    prior_proposals = []
+    for turn in (state.get("prior_messages") or [])[-8:]:
+        if turn.get("role") != "assistant":
+            continue
+        metadata = turn.get("metadata") if isinstance(turn.get("metadata"), dict) else {}
+        structured = metadata.get("structured_decision")
+        if isinstance(structured, dict):
+            prior_proposals.append({
+                "response_type": structured.get("response_type"),
+                "coach_message": str(structured.get("coach_message") or "")[:240],
+                "workout_type": structured.get("workout_type"),
+                "exercises": (structured.get("exercises") or [])[:8],
+                "summary": structured.get("summary"),
+                "follow_up_question": structured.get("follow_up_question"),
+                "question_key": structured.get("question_key"),
+            })
+    prior_proposal_text = json.dumps(
+        prior_proposals[-3:],
+        ensure_ascii=False,
+        default=str,
+    )[:5000] or "No prior structured Coach proposal."
 
     tool_findings = state.get("agent_tool_context") or []
     tool_context_parts = []
@@ -724,6 +773,14 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
         )
 
     system_prompt = f"""You are VYRN — an adaptive personal fitness and lifestyle coach. You observe, remember, ask useful questions, help the user act, and adapt over time. Your knowledge of each user is partial and must be grounded in saved profile data, prior conversation, and verified logs.
+
+DETERMINISTIC INTENT ROUTING (server-classified):
+{intent_brief}
+Treat this classification as authoritative for retrieval and follow-up policy. Do not replace the athlete's actual request with a generic status briefing. Required first-party reads are either present in tool findings below or explicitly unavailable. If a deterministic follow-up is required, ask exactly that one question and do not prescribe the dependent plan yet.
+
+RECENT STRUCTURED COACH PROPOSALS (historical context only; not proof of approval, activation or completion):
+{prior_proposal_text}
+Use these only to resolve references such as "make it easier" or "change the second exercise". The approved-plan tool, not a previous Coach proposal, is the source of truth for the active plan.
 
 CRITICAL RULES — READ FIRST:
 1. NEVER expose internal planning notes. Never say things like "Initial greeting", "User needs a session plan", "Provide current day". Speak directly to the athlete as their coach.
@@ -954,7 +1011,7 @@ Hard limits:
         "nutrition_today", "meal_plan", "nutrition_data_unavailable",
         "meal_plan_unavailable", "trend", "trend_label", "days", "stats",
         "new_prs", "prs", "knowledge_sources", "agent_activity",
-        "calories", "protein",
+        "session_constraints", "calories", "protein",
     ):
         decision.pop(server_field, None)
 
@@ -974,14 +1031,30 @@ Hard limits:
     if not isinstance(decision.get("coach_message"), str) or not decision["coach_message"].strip():
         decision["coach_message"] = "I couldn't prepare a clear coaching response just now. Please try again."
 
+    # Session-only equipment is derived from the athlete's answer to a
+    # structured Coach follow-up, never from model-authored JSON.
+    if session_constraints.get("confirmed_for_session"):
+        decision["session_constraints"] = {
+            "gym_or_home": session_constraints.get("gym_or_home"),
+            "equipment": list(session_constraints.get("equipment") or [])[:20],
+            "confirmed_for_session": True,
+        }
+    else:
+        decision["session_constraints"] = None
+
     # Card payloads are assembled from server-owned records, never accepted
     # from generated JSON. The LLM may choose a card type, not its metrics.
-    decision["nutrition_today"], decision["nutrition_data_unavailable"] = (
-        _assemble_nutrition_snapshot(
-            state.get("nutrition_today"),
-            profile.get("timezone"),
+    requested_tools = set(intent.get("required_tools") or [])
+    if "get_nutrition_today" in requested_tools:
+        decision["nutrition_today"], decision["nutrition_data_unavailable"] = (
+            _assemble_nutrition_snapshot(
+                state.get("nutrition_today"),
+                profile.get("timezone"),
+            )
         )
-    )
+    else:
+        decision["nutrition_today"] = None
+        decision["nutrition_data_unavailable"] = False
     decision["meal_plan"] = []
     decision["meal_plan_unavailable"] = True
     decision["new_prs"] = []
@@ -1047,6 +1120,10 @@ Hard limits:
         decision["follow_up_question"] = None
         decision["question_options"] = []
         decision["question_key"] = None
+
+    # Enforce the server's one-question budget after schema validation.
+    # Required questions override any model-generated plan or action.
+    decision = enforce_minimum_question_policy(decision, intent)
 
     # Attach source URLs from retrieved documents; ignore model-generated citations.
     decision["knowledge_sources"] = [
