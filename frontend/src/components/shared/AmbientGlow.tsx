@@ -1,9 +1,9 @@
 // VYRN — AmbientGlow
 //
 // The "dynamic backgrounds" layer from the design brief: Recovery gets a
-// soft green glow, Workout a slight lime pulse, Coach a purple wash tied
-// to "the coach is thinking." Deliberately one absolutely-positioned
-// gradient blob, animated only via Reanimated's UI-thread opacity/scale —
+// restrained multi-hue aurora, Workout a slight lime pulse, Coach a richer
+// purple/cyan/coral intelligence wash. Glows stay behind content and use
+// Reanimated's UI-thread opacity/scale —
 // it never touches React state, so it costs nothing extra behind a
 // scrolling list, and it never gets louder than ~16% opacity because the
 // brief is explicit: "barely visible."
@@ -69,11 +69,14 @@ export default function AmbientGlow({ variant, recoveryScore0to100 }: Props) {
           style={styles.blob}
         />
       </Animated.View>
-      {variant === 'coach' ? (
+      {(variant === 'coach' || variant === 'recovery') ? (
         <>
           <Animated.View style={[styles.cyanBloom, animatedStyle]}>
             <LinearGradient
-              colors={[alpha(COLORS.coachCyan, 0.27), alpha(COLORS.coachCyan, 0)]}
+              colors={[
+                alpha(COLORS.coachCyan, variant === 'coach' ? 0.27 : 0.18),
+                alpha(COLORS.coachCyan, 0),
+              ]}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={styles.secondaryBlob}
@@ -81,7 +84,10 @@ export default function AmbientGlow({ variant, recoveryScore0to100 }: Props) {
           </Animated.View>
           <Animated.View style={[styles.coralBloom, animatedStyle]}>
             <LinearGradient
-              colors={[alpha(COLORS.coachCoral, 0.22), alpha(COLORS.coachCoral, 0)]}
+              colors={[
+                alpha(COLORS.coachCoral, variant === 'coach' ? 0.22 : 0.13),
+                alpha(COLORS.coachCoral, 0),
+              ]}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={styles.secondaryBlob}
