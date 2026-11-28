@@ -1,47 +1,46 @@
 /**
  * VYRN — Quiet Performance visual system.
  *
- * A near-black mineral canvas gives training data depth. Acid-lime is reserved
- * for actions and positive readiness; ultraviolet and ice-blue are secondary
- * intelligence signals, never competing for the same visual priority.
+ * A mineral graphite canvas, clearly separated surface elevations and one
+ * controlled acid-lime action accent create depth without making every card
+ * glow. Cyan, violet and warm recovery colors remain semantic signals.
  */
 export const COLORS = {
-  // Deep ink canvas and layered graphite surfaces.
+  // Layered graphite surfaces.
   background:     '#080B11',
-  backgroundTop:  '#101722',
+  backgroundTop:  '#111A25',
   backgroundBot:  '#080D14',
-  card:           '#111823',
-  cardElevated:   '#182230',
-  cardBorder:     '#293747',
-  inputBg:        '#0D141E',
+  card:           '#111A25',
+  cardElevated:   '#192634',
+  cardBorder:     '#2B3B4B',
+  inputBg:        '#0D151F',
 
-  // Warm, high-contrast type with restrained secondary hierarchy.
-  text:           '#F4F5EF',
-  textSecondary:  '#B3BECA',
-  textMuted:      '#7F8D9C',
-  textDim:        '#77889A',
+  // High-contrast neutral type.
+  text:           '#F4F6F2',
+  textSecondary:  '#B8C3CD',
+  textMuted:      '#8795A3',
+  textDim:        '#718191',
 
-  // Borders carry structure without looking like wireframes.
-  border:         '#263342',
-  borderLight:    '#35475A',
+  // Surface edges.
+  border:         '#293847',
+  borderLight:    '#3A4B5C',
 
-  // Recovery semantics: lime / amber / coral.
-  recoveryHigh:   '#CFFF66',
-  recoveryMed:    '#FFC66D',
-  recoveryLow:    '#FF7487',
+  // Recovery semantics: never use these for decorative UI.
+  recoveryHigh:   '#CFFF77',
+  recoveryMed:    '#FFD087',
+  recoveryLow:    '#FF7E8D',
 
-  // Performance / recovery data families.
+  // Performance and recovery data families.
   strain:         '#69D5F5',
   strainGlow:     '#D7FF55',
   sleep:          '#B5A2FF',
   recoveryBlue:   '#70BFFF',
 
-  // VYRN action accent — luminous, not radioactive.
+  // VYRN action accent.
   primaryGreen:   '#D0FF55',
   primaryBlue:    '#69D5F5',
 
-  // Coach intelligence palette — violet, cyan, coral and mint create
-  // an iridescent product signature without changing recovery semantics.
+  // Coach intelligence.
   coachPurple:    '#B7A0FF',
   coachLavender:  '#D6C4FF',
   coachCyan:      '#6EDDF6',
@@ -50,16 +49,16 @@ export const COLORS = {
   coachDeep:      '#17162F',
 
   // Semantic aliases.
-  success: '#CFFF66',
-  warning: '#FFC66D',
-  danger:  '#FF7487',
+  success: '#CFFF77',
+  warning: '#FFD087',
+  danger:  '#FF7E8D',
   info:    '#69D5F5',
 
-  // Floating bottom navigation.
+  // Persistent bottom navigation.
   tabActive:   '#D0FF55',
-  tabInactive: '#778596',
-  tabBg:       '#0B111A',
-  tabBorder:   '#202C3A',
+  tabInactive: '#8795A3',
+  tabBg:       '#0A111A',
+  tabBorder:   '#293847',
 
   // Chat.
   userBubble: '#1C2A3A',
@@ -67,7 +66,7 @@ export const COLORS = {
   // Achievements.
   gold: '#EBC977',
 
-  // Nutrition data — distinct hues that stay readable on graphite.
+  // Nutrition data families.
   calories: '#FF9C78',
   protein:  '#F08CB6',
   carbs:    '#D0FF55',
