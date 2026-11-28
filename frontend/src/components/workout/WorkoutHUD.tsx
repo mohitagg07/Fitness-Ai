@@ -1379,7 +1379,7 @@ function WorkoutHUD() {
           </View>
           <ProfileAvatar size={42} onPress={() => router.push('/(tabs)/profile')} />
         </View>
-        <ScrollView style={S.preSessionScroll} contentContainerStyle={S.preSession} showsVerticalScrollIndicator={false}>
+        <ScrollView style={S.preSessionScroll} contentContainerStyle={[S.preSession, { paddingBottom: Math.max(insets.bottom, 12) + 48 }]} showsVerticalScrollIndicator={false}>
           <View style={S.trainIntro}>
             <Text style={S.trainEyebrow}>YOUR TRAINING SPACE</Text>
             <Text style={S.gymTitle}>Make today count.</Text>
@@ -1968,7 +1968,7 @@ const S = StyleSheet.create({
   screenBarTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 24 },
   // Pre-session: a clear plan preview and two distinct start paths.
   preSessionScroll: { flex: 1 },
-  preSession: { flexGrow: 1, alignItems: 'stretch', paddingHorizontal: SPACING.xl, paddingTop: SPACING.xl, paddingBottom: 28 },
+  preSession: { flexGrow: 1, alignItems: 'stretch', paddingHorizontal: SPACING.xl, paddingTop: SPACING.xl, paddingBottom: 48 },
   trainIntro: { marginBottom: SPACING.xl },
   trainEyebrow: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 10, marginBottom: SPACING.sm },
   gymTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 34, lineHeight: 40, letterSpacing: -0.9, textAlign: 'left' },
