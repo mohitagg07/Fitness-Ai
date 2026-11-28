@@ -79,6 +79,9 @@ TOOL_POLICY = {
     "training_progress": [
         "get_recent_workouts", "get_weight_trend", "get_active_training_plan",
     ],
+    "weekly_summary": [
+        "get_recent_workouts", "get_recovery_checkins", "get_active_training_plan",
+    ],
     "consistency": [
         "get_profile_constraints", "get_recent_workouts", "get_active_training_plan",
     ],
@@ -96,6 +99,7 @@ RESPONSE_TYPE_HINTS = {
     "recovery": "recovery_advice",
     "weight_progress": "progress_update",
     "training_progress": "progress_update",
+    "weekly_summary": "weekly_summary",
     "consistency": "chat",
     "set_log": "live_set",
     "general_education": "chat",
@@ -199,6 +203,13 @@ def _detect_tags(text: str, is_set_log: bool) -> list[str]:
         "not gaining weight", "weight stalled",
     )):
         tags.append("weight_progress")
+    if _has_any(text, (
+        "weekly summary", "week summary", "summarise my week",
+        "summarize my week", "how was my week", "how did i do this week",
+        "last 7 days", "past 7 days", "weekly training report",
+    )):
+        tags.append("weekly_summary")
+
     if _has_any(text, (
         "progress", "plateau", "personal record", "pr", "strength",
         "muscle growth", "muscle gain", "getting stronger", "not growing",
@@ -449,6 +460,8 @@ def classify_coach_intent(
             primary = "exercise_technique"
         elif "weight_progress" in tags:
             primary = "weight_progress"
+        elif "weekly_summary" in tags:
+            primary = "weekly_summary"
         elif "training_progress" in tags:
             primary = "training_progress"
         elif "recovery" in tags:
@@ -468,7 +481,10 @@ def classify_coach_intent(
         for tool_name in TOOL_POLICY.get(intent, []):
             if tool_name not in required_tools:
                 required_tools.append(tool_name)
-    required_tools = required_tools[:4]
+    if any(tag in tags for tag in ("nutrition_plan", "nutrition_review")):
+        if "get_nutrition_today" not in required_tools:
+            required_tools.append("get_nutrition_today")
+    required_tools = required_tools[:5]
 
     question = _missing_detail(primary, text, profile)
     session_constraints = (

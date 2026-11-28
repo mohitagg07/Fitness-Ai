@@ -79,7 +79,7 @@ async def run_agentic_research(
     for name in (intent_context or {}).get("required_tools") or []:
         if name in tools_by_name and name not in required_names:
             required_names.append(name)
-    required_names = required_names[:4]
+    required_names = required_names[:5]
     tool_args = {
         "get_recent_workouts": {"days": 60, "limit": 20},
         "get_recovery_checkins": {"days": 14},

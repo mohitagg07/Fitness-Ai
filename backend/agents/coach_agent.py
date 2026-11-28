@@ -744,7 +744,9 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
     # values above) — lets the coach say "you're 40g short on protein
     # today" or "you're down 1.2kg this month" grounded in real logs.
     nutrition_today = state.get("nutrition_today")
-    if nutrition_today is None or nutrition_today.get("available") is False:
+    if nutrition_today is None:
+        nutrition_text = "Nutrition was not retrieved for this intent. Do not mention intake totals."
+    elif nutrition_today.get("available") is False:
         nutrition_text = "Nutrition data unavailable this turn. Do not state that no meals were logged."
     elif nutrition_today.get("logged"):
         nutrition_text = (
@@ -757,7 +759,9 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
         nutrition_text = "The nutrition query succeeded; no meals were logged today."
 
     weight_trend = state.get("weight_trend")
-    if weight_trend is None or weight_trend.get("available") is False:
+    if weight_trend is None:
+        weight_text = "Body-weight history was not retrieved for this intent. Do not mention a weight trend."
+    elif weight_trend.get("available") is False:
         weight_text = "Body-weight data unavailable this turn. Do not state that the athlete has no weigh-ins."
     elif weight_trend.get("has_data"):
         direction_word = {"up": "up", "down": "down", "stable": "stable"}[weight_trend["direction"]]
@@ -1124,6 +1128,15 @@ Hard limits:
     # Enforce the server's one-question budget after schema validation.
     # Required questions override any model-generated plan or action.
     decision = enforce_minimum_question_policy(decision, intent)
+
+    # The server classifier owns the response family. The model controls
+    # the natural-language content, not which product card handles the request.
+    response_hint = intent.get("response_type_hint")
+    if response_hint in {
+        "workout_plan", "live_set", "nutrition_tip", "recovery_advice",
+        "progress_update", "weekly_summary", "chat",
+    } and not intent.get("required_follow_up"):
+        decision["response_type"] = response_hint
 
     # Attach source URLs from retrieved documents; ignore model-generated citations.
     decision["knowledge_sources"] = [
