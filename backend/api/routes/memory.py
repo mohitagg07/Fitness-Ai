@@ -64,7 +64,7 @@ async def get_memories(current_user: dict = Depends(get_current_user)):
     except Exception as exc:
         raise HTTPException(
             503,
-            "Persistent Coach memory is unavailable. Apply MIGRATION_v16_supabase_coach_memories.sql and retry.",
+            "Persistent Coach memory is temporarily unavailable. Retry after the datastore connection is restored.",
         ) from exc
     # Group by category for frontend rendering
     grouped: dict = {}
@@ -86,7 +86,7 @@ async def add_memory(
     category = payload.category if payload.category in VALID_CATEGORIES else "general"
     fact_id = remember(current_user["user_id"], payload.fact, category=category)
     if not fact_id:
-        raise HTTPException(503, "Persistent Coach memory is unavailable. Check the Supabase memory migration and retry.")
+        raise HTTPException(503, "Persistent Coach memory is temporarily unavailable. Retry after the datastore connection is restored.")
     return {"id": fact_id, "fact": payload.fact, "category": category}
 
 

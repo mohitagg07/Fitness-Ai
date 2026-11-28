@@ -335,6 +335,13 @@ class ChatMessage(BaseModel):
     session_id: Optional[str] = None
     timezone: str = Field(default="UTC", min_length=1, max_length=64)
 
+    @field_validator("session_id")
+    @classmethod
+    def reject_reserved_memory_session(cls, value):
+        if value == "__vyrn_memory__":
+            raise ValueError("This session identifier is reserved.")
+        return value
+
 
 class CoachExercise(BaseModel):
     """Bounded exercise data used by the Coach cards and plan-draft adapter."""

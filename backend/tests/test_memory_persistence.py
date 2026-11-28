@@ -77,7 +77,16 @@ class MemoryQuery:
         return SimpleNamespace(data=matched[:getattr(self, "limit_value", len(matched))])
 
     def _matches(self, row):
-        return all(row.get(key) == value for _op, key, value in self.filters if _op == "eq")
+        equality_matches = all(
+            row.get(key) == value
+            for _op, key, value in self.filters
+            if _op == "eq"
+        )
+        if not equality_matches:
+            return False
+        if getattr(self, "or_expression", None):
+            return row.get("session_id") is None or row.get("session_id") != memory_client.MEMORY_SESSION_ID
+        return True
 
 
 class MemorySupabase:
