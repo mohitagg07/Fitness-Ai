@@ -250,7 +250,7 @@ export default function ProfileScreen() {
 
       <ScrollView
         style={styles.container}
-        contentContainerStyle={{ width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: responsive.gutter * 2 }}
+        contentContainerStyle={{ width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: Math.max(insets.bottom, 12) + 40 }}
       >
         <Reveal delay={20}><View style={[styles.header, { paddingTop: insets.top + 15 }]}>
           <View style={styles.logoBar}>
