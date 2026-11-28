@@ -60,21 +60,18 @@ function TabBarIcon({
     return () => animation.stop();
   }, [focused, scale, reduceMotion]);
 
-  const isTrainActive = tab.name === 'workout' && focused;
-
   return (
     <Animated.View
       style={[
-        isTrainActive ? styles.trainActiveIcon : focused ? styles.activeIcon : styles.icon,
+        focused ? styles.activeIcon : styles.icon,
         { transform: [{ scale }] },
       ]}
     >
       <Ionicons
         name={focused ? tab.activeIcon : tab.icon}
-        size={tab.name === 'workout' ? 22 : 20}
-        color={isTrainActive ? COLORS.background : color}
+        size={19}
+        color={focused ? COLORS.tabActive : color}
       />
-      {focused && <View style={styles.activeIndicator} />}
     </Animated.View>
   );
 }
@@ -256,8 +253,8 @@ export default function TabsLayout() {
           borderBottomWidth: 0,
           borderRadius: 0,
           paddingBottom: bottomInset,
-          paddingTop: 6,
-          height: 66 + bottomInset,
+          paddingTop: 7,
+          height: 74 + bottomInset,
           elevation: 0,
           shadowOpacity: 0,
         },
@@ -266,12 +263,18 @@ export default function TabsLayout() {
         tabBarShowLabel: true,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
-          fontSize: 10,
+          fontSize: 9,
           fontWeight: '600',
-          letterSpacing: 0.1,
-          marginTop: 0,
-          lineHeight: 12,
+          letterSpacing: 0,
+          marginTop: 2,
+          lineHeight: 11,
         },
+        tabBarItemStyle: {
+          flex: 1,
+          minWidth: 0,
+          paddingHorizontal: 0,
+        },
+        tabBarIconStyle: { marginTop: 0 },
         tabBarHideOnKeyboard: true,
       }}
     >
@@ -281,9 +284,9 @@ export default function TabsLayout() {
           name={tab.name}
           options={{
             title: tab.title,
-            // Inactive items remain icon-only; the active destination is
-            // named directly under its icon.
-            tabBarLabel: ({ focused }) => focused ? tab.title : '',
+            // Keep every destination named so the six-section navigation
+            // is discoverable without relying on icon recognition.
+            tabBarLabel: tab.title,
             tabBarAccessibilityLabel: tab.title,
             tabBarIcon: ({ color, focused }) => (
               <TabBarIcon tab={tab} color={color} focused={focused} />
@@ -306,40 +309,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   icon: {
-    width: 42,
-    height: 32,
+    width: 36,
+    height: 29,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 11,
   },
   activeIcon: {
-    width: 42,
-    height: 32,
+    width: 36,
+    height: 29,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: alpha(COLORS.primaryGreen, 0.13),
+    borderRadius: 11,
+    backgroundColor: alpha(COLORS.primaryGreen, 0.12),
     borderWidth: 1,
-    borderColor: alpha(COLORS.primaryGreen, 0.12),
-  },
-  trainActiveIcon: {
-    width: 38,
-    height: 32,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primaryGreen,
-    shadowColor: COLORS.primaryGreen,
-    shadowOpacity: 0.32,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 5,
-  },
-  activeIndicator: {
-    position: 'absolute',
-    bottom: -5,
-    width: 16,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: COLORS.tabActive,
+    borderColor: alpha(COLORS.primaryGreen, 0.2),
   },
 });
