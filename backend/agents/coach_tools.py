@@ -45,13 +45,14 @@ def build_coach_tools(user_id: str, profile: dict | None = None) -> list[Structu
         days = max(1, min(int(days), 90))
         limit = max(1, min(int(limit), 20))
         try:
+            today = local_today(safe_profile.get("timezone") or safe_profile.get("timezone_name"))
             client = get_supabase()
             result = (
                 client.table("workout_sessions")
                 .select("id, session_date, workout_type, day_label, status, completed, total_volume_kg, duration_minutes")
                 .eq("user_id", user_id)
-                .gte("session_date", str(date.today() - timedelta(days=days)))
-                .lte("session_date", str(date.today()))
+                .gte("session_date", str(today - timedelta(days=days)))
+                .lte("session_date", str(today))
                 .in_("status", ["completed", "active", "paused"])
                 .order("session_date", desc=True)
                 .limit(limit)
@@ -88,11 +89,12 @@ def build_coach_tools(user_id: str, profile: dict | None = None) -> list[Structu
         that the athlete consumed zero; report that no meals were logged.
         """
         try:
+            today = local_today(safe_profile.get("timezone") or safe_profile.get("timezone_name"))
             result = (
                 get_supabase().table("nutrition_logs")
                 .select("meal_name, calories, protein_g, carbs_g, fat_g, water_ml, log_date")
                 .eq("user_id", user_id)
-                .eq("log_date", str(date.today()))
+                .eq("log_date", str(today))
                 .order("id", desc=False)
                 .execute()
             )
@@ -104,7 +106,7 @@ def build_coach_tools(user_id: str, profile: dict | None = None) -> list[Structu
             }
             return _json({
                 "available": True,
-                "date": str(date.today()),
+                "date": str(today),
                 "logged": bool(rows),
                 "meal_count": len(rows),
                 "totals": totals if rows else None,
@@ -150,14 +152,15 @@ def build_coach_tools(user_id: str, profile: dict | None = None) -> list[Structu
         7–90. Do not extrapolate beyond the returned measurements.
         """
         days = max(7, min(int(days), 90))
+        today = local_today(safe_profile.get("timezone") or safe_profile.get("timezone_name"))
         try:
             result = (
                 get_supabase().table("progress_metrics")
                 .select("weight_kg, recorded_date")
                 .eq("user_id", user_id)
                 .not_.is_("weight_kg", "null")
-                .gte("recorded_date", str(date.today() - timedelta(days=days)))
-                .lte("recorded_date", str(date.today()))
+                .gte("recorded_date", str(today - timedelta(days=days)))
+                .lte("recorded_date", str(today))
                 .order("recorded_date", desc=False)
                 .limit(100)
                 .execute()
