@@ -333,6 +333,7 @@ class SessionComplete(BaseModel):
 class ChatMessage(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
     session_id: Optional[str] = None
+    timezone: str = Field(default="UTC", min_length=1, max_length=64)
 
 
 class CoachExercise(BaseModel):
