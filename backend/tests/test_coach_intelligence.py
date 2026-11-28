@@ -435,3 +435,76 @@ def test_plain_gym_answer_asks_for_equipment_instead_of_assuming_full_gym():
     assert result["required_follow_up"]["key"] == "available_equipment"
     assert result["required_follow_up"]["question"] == "Which equipment can you use at that gym?"
     assert result["session_constraints"]["confirmed_for_session"] is False
+
+
+def test_agentic_nutrition_result_is_the_single_source_for_the_card():
+    import json
+    from agents.coach_agent import load_nutrition_and_weight_node
+
+    state = {
+        "emergency": False,
+        "agent_tool_context": [{
+            "tool": "get_nutrition_today",
+            "available": True,
+            "result": json.dumps({
+                "available": True,
+                "date": "2026-11-28",
+                "logged": True,
+                "totals": {
+                    "calories": 620,
+                    "protein_g": 42,
+                    "carbs_g": 70,
+                    "fat_g": 18,
+                    "water_ml": 400,
+                },
+            }),
+        }],
+    }
+
+    load_nutrition_and_weight_node(state)
+
+    assert state["nutrition_today"]["available"] is True
+    assert state["nutrition_today"]["protein_g"] == 42
+    assert state["nutrition_today"]["date"] == "2026-11-28"
+
+
+def test_failed_nutrition_tool_does_not_become_an_empty_log_card():
+    from agents.coach_agent import load_nutrition_and_weight_node
+
+    state = {
+        "emergency": False,
+        "agent_tool_context": [{
+            "tool": "get_nutrition_today",
+            "available": False,
+            "result": '{"available": false, "message": "Supabase unavailable"}',
+        }],
+    }
+
+    load_nutrition_and_weight_node(state)
+
+    assert state["nutrition_today"]["available"] is False
+    assert state["nutrition_today"]["logged"] is False
+
+
+def test_successful_empty_weight_tool_is_not_reported_as_unavailable():
+    import json
+    from agents.coach_agent import load_nutrition_and_weight_node
+
+    state = {
+        "emergency": False,
+        "agent_tool_context": [{
+            "tool": "get_weight_trend",
+            "available": True,
+            "result": json.dumps({
+                "available": True,
+                "has_data": False,
+                "window_days": 30,
+                "message": "No body-weight entries were logged in this window.",
+            }),
+        }],
+    }
+
+    load_nutrition_and_weight_node(state)
+
+    assert state["weight_trend"]["available"] is True
+    assert state["weight_trend"]["has_data"] is False
