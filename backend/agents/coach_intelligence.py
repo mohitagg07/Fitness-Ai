@@ -135,7 +135,10 @@ def _detect_tags(text: str, is_set_log: bool) -> list[str]:
         "workout plan", "training plan", "build me a workout", "make me a workout",
         "today's workout", "todays workout", "workout for today", "training routine",
         "workout routine", "training split", "program for me", "plan my week",
-        "adjust my week", "what should i train",
+        "adjust my week", "what should i train", "restart my routine",
+        "start training again", "build my week", "make my week",
+        "workout today", "what's my workout", "whats my workout",
+        "what is my workout",
     )):
         tags.append("workout_plan")
     elif _has_any(text, ("workout", "routine", "training split", "program")) and _has_any(
@@ -170,22 +173,35 @@ def _detect_tags(text: str, is_set_log: bool) -> list[str]:
     if _has_any(text, (
         "recovery", "sleep", "fatigue", "tired", "exhausted",
         "readiness", "rest day", "sore from", "sleep quality",
+        "can i train today", "should i train today",
+        "can i work out today", "should i work out today",
+        "am i ready to train", "am i recovered",
+        "low energy", "no energy", "feeling weak",
+        "slept badly", "poor sleep",
     )):
         tags.append("recovery")
 
     if _has_any(text, (
         "body weight", "my weight", "weight trend", "body fat",
         "body composition", "weight loss", "fat loss", "gaining weight",
+        "scale is not moving", "weight is not moving", "not losing weight",
+        "not gaining weight", "weight stalled",
     )):
         tags.append("weight_progress")
     if _has_any(text, (
         "progress", "plateau", "personal record", "pr", "strength",
         "muscle growth", "muscle gain", "getting stronger", "not growing",
+        "last workout", "last session", "recent workouts", "recent sessions",
+        "training history", "what did i train", "what have i trained",
+        "what did i do last week", "how many workouts", "weekly training",
+        "last week training", "this week's training", "this weeks training",
     )):
         tags.append("training_progress")
     if _has_any(text, (
         "missed", "missed workouts", "consistency", "streak", "habit",
         "skipped", "falling off", "can't stay consistent", "schedule",
+        "unmotivated", "don't feel like training", "lost motivation",
+        "getting back on track", "restart my routine",
     )):
         tags.append("consistency")
 
@@ -309,19 +325,27 @@ def _intent_from_pending_question(decision: dict, metadata: dict) -> dict | None
 def _session_constraints_from_answer(question_key: str | None, answer: str) -> dict:
     text = _normalise(answer)
     if question_key in {"training_setup", "training_location", "available_equipment"}:
-        if _has_any(text, ("home bodyweight", "bodyweight only at home", "at home", "home workout", "no equipment")):
-            return {"gym_or_home": "home", "equipment": [], "confirmed_for_session": True}
-        if _has_any(text, (
-            "home dumbbells only", "home dumbbell only", "dumbbells only at home",
-            "home with dumbbells", "home dumbbells",
-        )):
-            return {"gym_or_home": "home", "equipment": ["dumbbell"], "confirmed_for_session": True}
-        if _has_any(text, (
-            "resistance bands only", "home bands only", "bands only",
-            "home with bands", "home resistance bands",
-        )):
-            return {"gym_or_home": "home", "equipment": ["resistance_bands"], "confirmed_for_session": True}
-        if _has_any(text, ("full gym", "gym access", "at a gym")):
+        is_home = _has_any(text, ("at home", "home workout", "home gym", "home setup"))
+        if is_home:
+            equipment = []
+            equipment_terms = (
+                (("dumbbell", "dumbbells"), "dumbbell"),
+                (("band", "bands", "resistance band"), "resistance_bands"),
+                (("barbell", "barbells"), "barbell"),
+                (("kettlebell", "kettlebells"), "kettlebell"),
+                (("pull up bar", "pull-up bar"), "pull_up_bar"),
+                (("bench",), "bench"),
+            )
+            for phrases, equipment_name in equipment_terms:
+                if _has_any(text, phrases) and equipment_name not in equipment:
+                    equipment.append(equipment_name)
+            return {
+                "gym_or_home": "home",
+                "equipment": equipment,
+                "confirmed_for_session": True,
+            }
+
+        if _has_any(text, ("full gym", "full gym access", "complete gym", "commercial gym with full equipment")):
             return {
                 "gym_or_home": "gym",
                 "equipment": ["barbell", "dumbbell", "machine", "cable", "squat_rack", "pull_up_bar", "bench"],
@@ -329,10 +353,16 @@ def _session_constraints_from_answer(question_key: str | None, answer: str) -> d
             }
         if _has_any(text, ("machines and cables", "machines only", "cables only")):
             return {"gym_or_home": "gym", "equipment": ["machine", "cable"], "confirmed_for_session": True}
+        if _has_any(text, ("barbell and rack", "barbell only", "barbell with rack")):
+            return {"gym_or_home": "gym", "equipment": ["barbell", "squat_rack"], "confirmed_for_session": True}
         if _has_any(text, ("dumbbells only", "just dumbbells")):
             return {"gym_or_home": None, "equipment": ["dumbbell"], "confirmed_for_session": True}
         if _has_any(text, ("bodyweight only", "no equipment")):
             return {"gym_or_home": None, "equipment": [], "confirmed_for_session": True}
+        if _has_any(text, ("gym", "at a gym", "in the gym", "gym access")):
+            # Location is known, but the exact equipment is not. Ask one
+            # targeted follow-up instead of pretending a full gym is available.
+            return {"gym_or_home": "gym", "equipment": [], "confirmed_for_session": False}
     return {}
 
 
@@ -355,15 +385,35 @@ def classify_coach_intent(
         if previous_intent:
             continued = dict(previous_intent)
             question_key = decision.get("question_key")
+            session_constraints = _session_constraints_from_answer(question_key, str(user_message))
+            next_question = None
+            if (
+                previous_intent.get("primary_intent") == "workout_plan"
+                and question_key in {"training_setup", "training_location", "available_equipment"}
+                and session_constraints.get("gym_or_home") == "gym"
+                and not session_constraints.get("equipment")
+            ):
+                next_question = {
+                    "key": "available_equipment",
+                    "question": "Which equipment can you use at that gym?",
+                    "options": [
+                        "Full gym equipment",
+                        "Machines and cables only",
+                        "Dumbbells only",
+                        "Barbell and rack",
+                    ],
+                    "coach_message": "Got it — you train at a gym. I just need to confirm the equipment before choosing exercises.",
+                    "response_type": "chat",
+                }
             continued.update({
                 "continuation": True,
                 "continuation_of": question_key or previous_intent.get("primary_intent"),
                 "follow_up_answer": str(user_message)[:300],
-                "required_follow_up": None,
-                "follow_up_required": False,
+                "required_follow_up": next_question,
+                "follow_up_required": next_question is not None,
                 "is_set_log": False,
                 "acute_safety_signal": False,
-                "session_constraints": _session_constraints_from_answer(question_key, str(user_message)),
+                "session_constraints": session_constraints,
             })
             return continued
 
