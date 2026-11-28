@@ -20,7 +20,7 @@ import json
 import logging
 import re
 from typing import TypedDict, List, Optional
-from datetime import date
+from datetime import date, timedelta
 
 from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
 from langchain_groq import ChatGroq
@@ -402,6 +402,89 @@ def load_nutrition_and_weight_node(state: WorkoutGraphState) -> WorkoutGraphStat
     return state
 
 
+def _build_verified_weekly_summary(state: WorkoutGraphState) -> dict | None:
+    """Build a 7-day view only from the authenticated workout-history tool result."""
+    profile = state.get("user_profile") or {}
+    today = local_today(profile.get("timezone"))
+    start = today - timedelta(days=6)
+
+    for finding in state.get("agent_tool_context") or []:
+        if not isinstance(finding, dict) or finding.get("tool") != "get_recent_workouts":
+            continue
+        try:
+            payload = json.loads(str(finding.get("result") or "{}"))
+        except Exception:
+            continue
+        if payload.get("available") is not True:
+            continue
+        if int(payload.get("window_days") or 0) < 7:
+            continue
+        raw_sessions = payload.get("sessions")
+        if not isinstance(raw_sessions, list):
+            continue
+
+        sessions_by_day: dict[date, list[dict]] = {}
+        for row in raw_sessions[:100]:
+            if not isinstance(row, dict) or not row.get("session_date"):
+                continue
+            try:
+                session_day = date.fromisoformat(str(row["session_date"])[:10])
+            except (TypeError, ValueError):
+                continue
+            if start <= session_day <= today:
+                sessions_by_day.setdefault(session_day, []).append(row)
+
+        day_rows = []
+        for offset in range(6, -1, -1):
+            current_day = today - timedelta(days=offset)
+            records = sessions_by_day.get(current_day, [])
+            completed_training = any(
+                (row.get("completed") is True or row.get("status") == "completed")
+                and str(row.get("workout_type") or "").lower() != "rest"
+                for row in records
+            )
+            completed_rest = any(
+                (row.get("completed") is True or row.get("status") == "completed")
+                and str(row.get("workout_type") or "").lower() == "rest"
+                for row in records
+            )
+            in_progress = any(row.get("status") in {"active", "paused"} for row in records)
+            status = (
+                "trained" if completed_training
+                else "rest" if completed_rest
+                else "in_progress" if in_progress
+                else "unlogged"
+            )
+            day_rows.append({
+                "label": current_day.strftime("%a")[:3],
+                "date": current_day.isoformat(),
+                "trained": status == "trained",
+                "rest": status == "rest",
+                "status": status,
+            })
+
+        completed_training_rows = [
+            row
+            for day, records in sessions_by_day.items()
+            for row in records
+            if (row.get("completed") is True or row.get("status") == "completed")
+            and str(row.get("workout_type") or "").lower() != "rest"
+        ]
+        stats: dict[str, Any] = {"sessions": len(completed_training_rows)}
+        volume_rows = [
+            row for row in completed_training_rows
+            if isinstance(row.get("total_volume_kg"), (int, float))
+            and float(row["total_volume_kg"]) >= 0
+        ]
+        if volume_rows:
+            stats["total_volume_kg"] = round(
+                sum(float(row["total_volume_kg"]) for row in volume_rows), 1
+            )
+        return {"days": day_rows, "stats": stats, "window_days": 7}
+
+    return None
+
+
 # ─── Node 3.75: Agentic read-only research loop ────────────────────────────────
 async def agentic_research_node(state: WorkoutGraphState) -> WorkoutGraphState:
     """Let LangGraph choose relevant, user-scoped read tools before coaching."""
@@ -772,6 +855,60 @@ Hard limits:
 
     if not isinstance(decision.get("coach_message"), str) or not decision["coach_message"].strip():
         decision["coach_message"] = "I couldn't prepare a clear coaching response just now. Please try again."
+
+    # Card payloads are assembled from server-owned records, never accepted
+    # from generated JSON. The LLM may choose a card type, not its metrics.
+    decision["nutrition_today"] = None
+    decision["nutrition_data_unavailable"] = state.get("nutrition_today") is None
+    decision["meal_plan"] = []
+    decision["meal_plan_unavailable"] = True
+    decision["new_prs"] = []
+    decision["prs"] = []
+    decision["trend"] = None
+    decision["trend_label"] = None
+    decision["days"] = []
+    decision["stats"] = None
+
+    nutrition_today = state.get("nutrition_today")
+    if isinstance(nutrition_today, dict):
+        logged = bool(nutrition_today.get("logged"))
+        consumed = {}
+        if logged:
+            for key in ("calories", "protein_g", "carbs_g", "fat_g", "water_ml"):
+                value = nutrition_today.get(key)
+                if isinstance(value, (int, float)) and value >= 0:
+                    consumed[key] = round(float(value), 1)
+        decision["nutrition_today"] = {
+            "date": local_today(profile.get("timezone")).isoformat(),
+            "logged": logged,
+            "consumed": consumed,
+            "targets": {},
+            "remaining": {},
+        }
+        decision["nutrition_data_unavailable"] = False
+
+    weight_trend = state.get("weight_trend") or {}
+    if weight_trend.get("has_data") and weight_trend.get("direction") in {"up", "down", "stable"}:
+        decision["trend"] = weight_trend["direction"]
+        delta = abs(float(weight_trend.get("delta_kg") or 0))
+        count = int(weight_trend.get("entries_count") or 0)
+        direction = {"up": "up", "down": "down", "stable": "stable"}[weight_trend["direction"]]
+        decision["trend_label"] = (
+            f"Logged weight is {direction} by {delta:g} kg across {count} weigh-ins "
+            f"in the last {int(weight_trend.get('window_days') or 30)} days."
+        )[:180]
+
+    weekly = _build_verified_weekly_summary(state)
+    if weekly:
+        decision["days"] = weekly["days"]
+        decision["stats"] = weekly["stats"]
+    elif decision.get("response_type") == "weekly_summary":
+        decision["response_type"] = "chat"
+        decision["coach_message"] = (
+            "I couldn't verify a complete 7-day workout log for a weekly summary. "
+            "I don't want to guess your session count or rest days. Ask me again after "
+            "your workout history is available."
+        )
     if decision.get("response_type") not in {
         "workout_plan", "live_set", "nutrition_tip", "recovery_advice",
         "progress_update", "weekly_summary", "chat", "emergency",
