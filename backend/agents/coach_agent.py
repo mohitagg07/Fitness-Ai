@@ -528,6 +528,36 @@ async def agentic_research_node(state: WorkoutGraphState) -> WorkoutGraphState:
 
 
 # ─── Node 4: Build Workout ────────────────────────────────────────────────────
+def _assemble_nutrition_snapshot(
+    nutrition_today: Optional[dict],
+    timezone_name: str | None,
+) -> tuple[Optional[dict], bool]:
+    """Build the public nutrition card only from a successful server query.
+
+    Returns (snapshot, unavailable). An available empty result is a valid
+    zero-entry snapshot; a failed query remains unavailable and creates no
+    synthetic empty card.
+    """
+    if not isinstance(nutrition_today, dict) or nutrition_today.get("available", True) is False:
+        return None, True
+
+    logged = bool(nutrition_today.get("logged"))
+    consumed = {}
+    if logged:
+        for key in ("calories", "protein_g", "carbs_g", "fat_g", "water_ml"):
+            value = nutrition_today.get(key)
+            if isinstance(value, (int, float)) and value >= 0:
+                consumed[key] = round(float(value), 1)
+
+    return {
+        "date": local_today(timezone_name).isoformat(),
+        "logged": logged,
+        "consumed": consumed,
+        "targets": {},
+        "remaining": {},
+    }, False
+
+
 def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
     if state.get("emergency"):
         state["reply"] = (
@@ -883,8 +913,12 @@ Hard limits:
 
     # Card payloads are assembled from server-owned records, never accepted
     # from generated JSON. The LLM may choose a card type, not its metrics.
-    decision["nutrition_today"] = None
-    decision["nutrition_data_unavailable"] = state.get("nutrition_today") is None
+    decision["nutrition_today"], decision["nutrition_data_unavailable"] = (
+        _assemble_nutrition_snapshot(
+            state.get("nutrition_today"),
+            profile.get("timezone"),
+        )
+    )
     decision["meal_plan"] = []
     decision["meal_plan_unavailable"] = True
     decision["new_prs"] = []
@@ -893,24 +927,6 @@ Hard limits:
     decision["trend_label"] = None
     decision["days"] = []
     decision["stats"] = None
-
-    nutrition_today = state.get("nutrition_today")
-    if isinstance(nutrition_today, dict):
-        logged = bool(nutrition_today.get("logged"))
-        consumed = {}
-        if logged:
-            for key in ("calories", "protein_g", "carbs_g", "fat_g", "water_ml"):
-                value = nutrition_today.get(key)
-                if isinstance(value, (int, float)) and value >= 0:
-                    consumed[key] = round(float(value), 1)
-        decision["nutrition_today"] = {
-            "date": local_today(profile.get("timezone")).isoformat(),
-            "logged": logged,
-            "consumed": consumed,
-            "targets": {},
-            "remaining": {},
-        }
-        decision["nutrition_data_unavailable"] = False
 
     weight_trend = state.get("weight_trend") or {}
     if weight_trend.get("has_data") and weight_trend.get("direction") in {"up", "down", "stable"}:

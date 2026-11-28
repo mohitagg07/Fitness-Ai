@@ -487,3 +487,63 @@ def test_coach_empty_weight_snapshot_is_distinct_from_unavailable(monkeypatch):
     assert result["available"] is True
     assert result["has_data"] is False
     assert result["window_days"] == 30
+
+
+def test_nutrition_card_assembly_does_not_turn_failed_query_into_empty_card(monkeypatch):
+    from agents.coach_agent import _assemble_nutrition_snapshot
+
+    snapshot, unavailable = _assemble_nutrition_snapshot(
+        {"available": False, "logged": False},
+        "Asia/Kolkata",
+    )
+
+    assert snapshot is None
+    assert unavailable is True
+
+
+def test_nutrition_card_assembly_keeps_successful_empty_query_available(monkeypatch):
+    from agents.coach_agent import _assemble_nutrition_snapshot
+
+    monkeypatch.setattr(
+        "agents.coach_agent.local_today",
+        lambda _timezone: date(2026, 11, 28),
+    )
+    snapshot, unavailable = _assemble_nutrition_snapshot(
+        {"available": True, "logged": False, "calories": 0},
+        "Asia/Kolkata",
+    )
+
+    assert unavailable is False
+    assert snapshot["logged"] is False
+    assert snapshot["consumed"] == {}
+    assert snapshot["date"] == "2026-11-28"
+
+
+def test_nutrition_card_assembly_preserves_verified_values(monkeypatch):
+    from agents.coach_agent import _assemble_nutrition_snapshot
+
+    monkeypatch.setattr(
+        "agents.coach_agent.local_today",
+        lambda _timezone: date(2026, 11, 28),
+    )
+    snapshot, unavailable = _assemble_nutrition_snapshot(
+        {
+            "available": True,
+            "logged": True,
+            "calories": 420,
+            "protein_g": 32.25,
+            "carbs_g": 45,
+            "fat_g": 12,
+            "water_ml": 350,
+        },
+        "Asia/Kolkata",
+    )
+
+    assert unavailable is False
+    assert snapshot["consumed"] == {
+        "calories": 420.0,
+        "protein_g": 32.2,
+        "carbs_g": 45.0,
+        "fat_g": 12.0,
+        "water_ml": 350.0,
+    }
