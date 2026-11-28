@@ -1,0 +1,330 @@
+"""Deterministic intent and follow-up policy for VYRN.
+
+This module does not generate coaching advice. It classifies the user's request,
+selects which first-party records must be retrieved, and identifies the rare
+cases where a missing fact blocks a safe/personalized answer. The LLM remains
+responsible for natural-language coaching, but it cannot silently skip these
+routing and question-minimization rules.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+
+GREETING_MESSAGES = {
+    "hi", "hello", "hey", "thanks", "thank you", "ok", "okay",
+    "good morning", "good afternoon", "good evening", "bye",
+}
+
+ACUTE_SAFETY_PHRASES = (
+    "sharp pain", "sudden severe pain", "severe pain", "heard a pop",
+    "felt a pop", "heard a snap", "felt a snap", "tore something",
+    "torn something", "injured badly", "can't move", "cannot move",
+    "can't bear weight", "cannot bear weight", "loss of function",
+    "visible deformity", "major swelling", "chest pain", "pain in my chest",
+    "shortness of breath", "difficulty breathing", "fainted", "passed out",
+)
+
+PAIN_TERMS = (
+    "pain", "ache", "aching", "sore", "soreness", "hurt", "hurts",
+    "discomfort", "injury", "injured", "strain", "swollen",
+)
+
+BODY_PART_TERMS = (
+    "shoulder", "knee", "back", "lower back", "upper back", "neck",
+    "wrist", "elbow", "hip", "ankle", "foot", "heel", "hamstring",
+    "quad", "quadriceps", "calf", "chest", "rib", "groin",
+)
+
+EXERCISE_TERMS = (
+    "squat", "bench press", "bench", "deadlift", "overhead press",
+    "shoulder press", "row", "lat pulldown", "pull up", "pull-up",
+    "push up", "push-up", "lunge", "leg press", "curl", "extension",
+    "plank", "hip thrust", "dip", "fly", "face pull", "rdl",
+)
+
+FUTURE_OR_HYPOTHETICAL_CUES = (
+    "will ", "going to ", "plan to ", "planning to ", "want to ",
+    "can i ", "should i ", "could i ", "would i ", "what if ",
+    "next time", "try to ", "aim to ",
+)
+
+PAST_SET_CUES = (
+    "i did ", "i just did ", "i completed ", "i finished ",
+    "i logged ", "i hit ", "i performed ", "i lifted ",
+    "i benched ", "i squatted ", "i got ", "completed ",
+    "finished ", "logged ", "just hit ", "my set was ",
+)
+
+TOOL_POLICY = {
+    "injury": ["get_profile_constraints", "get_recovery_checkins", "get_recent_workouts"],
+    "workout_plan": ["get_profile_constraints", "get_recent_workouts", "get_recovery_checkins"],
+    "exercise_technique": ["get_profile_constraints", "get_recent_workouts"],
+    "nutrition_plan": ["get_profile_constraints", "get_nutrition_today"],
+    "nutrition_review": ["get_nutrition_today", "get_profile_constraints"],
+    "recovery": ["get_recovery_checkins", "get_recent_workouts"],
+    "weight_progress": ["get_weight_trend", "get_recent_workouts"],
+    "training_progress": ["get_recent_workouts", "get_weight_trend"],
+    "consistency": ["get_profile_constraints", "get_recent_workouts"],
+    "set_log": ["get_recent_workouts"],
+    "general_education": [],
+    "general_chat": [],
+}
+
+RESPONSE_TYPE_HINTS = {
+    "injury": "recovery_advice",
+    "workout_plan": "workout_plan",
+    "exercise_technique": "chat",
+    "nutrition_plan": "nutrition_tip",
+    "nutrition_review": "nutrition_tip",
+    "recovery": "recovery_advice",
+    "weight_progress": "progress_update",
+    "training_progress": "progress_update",
+    "consistency": "chat",
+    "set_log": "live_set",
+    "general_education": "chat",
+    "general_chat": "chat",
+}
+
+
+def _normalise(text: str) -> str:
+    return re.sub(r"\\s+", " ", str(text or "").lower()).strip()
+
+
+def _has_any(text: str, phrases: tuple[str, ...] | list[str]) -> bool:
+    return any(phrase in text for phrase in phrases)
+
+
+def _looks_like_completed_set(text: str) -> bool:
+    """Recognise reported performance, not questions or future prescriptions."""
+    has_metric = bool(
+        re.search(r"\\b\\d+(?:\\.\\d+)?\\s*(?:kg|kgs|lb|lbs)\\b", text)
+        and re.search(r"\\b\\d+\\s*(?:reps?|sets?|x|rpe)\\b|[x×]\\s*\\d+", text)
+    )
+    if not has_metric:
+        return False
+
+    explicit_past = _has_any(text, PAST_SET_CUES)
+    hypothetical = _has_any(text, FUTURE_OR_HYPOTHETICAL_CUES)
+    is_question = "?" in text or text.startswith(("can i ", "should i ", "what if "))
+    if explicit_past:
+        return True
+    if hypothetical or is_question:
+        return False
+
+    # A compact set-entry format such as "Bench press 60kg x 8" is accepted
+    # as an athlete-reported log; a sentence asking whether to try it is not.
+    return bool(re.search(r"[x×]", text)) and len(text.split()) <= 14
+
+
+def _detect_tags(text: str, is_set_log: bool) -> list[str]:
+    tags: list[str] = []
+    injury = _has_any(text, PAIN_TERMS)
+    if injury:
+        tags.append("injury")
+    if is_set_log:
+        tags.append("set_log")
+    if _has_any(text, (
+        "workout plan", "training plan", "build me a workout", "make me a workout",
+        "today's workout", "todays workout", "workout for today", "training routine",
+        "workout routine", "training split", "program for me", "plan my week",
+        "adjust my week", "what should i train",
+    )):
+        tags.append("workout_plan")
+    elif _has_any(text, ("workout", "routine", "training split", "program")) and _has_any(
+        text, ("build", "create", "make", "plan", "adjust", "change", "generate")
+    ):
+        tags.append("workout_plan")
+
+    if _has_any(text, (
+        "meal plan", "diet plan", "what should i eat", "what to eat",
+        "plan my meals", "meal prep", "breakfast ideas", "lunch ideas",
+        "dinner ideas", "recipe",
+    )):
+        tags.append("nutrition_plan")
+    elif _has_any(text, (
+        "nutrition", "protein", "calorie", "calories", "macros",
+        "food log", "meal log", "what did i eat", "how much did i eat",
+    )):
+        tags.append("nutrition_review")
+
+    if _has_any(text, (
+        "technique", "form", "how do i perform", "how to perform",
+        "how should i do", "is my form", "movement pattern",
+    )):
+        tags.append("exercise_technique")
+
+    if _has_any(text, (
+        "recovery", "sleep", "fatigue", "tired", "exhausted",
+        "readiness", "rest day", "sore from", "sleep quality",
+    )):
+        tags.append("recovery")
+
+    if _has_any(text, (
+        "body weight", "my weight", "weight trend", "body fat",
+        "body composition", "weight loss", "fat loss", "gaining weight",
+    )):
+        tags.append("weight_progress")
+    if _has_any(text, (
+        "progress", "plateau", "personal record", "pr", "strength",
+        "muscle growth", "muscle gain", "getting stronger", "not growing",
+    )):
+        tags.append("training_progress")
+    if _has_any(text, (
+        "missed", "missed workouts", "consistency", "streak", "habit",
+        "skipped", "falling off", "can't stay consistent", "schedule",
+    )):
+        tags.append("consistency")
+
+    if not tags and _has_any(text, (
+        "explain", "what is", "why does", "how many reps", "rest between",
+        "sets and reps", "evidence", "research", "benefits of",
+    )):
+        tags.append("general_education")
+
+    return list(dict.fromkeys(tags))
+
+
+def _missing_detail(primary_intent: str, text: str, profile: dict) -> dict | None:
+    if primary_intent == "injury":
+        if not _has_any(text, BODY_PART_TERMS):
+            return {
+                "key": "pain_location",
+                "question": "Where exactly are you feeling the discomfort?",
+                "options": [],
+                "coach_message": (
+                    "Avoid the movement that brings it on for now. I can't assess "
+                    "the cause from chat, so I need one detail before suggesting a "
+                    "training adjustment."
+                ),
+                "response_type": "recovery_advice",
+            }
+
+    if primary_intent == "exercise_technique":
+        if not _has_any(text, EXERCISE_TERMS):
+            return {
+                "key": "technique_exercise",
+                "question": "Which exercise are you working on?",
+                "options": [],
+                "coach_message": "Tell me the movement and I'll give you specific setup and execution cues.",
+                "response_type": "chat",
+            }
+
+    if primary_intent == "workout_plan":
+        location = _normalise(str(profile.get("gym_or_home") or ""))
+        equipment = profile.get("equipment") or []
+        if location not in {"home", "gym", "hybrid"} and not equipment:
+            return {
+                "key": "training_location",
+                "question": "Where will you train for this session?",
+                "options": ["At home", "At a gym", "Both"],
+                "coach_message": "I can build the session around what you can actually use. I just need your training location.",
+                "response_type": "chat",
+            }
+        if location == "gym" and not equipment:
+            return {
+                "key": "available_equipment",
+                "question": "Which equipment can you use today?",
+                "options": ["Full gym", "Dumbbells only", "Machines and cables", "Bodyweight only"],
+                "coach_message": "Your profile says gym, but it doesn't list the equipment. I won't guess and give you a plan you can't perform.",
+                "response_type": "chat",
+            }
+
+    if primary_intent == "nutrition_plan":
+        allergies = profile.get("allergies")
+        restrictions = profile.get("food_restrictions")
+        if allergies is None and restrictions is None and not profile.get("onboarding_complete"):
+            return {
+                "key": "dietary_safety",
+                "question": "Any food allergies or dietary restrictions I should account for?",
+                "options": ["None", "Yes — I'll list them"],
+                "coach_message": "Before I suggest a full meal plan, I need to check one safety detail.",
+                "response_type": "chat",
+            }
+
+    return None
+
+
+def classify_coach_intent(user_message: str, user_profile: dict | None = None) -> dict[str, Any]:
+    """Return deterministic intent tags, minimum data reads and any essential question."""
+    text = _normalise(user_message)
+    profile = user_profile if isinstance(user_profile, dict) else {}
+    acute = _has_any(text, ACUTE_SAFETY_PHRASES)
+    is_set_log = _looks_like_completed_set(text)
+
+    if text in GREETING_MESSAGES:
+        tags = ["greeting"]
+        primary = "general_chat"
+    else:
+        tags = _detect_tags(text, is_set_log)
+        if "injury" in tags:
+            primary = "injury"
+        elif "set_log" in tags:
+            primary = "set_log"
+        elif "workout_plan" in tags:
+            primary = "workout_plan"
+        elif "nutrition_plan" in tags:
+            primary = "nutrition_plan"
+        elif "nutrition_review" in tags:
+            primary = "nutrition_review"
+        elif "exercise_technique" in tags:
+            primary = "exercise_technique"
+        elif "weight_progress" in tags:
+            primary = "weight_progress"
+        elif "training_progress" in tags:
+            primary = "training_progress"
+        elif "recovery" in tags:
+            primary = "recovery"
+        elif "consistency" in tags:
+            primary = "consistency"
+        elif "general_education" in tags:
+            primary = "general_education"
+        else:
+            primary = "general_chat"
+
+    # Use the primary intent's deterministic read policy first, then union in
+    # secondary tags without issuing duplicate calls. Keep server reads bounded.
+    required_tools: list[str] = []
+    ordered_intents = [primary] + [tag for tag in tags if tag != primary]
+    for intent in ordered_intents:
+        for tool_name in TOOL_POLICY.get(intent, []):
+            if tool_name not in required_tools:
+                required_tools.append(tool_name)
+    required_tools = required_tools[:3]
+
+    question = _missing_detail(primary, text, profile)
+    response_type_hint = RESPONSE_TYPE_HINTS.get(primary, "chat")
+    return {
+        "primary_intent": primary,
+        "intent_tags": tags,
+        "response_type_hint": response_type_hint,
+        "required_tools": required_tools,
+        "requires_research": bool(required_tools),
+        "requires_evidence": primary in {"exercise_technique", "general_education"},
+        "is_set_log": is_set_log and not acute,
+        "acute_safety_signal": acute,
+        "follow_up_required": question is not None,
+        "required_follow_up": question,
+    }
+
+
+def enforce_minimum_question_policy(decision: dict, intent: dict) -> dict:
+    """Enforce one necessary question at most; suppress optional model questions."""
+    question = intent.get("required_follow_up")
+    if not isinstance(question, dict):
+        decision["follow_up_question"] = None
+        decision["question_options"] = []
+        decision["question_key"] = None
+        return decision
+
+    decision["response_type"] = question.get("response_type") or "chat"
+    decision["coach_message"] = question.get("coach_message") or decision.get("coach_message")
+    decision["exercises"] = []
+    decision["summary"] = None
+    decision["follow_up_question"] = question["question"]
+    decision["question_options"] = question.get("options") or []
+    decision["question_key"] = question.get("key")
+    decision["next_action"] = None
+    decision["coach_insight"] = None
+    return decision
