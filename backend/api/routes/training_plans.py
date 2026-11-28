@@ -98,6 +98,9 @@ class PlanDraftRequest(BaseModel):
     # Athlete-confirmed equipment for this one session only. It never changes
     # the permanent profile and is revalidated with current injury constraints.
     session_equipment: list[str] = Field(default_factory=list, max_length=20)
+    # True means this athlete explicitly confirmed the setup for this session.
+    # It remains meaningful when the confirmed setup is bodyweight-only (empty list).
+    session_equipment_confirmed: bool = False
 
     @field_validator("session_equipment")
     @classmethod
@@ -248,7 +251,7 @@ def validate_workout_constraints(
         if missing:
             raise HTTPException(
                 422,
-                f"{definition.name} requires equipment not recorded in your profile: {', '.join(missing)}. Update your equipment profile or choose another exercise.",
+                f"{definition.name} requires equipment that is not available in the confirmed setup: {', '.join(missing)}. Choose a supported movement or confirm a different setup.",
             )
         if definition.primary_group in blocked_groups:
             raise HTTPException(
@@ -379,23 +382,28 @@ def _validated_plan_snapshot(
         snapshot["schedule"] = schedule
         base_equipment = list(equipment or [])
         session_equipment = list(payload.session_equipment or [])
+        session_equipment_confirmed = (
+            payload.session_equipment_confirmed or bool(session_equipment)
+        )
         snapshot["workouts_by_day"] = {
             day: validate_workout_constraints(
                 workout,
-                list(dict.fromkeys([
-                    *base_equipment,
-                    *(session_equipment if day == target_day else []),
-                ])),
+                (
+                    session_equipment
+                    if day == target_day and session_equipment_confirmed
+                    else base_equipment
+                ),
                 injuries,
             )
             for day, workout in day_models.items()
         }
         snapshot["target_session_date"] = str(target_date)
         snapshot["session_equipment"] = session_equipment
+        snapshot["session_equipment_confirmed"] = session_equipment_confirmed
         snapshot.pop("workout", None)
         return snapshot
 
-    if payload.session_equipment:
+    if payload.session_equipment or payload.session_equipment_confirmed:
         raise HTTPException(
             422,
             "Session-specific equipment can only be attached to a single-session draft.",
@@ -497,6 +505,7 @@ def _revalidate_saved_plan_constraints(
         if isinstance(session_equipment, list)
         else []
     )
+    session_equipment_confirmed = bool(snapshot.get("session_equipment_confirmed")) or bool(session_equipment)
     target_day = None
     try:
         target_date = date.fromisoformat(str(snapshot.get("target_session_date") or "")[:10])
@@ -526,8 +535,10 @@ def _revalidate_saved_plan_constraints(
         # Requirements come from the reviewed catalogue, never from
         # model-authored equipment metadata.
         equipment_for_day = list(equipment or [])
-        if day_key and day_key == target_day:
-            equipment_for_day = list(dict.fromkeys([*equipment_for_day, *session_equipment]))
+        if day_key and day_key == target_day and session_equipment_confirmed:
+            # Explicit session equipment replaces the profile's broader setup.
+            # An empty list is a deliberate bodyweight-only confirmation.
+            equipment_for_day = list(session_equipment)
         validate_workout_constraints(workout, equipment_for_day, injuries)
 
     if raw_days:
