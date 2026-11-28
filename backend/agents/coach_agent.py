@@ -33,6 +33,7 @@ from agents.agentic_research import run_agentic_research
 from core.config import get_settings
 from agents.recovery_agent import run_recovery_agent
 from agents.fitness_knowledge import retrieve_fitness_knowledge
+from services.timezone import local_today
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -68,7 +69,7 @@ class WorkoutGraphState(TypedDict):
     agent_activity: Optional[dict]
 
 
-def _load_nutrition_today(user_id: str) -> dict:
+def _load_nutrition_today(user_id: str, timezone_name: str | None = None) -> dict:
     """
     Today's logged calories/protein/carbs/fat/water vs target, so the coach
     can say "you're 40g short on protein" instead of generic advice. Mirrors
@@ -76,10 +77,9 @@ def _load_nutrition_today(user_id: str) -> dict:
     intentionally separate (not imported) to avoid a route->agent import
     cycle; both read the same nutrition_logs rows so they can never disagree.
     """
-    from datetime import date as _date
     from db.supabase_client import get_supabase
     sb = get_supabase()
-    today = str(_date.today())
+    today = str(local_today(timezone_name))
     try:
         res = (
             sb.table("nutrition_logs")
@@ -101,17 +101,18 @@ def _load_nutrition_today(user_id: str) -> dict:
     }
 
 
-def _load_weight_trend(user_id: str, lookback_days: int = 30) -> dict:
+def _load_weight_trend(user_id: str, lookback_days: int = 30, timezone_name: str | None = None) -> dict:
     """
     Real body-weight trend from progress_metrics — latest entry, the delta
     vs the oldest entry in the lookback window, and the direction. Returns
     has_data=False if the user has never logged a weigh-in, so the coach
     can say "no weight logged yet" instead of fabricating a number.
     """
-    from datetime import date as _date, timedelta as _timedelta
+    from datetime import timedelta as _timedelta
     from db.supabase_client import get_supabase
     sb = get_supabase()
-    cutoff = str(_date.today() - _timedelta(days=lookback_days))
+    today = local_today(timezone_name)
+    cutoff = str(today - _timedelta(days=lookback_days))
     try:
         res = (
             sb.table("progress_metrics")
@@ -119,6 +120,7 @@ def _load_weight_trend(user_id: str, lookback_days: int = 30) -> dict:
             .eq("user_id", user_id)
             .not_.is_("weight_kg", "null")
             .gte("recorded_date", cutoff)
+            .lte("recorded_date", str(today))
             .order("recorded_date")
             .execute()
         )
@@ -388,12 +390,12 @@ def load_nutrition_and_weight_node(state: WorkoutGraphState) -> WorkoutGraphStat
         return state
     user_id = state["user_id"]
     try:
-        state["nutrition_today"] = _load_nutrition_today(user_id)
+        state["nutrition_today"] = _load_nutrition_today(user_id, state.get("user_profile", {}).get("timezone"))
     except Exception as e:
         logger.debug(f"load_nutrition_and_weight_node: nutrition fetch failed: {e}")
         state["nutrition_today"] = None
     try:
-        state["weight_trend"] = _load_weight_trend(user_id)
+        state["weight_trend"] = _load_weight_trend(user_id, timezone_name=state.get("user_profile", {}).get("timezone"))
     except Exception as e:
         logger.debug(f"load_nutrition_and_weight_node: weight fetch failed: {e}")
         state["weight_trend"] = None
@@ -587,7 +589,7 @@ BODY WEIGHT (real logged data — ground any weight-trend statement in this):
 
 CURRENT STATUS:
 - CNS Fatigue: {fatigue}/10 (Recovery: {recovery_label}; use only this verified score)
-- Today: {date.today().strftime('%A, %B %d')}
+- Today (athlete local date): {local_today(profile.get("timezone")).strftime('%A, %B %d')}
 {"- HIGH FATIGUE SIGNAL: consider a conservative session or rest based on reported symptoms and recent training; do not prescribe a fixed percentage reduction." if fatigue >= 7 else ""}
 
 WEIGHT CAPS (never exceed these — anti-hallucination):
