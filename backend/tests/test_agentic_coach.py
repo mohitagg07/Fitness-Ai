@@ -376,3 +376,174 @@ def test_agentic_research_marks_unavailable_tool_results_separately(monkeypatch)
 
     assert result["tools_used"] == []
     assert result["tools_unavailable"] == ["unavailable_lookup"]
+
+
+def test_coach_nutrition_snapshot_marks_database_errors_unavailable(monkeypatch):
+    from agents import coach_agent
+
+    def fail_query():
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr("db.supabase_client.get_supabase", fail_query)
+    result = coach_agent._load_nutrition_today("athlete-123", "Asia/Kolkata")
+
+    assert result["available"] is False
+    assert result["logged"] is False
+    assert "calories" not in result
+
+
+def test_coach_weight_snapshot_marks_database_errors_unavailable(monkeypatch):
+    from agents import coach_agent
+
+    def fail_query():
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr("db.supabase_client.get_supabase", fail_query)
+    result = coach_agent._load_weight_trend(
+        "athlete-123",
+        timezone_name="Asia/Kolkata",
+    )
+
+    assert result["available"] is False
+    assert result["has_data"] is False
+
+
+def test_coach_empty_nutrition_snapshot_is_distinct_from_unavailable(monkeypatch):
+    from agents import coach_agent
+
+    class Query:
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def eq(self, *_args, **_kwargs):
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=[])
+
+    class Supabase:
+        def table(self, name):
+            assert name == "nutrition_logs"
+            return Query()
+
+    monkeypatch.setattr("db.supabase_client.get_supabase", lambda: Supabase())
+    monkeypatch.setattr(
+        coach_agent,
+        "local_today",
+        lambda _timezone: date(2026, 11, 28),
+    )
+    result = coach_agent._load_nutrition_today("athlete-123", "Asia/Kolkata")
+
+    assert result["available"] is True
+    assert result["logged"] is False
+    assert result["calories"] == 0
+
+
+def test_coach_empty_weight_snapshot_is_distinct_from_unavailable(monkeypatch):
+    from agents import coach_agent
+
+    class Query:
+        @property
+        def not_(self):
+            return self
+
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def eq(self, *_args, **_kwargs):
+            return self
+
+        def is_(self, *_args, **_kwargs):
+            return self
+
+        def gte(self, *_args, **_kwargs):
+            return self
+
+        def lte(self, *_args, **_kwargs):
+            return self
+
+        def order(self, *_args, **_kwargs):
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=[])
+
+    class Supabase:
+        def table(self, name):
+            assert name == "progress_metrics"
+            return Query()
+
+    monkeypatch.setattr("db.supabase_client.get_supabase", lambda: Supabase())
+    monkeypatch.setattr(
+        coach_agent,
+        "local_today",
+        lambda _timezone: date(2026, 11, 28),
+    )
+    result = coach_agent._load_weight_trend(
+        "athlete-123",
+        timezone_name="Asia/Kolkata",
+    )
+
+    assert result["available"] is True
+    assert result["has_data"] is False
+    assert result["window_days"] == 30
+
+
+def test_nutrition_card_assembly_does_not_turn_failed_query_into_empty_card(monkeypatch):
+    from agents.coach_agent import _assemble_nutrition_snapshot
+
+    snapshot, unavailable = _assemble_nutrition_snapshot(
+        {"available": False, "logged": False},
+        "Asia/Kolkata",
+    )
+
+    assert snapshot is None
+    assert unavailable is True
+
+
+def test_nutrition_card_assembly_keeps_successful_empty_query_available(monkeypatch):
+    from agents.coach_agent import _assemble_nutrition_snapshot
+
+    monkeypatch.setattr(
+        "agents.coach_agent.local_today",
+        lambda _timezone: date(2026, 11, 28),
+    )
+    snapshot, unavailable = _assemble_nutrition_snapshot(
+        {"available": True, "logged": False, "calories": 0},
+        "Asia/Kolkata",
+    )
+
+    assert unavailable is False
+    assert snapshot["logged"] is False
+    assert snapshot["consumed"] == {}
+    assert snapshot["date"] == "2026-11-28"
+
+
+def test_nutrition_card_assembly_preserves_verified_values(monkeypatch):
+    from agents.coach_agent import _assemble_nutrition_snapshot
+
+    monkeypatch.setattr(
+        "agents.coach_agent.local_today",
+        lambda _timezone: date(2026, 11, 28),
+    )
+    snapshot, unavailable = _assemble_nutrition_snapshot(
+        {
+            "available": True,
+            "logged": True,
+            "calories": 420,
+            "protein_g": 32.25,
+            "carbs_g": 45,
+            "fat_g": 12,
+            "water_ml": 350,
+        },
+        "Asia/Kolkata",
+    )
+
+    assert unavailable is False
+    assert snapshot["consumed"] == {
+        "calories": 420.0,
+        "protein_g": 32.2,
+        "carbs_g": 45.0,
+        "fat_g": 12.0,
+        "water_ml": 350.0,
+    }
