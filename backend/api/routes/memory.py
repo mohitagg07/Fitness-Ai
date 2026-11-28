@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from core.security import get_current_user
 from db.memory_client import (
     remember, recall_all, forget, get_auto_memory_enabled, set_auto_memory_enabled,
+    get_memory_storage_status,
 )
 
 router = APIRouter(tags=["Memory"])
@@ -65,7 +66,12 @@ async def get_memories(current_user: dict = Depends(get_current_user)):
     for fact in facts:
         cat = fact.get("category", "general")
         grouped.setdefault(cat, []).append(fact)
-    return {"facts": facts, "grouped": grouped, "total": len(facts)}
+    return {
+        "facts": facts,
+        "grouped": grouped,
+        "total": len(facts),
+        "storage": get_memory_storage_status(),
+    }
 
 
 @router.post("", status_code=201)
@@ -80,7 +86,13 @@ async def add_memory(
     category = payload.category if payload.category in VALID_CATEGORIES else "general"
     fact_id = remember(current_user["user_id"], payload.fact, category=category)
     if not fact_id:
-        raise HTTPException(500, "Failed to store memory")
+        storage = get_memory_storage_status()
+        if storage.get("migration_required"):
+            raise HTTPException(
+                503,
+                "Durable Coach memory is not enabled yet. Apply MIGRATION_v16_coach_memories_supabase.sql in Supabase, then try again.",
+            )
+        raise HTTPException(503, "Coach memory could not be saved. Please retry when storage is available.")
     return {"id": fact_id, "fact": payload.fact, "category": category}
 
 
