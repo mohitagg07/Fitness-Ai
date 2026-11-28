@@ -223,3 +223,44 @@ def test_workout_prescription_retains_warmup_and_cooldown_notes(monkeypatch):
 
     assert prescription["warmup_notes"].startswith("5 minutes")
     assert prescription["cooldown_notes"].startswith("Gentle chest")
+
+
+def test_athlete_confirmed_session_equipment_is_used_and_saved_in_draft(monkeypatch):
+    from datetime import date
+    from api.routes.training_plans import _validated_plan_snapshot
+
+    captured = {}
+
+    def validate(workout, available_equipment, _injuries):
+        captured["equipment"] = available_equipment
+        return workout.model_dump()
+
+    monkeypatch.setattr(
+        "api.routes.training_plans.validate_workout_constraints",
+        validate,
+    )
+    payload = PlanDraftRequest(
+        session_date=date(2026, 11, 28),
+        workout=_workout("push"),
+        session_equipment=["barbell", "bench"],
+    )
+
+    snapshot = _validated_plan_snapshot(payload, [], [])
+
+    assert "barbell" in captured["equipment"]
+    assert "bench" in captured["equipment"]
+    assert snapshot["session_equipment"] == ["barbell", "bench"]
+
+
+def test_session_equipment_is_normalized_and_rejects_unknown_values():
+    payload = PlanDraftRequest(
+        workout=_workout("push"),
+        session_equipment=["Dumbbells", "pull up bar", "Resistance Bands"],
+    )
+    assert payload.session_equipment == ["dumbbell", "pull_up_bar", "resistance_bands"]
+
+    with pytest.raises(ValidationError):
+        PlanDraftRequest(
+            workout=_workout("push"),
+            session_equipment=["unlimited_hypothetical_equipment"],
+        )
