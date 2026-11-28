@@ -48,7 +48,7 @@ async def update_memory_settings(
     try:
         set_auto_memory_enabled(current_user["user_id"], payload.auto_memory_enabled)
     except Exception as exc:
-        raise HTTPException(503, "Coach memory preferences could not be saved.") from exc
+        raise HTTPException(503, "Coach memory preferences could not be saved. Verify that MIGRATION_v15_coach_memory_consent.sql has been applied to this Supabase project.") from exc
     return {"auto_memory_enabled": payload.auto_memory_enabled}
 
 
