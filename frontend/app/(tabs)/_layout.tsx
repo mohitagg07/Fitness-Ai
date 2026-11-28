@@ -4,7 +4,6 @@ import Constants from 'expo-constants';
 import { Platform, View, ActivityIndicator, StyleSheet, Animated, InteractionManager } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { storage } from '../../src/utils/storage';
 import { profileApi } from '../../src/utils/api';
@@ -14,7 +13,7 @@ import { qk } from '../../src/lib/queryKeys';
 import { clearAuthData } from '../../src/utils/auth';
 import { usePrefetchDashboard } from '../../src/hooks/useDashboardQueries';
 import { useReducedMotion } from '../../src/hooks/useReducedMotion';
-import { COLORS, alpha } from '../../src/theme/colors';
+import { COLORS } from '../../src/theme/colors';
 import { FONTS } from '../../src/theme/typography';
 
 type TabDef = {
@@ -22,18 +21,19 @@ type TabDef = {
   title: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
   activeIcon: React.ComponentProps<typeof Ionicons>['name'];
+  emphasis?: boolean;
 };
 
 const TABS: TabDef[] = [
   { name: 'index', title: 'Home', icon: 'home-outline', activeIcon: 'home' },
-  { name: 'coach', title: 'Coach', icon: 'chatbubble-ellipses-outline', activeIcon: 'chatbubble-ellipses' },
   { name: 'workout', title: 'Train', icon: 'barbell-outline', activeIcon: 'barbell' },
-  { name: 'progress', title: 'Progress', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
+  { name: 'coach', title: 'Vern Coach', icon: 'sparkles', activeIcon: 'sparkles', emphasis: true },
   { name: 'nutrition', title: 'Nutrition', icon: 'nutrition-outline', activeIcon: 'nutrition' },
-  { name: 'profile', title: 'Profile', icon: 'person-outline', activeIcon: 'person' },
+  { name: 'progress', title: 'Progress', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
 ];
 
-const HIDDEN_TABS = ['decisions', 'simulate', 'formanalysis', 'prs'];
+// Profile remains accessible from the Home avatar rather than using one of the five primary tab slots.
+const HIDDEN_TABS = ['profile', 'decisions', 'simulate', 'formanalysis', 'prs'];
 
 function TabBarIcon({
   tab,
@@ -44,41 +44,38 @@ function TabBarIcon({
   color: string;
   focused: boolean;
 }) {
-  const scale = useRef(new Animated.Value(focused ? 1.04 : 1)).current;
+  const scale = useRef(new Animated.Value(focused ? 1.03 : 1)).current;
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     scale.stopAnimation();
     if (reduceMotion) {
-      scale.setValue(focused ? 1.04 : 1);
+      scale.setValue(focused ? 1.03 : 1);
       return undefined;
     }
     const animation = Animated.spring(scale, {
-      toValue: focused ? 1.05 : 1,
+      toValue: focused ? 1.03 : 1,
       useNativeDriver: true,
-      speed: 22,
-      bounciness: 5,
+      speed: 24,
+      bounciness: 3,
     });
     animation.start();
     return () => animation.stop();
   }, [focused, scale, reduceMotion]);
 
+  const emphasisStyle = tab.emphasis
+    ? focused ? styles.coachActiveIcon : styles.coachIcon
+    : styles.icon;
+  const iconColor = tab.emphasis
+    ? focused ? COLORS.background : COLORS.primaryGreen
+    : color;
+
   return (
-    <Animated.View
-      style={[
-        focused ? styles.activeIcon : styles.icon,
-        { transform: [{ scale }] },
-      ]}
-    >
-      {focused ? (
-        <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFillObject} />
-      ) : null}
+    <Animated.View style={[emphasisStyle, { transform: [{ scale }] }]}>
       <Ionicons
         name={focused ? tab.activeIcon : tab.icon}
-        size={19}
-        color={focused ? COLORS.background : color}
+        size={tab.emphasis ? 19 : 21}
+        color={iconColor}
       />
     </Animated.View>
   );
@@ -267,39 +264,43 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          // Floating dock: keep all destinations clear of the device safe area.
-          marginHorizontal: 10,
-          marginBottom: 6,
-          backgroundColor: COLORS.tabBg,
-          borderColor: COLORS.tabBorder,
-          borderWidth: 1,
-          borderRadius: 24,
+          // Native full-width navigation: one solid surface, no floating glass dock.
+          marginHorizontal: 0,
+          marginBottom: 0,
+          backgroundColor: '#0A1113',
+          borderTopWidth: 1,
+          borderTopColor: COLORS.border,
+          borderLeftWidth: 0,
+          borderRightWidth: 0,
+          borderBottomWidth: 0,
+          borderRadius: 0,
           paddingBottom: bottomInset,
-          paddingTop: 6,
-          height: 70 + bottomInset,
-          elevation: 16,
+          paddingTop: 7,
+          height: 62 + bottomInset,
+          elevation: 0,
           shadowColor: '#000000',
-          shadowOffset: { width: 0, height: 7 },
-          shadowOpacity: 0.28,
-          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 0 },
+          shadowOpacity: 0,
+          shadowRadius: 0,
         },
         tabBarActiveTintColor: COLORS.tabActive,
         tabBarInactiveTintColor: COLORS.tabInactive,
         tabBarShowLabel: true,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
-          fontSize: 9,
-          fontWeight: '700',
-          letterSpacing: 0.1,
+          fontSize: 8,
+          fontWeight: '600',
+          letterSpacing: 0,
           marginTop: 3,
-          lineHeight: 12,
+          lineHeight: 11,
         },
         tabBarItemStyle: {
           flex: 1,
           minWidth: 0,
           paddingHorizontal: 0,
+          justifyContent: 'center',
         },
-        tabBarIconStyle: { marginTop: 0 },
+        tabBarIconStyle: { marginTop: 0, marginBottom: 1 },
         tabBarHideOnKeyboard: true,
       }}
     >
@@ -314,8 +315,7 @@ export default function TabsLayout() {
           }}
           options={{
             title: tab.title,
-            // Keep every destination named so the six-section navigation
-            // is discoverable without relying on icon recognition.
+            // Keep the five primary destinations clearly named.
             tabBarLabel: tab.title,
             tabBarAccessibilityLabel: tab.title,
             tabBarIcon: ({ color, focused }) => (
@@ -339,11 +339,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   icon: {
-    width: 34, height: 29, alignItems: 'center', justifyContent: 'center', borderRadius: 11,
+    width: 34,
+    height: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  activeIcon: {
-    width: 34, height: 29, alignItems: 'center', justifyContent: 'center',
-    borderRadius: 11, overflow: 'hidden', borderWidth: 1,
-    borderColor: alpha(COLORS.actionGradientEnd, 0.75),
+  coachIcon: {
+    width: 36,
+    height: 32,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#17271E',
+    borderWidth: 1,
+    borderColor: '#2D4937',
+  },
+  coachActiveIcon: {
+    width: 36,
+    height: 32,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.primaryGreen,
+    borderWidth: 1,
+    borderColor: COLORS.primaryGreen,
   },
 });
