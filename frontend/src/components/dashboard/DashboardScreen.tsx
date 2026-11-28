@@ -283,7 +283,7 @@ export default function DashboardScreen() {
         }
       >
         <View style={styles.topline}>
-          <Logo size="md" />
+          <Logo size="lg" />
           <ProfileAvatar size={44} onPress={() => router.push('/(tabs)/profile')} />
         </View>
         <View style={styles.pageHeading}>
