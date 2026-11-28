@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { Tabs, router } from 'expo-router';
-import { View, ActivityIndicator, StyleSheet, Animated, InteractionManager } from 'react-native';
+import Constants from 'expo-constants';
+import { Platform, View, ActivityIndicator, StyleSheet, Animated, InteractionManager } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -85,6 +86,7 @@ function TabBarIcon({
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const isAndroidExpoGo = Platform.OS === 'android' && Constants.appOwnership === 'expo';
   const [authChecked, setAuthChecked] = useState(false);
   const prefetchDashboard = usePrefetchDashboard();
   const authSession = useStore((state) => ({ token: state.token, user: state.user }));
@@ -191,19 +193,23 @@ export default function TabsLayout() {
 
       // Native notification imports and the permission prompt are not on the
       // first-paint path. Run them only after the opening interactions settle.
-      notificationTask = InteractionManager.runAfterInteractions(() => {
-        if (cancelled) return;
-        // Defer evaluating expo-notifications itself until the first shell
-        // interactions have settled, not merely its permission request.
-        void import('../../src/utils/pushNotifications')
-          .then(({ registerForPushNotificationsAsync }) => {
-            if (!cancelled) return registerForPushNotificationsAsync();
-            return undefined;
-          })
-          .catch((error) => {
-            if (__DEV__) console.warn('[VYRN] Push registration could not start', error);
-          });
-      });
+      // Android Expo Go SDK 53+ must not load expo-notifications at all:
+      // importing the package itself triggers its unsupported remote-push
+      // auto-registration side effect before an application-level guard runs.
+      // Local scheduled reminders are also disabled in this runtime.
+      if (!isAndroidExpoGo) {
+        notificationTask = InteractionManager.runAfterInteractions(() => {
+          if (cancelled) return;
+          void import('../../src/utils/pushNotifications')
+            .then(({ registerForPushNotificationsAsync }) => {
+              if (!cancelled) return registerForPushNotificationsAsync();
+              return undefined;
+            })
+            .catch((error) => {
+              if (__DEV__) console.warn('[VYRN] Push registration could not start', error);
+            });
+        });
+      }
     };
 
     void bootstrap();
@@ -214,6 +220,7 @@ export default function TabsLayout() {
   }, [prefetchDashboard, authSession.token, authSession.user]);
 
   useEffect(() => {
+    if (isAndroidExpoGo) return undefined;
     let cancelled = false;
     let cleanup: (() => void) | undefined;
     const task = InteractionManager.runAfterInteractions(() => {
@@ -231,7 +238,7 @@ export default function TabsLayout() {
       task.cancel();
       cleanup?.();
     };
-  }, []);
+  }, [isAndroidExpoGo]);
 
   // Warm the workout screen after the first interaction settles. It keeps
   // the heavy session editor off the first Home paint while avoiding a cold
