@@ -261,29 +261,6 @@ def _missing_detail(primary_intent: str, text: str, profile: dict) -> dict | Non
                 "response_type": "chat",
             }
 
-    if primary_intent == "workout_plan":
-        location = _normalise(str(profile.get("gym_or_home") or ""))
-        equipment = profile.get("equipment") or []
-        # A known home setup with no equipment is a safe bodyweight default;
-        # asking again would add friction without changing a safe prescription.
-        if location == "home" and not equipment:
-            return None
-        if not equipment or location not in {"home", "gym", "hybrid"}:
-            return {
-                "key": "training_setup",
-                "question": "What setup do you have for this session?",
-                "options": [
-                    "Home — bodyweight only",
-                    "Home — dumbbells only",
-                    "Resistance bands only",
-                    "Full gym access",
-                    "Machines and cables only",
-                    "Dumbbells only",
-                ],
-                "coach_message": "I already have your goal and training history. I just need to match the exercises to the equipment you can actually use today.",
-                "response_type": "chat",
-            }
-
     if primary_intent == "nutrition_plan":
         allergies = profile.get("allergies")
         restrictions = profile.get("food_restrictions")
@@ -342,6 +319,50 @@ def _intent_from_pending_question(decision: dict, metadata: dict) -> dict | None
         "requires_research": bool(tools),
         "requires_evidence": primary == "exercise_technique",
     }
+
+
+def _recent_workout_proposal_reference(
+    prior_messages: list[dict] | None,
+    current_text: str,
+) -> dict | None:
+    """Resolve brief edit requests against the most recent structured workout proposal."""
+    cues = (
+        "make it easier", "make this easier", "too difficult", "too hard",
+        "make it harder", "more challenging", "less intense", "reduce the volume",
+        "increase the volume", "replace the second exercise", "change the second exercise",
+        "swap the exercise", "replace this exercise", "change this workout",
+        "adjust this plan", "modify this plan", "change this plan",
+        "use dumbbells instead", "use machines instead", "i don't like this exercise",
+        "i do not like this exercise", "that workout", "this workout",
+    )
+    if not _has_any(current_text, cues):
+        return None
+
+    for turn in reversed(prior_messages or []):
+        if turn.get("role") != "assistant":
+            continue
+        metadata = turn.get("metadata") if isinstance(turn.get("metadata"), dict) else {}
+        decision = metadata.get("structured_decision") if isinstance(metadata.get("structured_decision"), dict) else {}
+        if decision.get("response_type") != "workout_plan":
+            continue
+        return {
+            "primary_intent": "workout_plan",
+            "intent_tags": ["workout_plan", "proposal_revision"],
+            "response_type_hint": "workout_plan",
+            "required_tools": TOOL_POLICY["workout_plan"],
+            "requires_research": True,
+            "requires_evidence": False,
+            "is_set_log": False,
+            "acute_safety_signal": False,
+            "follow_up_required": False,
+            "required_follow_up": None,
+            "continuation": True,
+            "continuation_of": "recent_workout_proposal",
+            "follow_up_answer": str(turn.get("content") or "")[:300],
+            "proposal_revision_request": current_text[:300],
+            "session_constraints": {},
+        }
+    return None
 
 
 def _session_constraints_from_answer(question_key: str | None, answer: str) -> dict:
@@ -440,6 +461,10 @@ def classify_coach_intent(
                 "session_constraints": session_constraints,
             })
             return continued
+
+    proposal_reference = _recent_workout_proposal_reference(prior_messages, text)
+    if proposal_reference and not acute:
+        return proposal_reference
 
     is_set_log = _looks_like_completed_set(text)
 
