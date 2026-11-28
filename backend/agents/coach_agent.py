@@ -30,6 +30,7 @@ from db.chroma_client import query_guardrails
 from db.memory_client import recall, remember, get_auto_memory_enabled
 from schemas.models import PerformanceLog, StructuredDecision
 from agents.agentic_research import run_agentic_research
+from agents.coach_intelligence import classify_coach_intent, enforce_minimum_question_policy
 from core.config import get_settings
 from agents.recovery_agent import run_recovery_agent
 from agents.fitness_knowledge import retrieve_fitness_knowledge
@@ -46,6 +47,7 @@ class WorkoutGraphState(TypedDict):
     user_profile: dict
     agent_state: dict
     prior_messages: List[dict]
+    coach_intelligence: dict
 
     parsed_logs: List[dict]
     guardrails: List[str]
@@ -200,18 +202,22 @@ def get_llm():
 # ─── Node 1: Parse Input ─────────────────────────────────────────────────────
 def parse_input_node(state: WorkoutGraphState) -> WorkoutGraphState:
     user_msg = state["user_message"]
+    intent = state.get("coach_intelligence") or classify_coach_intent(
+        user_msg,
+        state.get("user_profile") or {},
+    )
+    state["coach_intelligence"] = intent
 
-    emergency_kws = ["sharp pain", "pop", "snap", "tore", "torn", "injured badly", "can't move"]
-    if any(kw in user_msg.lower() for kw in emergency_kws):
+    # Safety classification runs before performance extraction. Acute signals
+    # must never be interpreted as a set log or allowed to update training load.
+    if intent.get("acute_safety_signal"):
         state["emergency"] = True
         state["parsed_logs"] = []
         return state
 
-    # Avoid a second LLM call for greetings, questions and plans. This parser
-    # only handles actual performance entries with numeric set data.
-    has_number = bool(re.search(r"\d", user_msg))
-    has_set_marker = bool(re.search(r"\b(kg|kgs|lb|lbs|reps?|sets?|rpe|rir)\b", user_msg.lower()))
-    if not (has_number and has_set_marker):
+    # Only parse explicit past-tense set reports or compact completed-set
+    # notation. Questions and future/hypothetical prescriptions are not logs.
+    if not intent.get("is_set_log"):
         state["parsed_logs"] = []
         state["emergency"] = False
         return state
@@ -358,7 +364,8 @@ def retrieve_guardrails_node(state: WorkoutGraphState) -> WorkoutGraphState:
 
 # ─── Node 3.25: Retrieve source-backed fitness knowledge ─────────────────────
 def retrieve_fitness_knowledge_node(state: WorkoutGraphState) -> WorkoutGraphState:
-    if state.get("emergency"):
+    intent = state.get("coach_intelligence") or {}
+    if state.get("emergency") or not intent.get("requires_evidence"):
         state["fitness_knowledge"] = []
         return state
     try:
@@ -385,28 +392,62 @@ def recall_memory_node(state: WorkoutGraphState) -> WorkoutGraphState:
 
 # ─── Node 3b: Load Live Nutrition + Weight Context ───────────────────────────
 def load_nutrition_and_weight_node(state: WorkoutGraphState) -> WorkoutGraphState:
+    """Project verified tool results into server-owned response-card fields.
+
+    Data is not queried a second time here. The same user-scoped tool result
+    that grounded the coach's text also grounds the UI card, preventing
+    contradictory values or unnecessary duplicate Supabase reads.
     """
-    Fetches today's actual nutrition log and the user's real weight trend so
-    the coach prompt can ground statements like "you're short on protein" or
-    "you've lost 1.2kg this month" in real data rather than the static
-    onboarding profile. Skipped on the emergency path since that reply is a
-    fixed safety template and doesn't need this context.
-    """
+    state["nutrition_today"] = None
+    state["weight_trend"] = None
     if state.get("emergency"):
-        state["nutrition_today"] = None
-        state["weight_trend"] = None
         return state
-    user_id = state["user_id"]
-    try:
-        state["nutrition_today"] = _load_nutrition_today(user_id, state.get("user_profile", {}).get("timezone"))
-    except Exception as e:
-        logger.debug(f"load_nutrition_and_weight_node: nutrition fetch failed: {e}")
-        state["nutrition_today"] = None
-    try:
-        state["weight_trend"] = _load_weight_trend(user_id, timezone_name=state.get("user_profile", {}).get("timezone"))
-    except Exception as e:
-        logger.debug(f"load_nutrition_and_weight_node: weight fetch failed: {e}")
-        state["weight_trend"] = None
+
+    findings = state.get("agent_tool_context") or []
+    for finding in findings:
+        if not isinstance(finding, dict) or finding.get("available") is not True:
+            continue
+        try:
+            payload = json.loads(str(finding.get("result") or "{}"))
+        except Exception:
+            continue
+        if payload.get("available") is not True:
+            continue
+
+        tool_name = finding.get("tool")
+        if tool_name == "get_nutrition_today":
+            totals = payload.get("totals") if isinstance(payload.get("totals"), dict) else {}
+            state["nutrition_today"] = {
+                "available": True,
+                "date": payload.get("date"),
+                "logged": bool(payload.get("logged")),
+                "calories": float(totals.get("calories") or 0),
+                "protein_g": float(totals.get("protein_g") or 0),
+                "carbs_g": float(totals.get("carbs_g") or 0),
+                "fat_g": float(totals.get("fat_g") or 0),
+                "water_ml": float(totals.get("water_ml") or 0),
+            }
+        elif tool_name == "get_weight_trend":
+            if payload.get("has_data") is True:
+                change = float(payload.get("change_kg") or 0)
+                direction = "up" if change > 0.1 else "down" if change < -0.1 else "stable"
+                latest = payload.get("latest_entry") or {}
+                state["weight_trend"] = {
+                    "available": True,
+                    "has_data": True,
+                    "latest_kg": float(latest.get("weight_kg")),
+                    "latest_date": latest.get("recorded_date"),
+                    "delta_kg": change,
+                    "direction": direction,
+                    "entries_count": int(payload.get("entry_count") or 0),
+                    "window_days": int(payload.get("window_days") or 30),
+                }
+            else:
+                state["weight_trend"] = {
+                    "available": True,
+                    "has_data": False,
+                    "window_days": int(payload.get("window_days") or 30),
+                }
     return state
 
 
@@ -500,10 +541,16 @@ async def agentic_research_node(state: WorkoutGraphState) -> WorkoutGraphState:
         state["agent_tool_context"] = []
         state["agent_activity"] = {"available": False, "tools_used": [], "tools_unavailable": [], "tool_rounds": 0, "skipped": "emergency"}
         return state
-    normalized_message = re.sub(r"[\s.!?]+", " ", str(state.get("user_message") or "").lower()).strip()
-    if normalized_message in {"hi", "hello", "hey", "thanks", "thank you", "ok", "okay", "good morning", "good afternoon", "good evening", "bye"}:
+    intent = state.get("coach_intelligence") or {}
+    if not intent.get("requires_research"):
         state["agent_tool_context"] = []
-        state["agent_activity"] = {"available": True, "tools_used": [], "tools_unavailable": [], "tool_rounds": 0, "skipped": "not_needed"}
+        state["agent_activity"] = {
+            "available": True,
+            "tools_used": [],
+            "tools_unavailable": [],
+            "tool_rounds": 0,
+            "skipped": "not_required_by_intent",
+        }
         return state
     try:
         result = await run_agentic_research(
@@ -512,6 +559,7 @@ async def agentic_research_node(state: WorkoutGraphState) -> WorkoutGraphState:
             user_message=state["user_message"],
             user_profile=state.get("user_profile") or {},
             prior_messages=state.get("prior_messages") or [],
+            intent_context=intent,
         )
         state["agent_tool_context"] = result.get("findings") or []
         state["agent_activity"] = {
@@ -608,7 +656,7 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
     weight_caps_str = json.dumps(weight_caps) if weight_caps else "No PRs on file yet"
 
     retrieved_knowledge = state.get("fitness_knowledge") or []
-    knowledge_text = "\\n\\n".join(
+    knowledge_text = "\n\n".join(
         f"Source: {item.get('title')}\\nCategory: {item.get('category')}\\n"
         f"Evidence: {item.get('content')}\\nURL: {item.get('url')}"
         for item in retrieved_knowledge
@@ -636,7 +684,9 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
     # values above) — lets the coach say "you're 40g short on protein
     # today" or "you're down 1.2kg this month" grounded in real logs.
     nutrition_today = state.get("nutrition_today")
-    if nutrition_today is None or nutrition_today.get("available") is False:
+    if nutrition_today is None:
+        nutrition_text = "Nutrition records were not retrieved for this intent. Do not mention intake totals."
+    elif nutrition_today.get("available") is False:
         nutrition_text = "Nutrition data unavailable this turn. Do not state that no meals were logged."
     elif nutrition_today.get("logged"):
         nutrition_text = (
@@ -649,7 +699,9 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
         nutrition_text = "The nutrition query succeeded; no meals were logged today."
 
     weight_trend = state.get("weight_trend")
-    if weight_trend is None or weight_trend.get("available") is False:
+    if weight_trend is None:
+        weight_text = "Body-weight records were not retrieved for this intent. Do not mention weight trends."
+    elif weight_trend.get("available") is False:
         weight_text = "Body-weight data unavailable this turn. Do not state that the athlete has no weigh-ins."
     elif weight_trend.get("has_data"):
         direction_word = {"up": "up", "down": "down", "stable": "stable"}[weight_trend["direction"]]
@@ -664,7 +716,42 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
             f"{weight_trend.get('window_days', 30)} days. Never infer a current weight."
         )
 
+    intent = state.get("coach_intelligence") or {}
+    required_question = intent.get("required_follow_up")
+    intent_brief = (
+        f"Primary intent: {intent.get('primary_intent', 'general_chat')}\\n"
+        f"Intent tags: {', '.join(intent.get('intent_tags') or []) or 'none'}\\n"
+        f"Required application reads: {', '.join(intent.get('required_tools') or []) or 'none'}\\n"
+        f"Evidence lookup required: {bool(intent.get('requires_evidence'))}\\n"
+        f"Deterministic follow-up required: {json.dumps(required_question, ensure_ascii=False) if required_question else 'no'}"
+    )
+
+    # A prior structured Coach card is useful continuity, but it is not proof
+    # that a workout was saved, approved, completed, or remains the active plan.
+    prior_proposals = []
+    for turn in (state.get("prior_messages") or [])[-8:]:
+        if turn.get("role") != "assistant":
+            continue
+        structured = (turn.get("metadata") or {}).get("structured_decision")
+        if isinstance(structured, dict):
+            prior_proposals.append({
+                "response_type": structured.get("response_type"),
+                "coach_message": str(structured.get("coach_message") or "")[:240],
+                "workout_type": structured.get("workout_type"),
+                "exercises": (structured.get("exercises") or [])[:8],
+                "summary": structured.get("summary"),
+                "follow_up_question": structured.get("follow_up_question"),
+            })
+    prior_proposal_text = json.dumps(prior_proposals[-3:], ensure_ascii=False, default=str)[:5000] or "No prior structured Coach proposal."
+
     system_prompt = f"""You are VYRN — an adaptive personal fitness and lifestyle coach. You observe, remember, ask useful questions, help the user act, and adapt over time. Your knowledge of each user is partial and must be grounded in saved profile data, prior conversation, and verified logs.
+
+DETERMINISTIC INTENT ROUTING (server-classified):
+{intent_brief}
+Treat this classification as authoritative for routing. Do not replace the athlete's intent with a generic status briefing. All required reads are either present below or explicitly unavailable. A required follow-up is mandatory: ask exactly that one question and do not prescribe the dependent plan yet. Use prior structured proposal context to understand references such as "make it easier" or "change the second exercise", but never treat a prior proposal as an approved active plan.
+
+RECENT STRUCTURED COACH PROPOSALS (historical context only; not proof of approval or completion):
+{prior_proposal_text}
 
 CRITICAL RULES — READ FIRST:
 1. NEVER expose internal planning notes. Never say things like "Initial greeting", "User needs a session plan", "Provide current day". Speak directly to the athlete as their coach.
@@ -913,12 +1000,17 @@ Hard limits:
 
     # Card payloads are assembled from server-owned records, never accepted
     # from generated JSON. The LLM may choose a card type, not its metrics.
-    decision["nutrition_today"], decision["nutrition_data_unavailable"] = (
-        _assemble_nutrition_snapshot(
-            state.get("nutrition_today"),
-            profile.get("timezone"),
+    requested_tools = set((state.get("coach_intelligence") or {}).get("required_tools") or [])
+    if "get_nutrition_today" in requested_tools:
+        decision["nutrition_today"], decision["nutrition_data_unavailable"] = (
+            _assemble_nutrition_snapshot(
+                state.get("nutrition_today"),
+                profile.get("timezone"),
+            )
         )
-    )
+    else:
+        decision["nutrition_today"] = None
+        decision["nutrition_data_unavailable"] = False
     decision["meal_plan"] = []
     decision["meal_plan_unavailable"] = True
     decision["new_prs"] = []
@@ -984,6 +1076,14 @@ Hard limits:
         decision["follow_up_question"] = None
         decision["question_options"] = []
         decision["question_key"] = None
+
+    # Enforce the one-question budget after schema validation. A required
+    # deterministic question takes precedence; casual/education/logging turns
+    # do not get unnecessary model-generated onboarding questions.
+    decision = enforce_minimum_question_policy(
+        decision,
+        state.get("coach_intelligence") or {},
+    )
 
     # Attach source URLs from retrieved documents; ignore model-generated citations.
     decision["knowledge_sources"] = [
@@ -1056,9 +1156,9 @@ def build_coach_graph():
     graph.add_edge("evaluate_fatigue", "retrieve_guardrails")
     graph.add_edge("retrieve_guardrails", "retrieve_fitness_knowledge")
     graph.add_edge("retrieve_fitness_knowledge", "recall_memory")
-    graph.add_edge("recall_memory", "load_nutrition_and_weight")
-    graph.add_edge("load_nutrition_and_weight", "agentic_research")
-    graph.add_edge("agentic_research", "build_workout")
+    graph.add_edge("recall_memory", "agentic_research")
+    graph.add_edge("agentic_research", "load_nutrition_and_weight")
+    graph.add_edge("load_nutrition_and_weight", "build_workout")
     graph.add_edge("build_workout", END)
     return graph.compile()
 
@@ -1079,6 +1179,7 @@ async def run_coach(
         "user_profile": user_profile,
         "agent_state": agent_state,
         "prior_messages": prior_messages or [],
+        "coach_intelligence": classify_coach_intent(user_message, user_profile),
         "parsed_logs": [],
         "guardrails": [],
         "long_term_memories": [],
@@ -1098,7 +1199,7 @@ async def run_coach(
 
     # Use the same detailed recovery calculation as the dashboard. CNS load
     # alone is not a recovery score; e.g. CNS=0 must not be rendered as 100%.
-    if not any(term in user_message.lower() for term in ("sharp pain", "pop", "snap", "tore", "torn", "injured badly", "can't move")):
+    if not initial_state["coach_intelligence"].get("acute_safety_signal"):
         try:
             recovery = await asyncio.to_thread(
                 run_recovery_agent,
@@ -1146,7 +1247,7 @@ def _auto_extract_memories(user_id: str, message: str) -> None:
             break
 
     if detected_category:
-        remember(user_id, message[:500], category=detected_category)
+        remember(user_id, message[:500], category=detected_category, source="automatic")
         return
 
     # LLM-based detection for longer messages
@@ -1164,7 +1265,14 @@ def _auto_extract_memories(user_id: str, message: str) -> None:
             resp = llm.invoke([HumanMessage(content=extract_prompt)])
             raw = resp.content.strip().replace("```json", "").replace("```", "").strip()
             extracted = json.loads(raw)
-            if extracted.get("store") and extracted.get("fact"):
-                remember(user_id, extracted["fact"][:300], category=extracted.get("category", "general"))
+            allowed_categories = set(_MEMORY_CATEGORY_SIGNALS) | {"general"}
+            category = extracted.get("category", "general")
+            if extracted.get("store") and isinstance(extracted.get("fact"), str) and extracted["fact"].strip():
+                remember(
+                    user_id,
+                    extracted["fact"][:300],
+                    category=category if category in allowed_categories else "general",
+                    source="automatic",
+                )
         except Exception:
             pass
