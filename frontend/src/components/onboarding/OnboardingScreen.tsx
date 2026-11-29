@@ -347,8 +347,8 @@ export default function OnboardingScreen() {
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFillObject}
       />
-      <View pointerEvents="none" style={styles.ambientGlowTop} />
-      <View pointerEvents="none" style={styles.ambientGlowBottom} />
+      <View style={[styles.ambientGlowTop, { pointerEvents: 'none' }]} />
+      <View style={[styles.ambientGlowBottom, { pointerEvents: 'none' }]} />
       <KeyboardAvoidingView
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
