@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -125,27 +125,47 @@ function MealsList({ meals }: { meals: any[] }) {
   );
 }
 
-function IntakeHistory({ history, target }: { history: any[]; target: number | null }) {
-  const days = history.slice(0, 7).reverse();
-  if (days.length === 0) {
-    return (
-      <View style={styles.historyEmpty}>
-        <Text style={styles.emptyText}>Your logged intake will appear here as you build a history.</Text>
-      </View>
-    );
+function toDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return year + '-' + month + '-' + day;
+}
+
+function aggregateNutritionLogs(logs: any[]) {
+  const totals = new Map<string, { date: string; calories: number; protein_g: number; mealCount: number }>();
+  for (const log of logs) {
+    const date = String(log.log_date || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const current = totals.get(date) || { date, calories: 0, protein_g: 0, mealCount: 0 };
+    current.calories += numberOrZero(log.calories);
+    current.protein_g += numberOrZero(log.protein_g);
+    current.mealCount += 1;
+    totals.set(date, current);
   }
 
-  const values = days.map((day) => numberOrZero(day.calories));
-  const maxValue = Math.max(...values, target || 0, 1);
+  const days = [];
+  const today = new Date();
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - offset);
+    const key = toDateKey(date);
+    days.push(totals.get(key) || { date: key, calories: 0, protein_g: 0, mealCount: 0 });
+  }
+  return days;
+}
+
+function IntakeHistory({ days }: { days: ReturnType<typeof aggregateNutritionLogs> }) {
+  const values = days.map((day) => day.calories);
+  const maxValue = Math.max(...values, 1);
   return (
     <View style={styles.historyChart}>
       <View style={styles.historyBars}>
         {days.map((day, index) => {
           const value = values[index];
           const height = value > 0 ? Math.max(5, (value / maxValue) * 76) : 3;
-          const recordedDate = String(day.recorded_date || '');
-          const label = recordedDate.length >= 10 ? recordedDate.slice(8, 10) : '—';
-          const meetsTarget = target !== null && value >= target;
+          const recordedDate = day.date;
+          const label = new Date(recordedDate + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' });
           return (
             <View key={recordedDate || index} style={styles.historyColumn}>
               <Text style={styles.historyValue}>{value > 0 ? formatNumber(value) : '—'}</Text>
@@ -162,9 +182,7 @@ function IntakeHistory({ history, target }: { history: any[]; target: number | n
           );
         })}
       </View>
-      <Text style={styles.historyNote}>
-        {target === null ? 'Daily calorie target has not been set.' : 'Daily reference: ' + formatNumber(target) + ' kcal'}
-      </Text>
+      <Text style={styles.historyNote}>Meal entries are grouped by logging date. An empty day has no recorded intake.</Text>
     </View>
   );
 }
@@ -183,7 +201,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
     setErrorMessage(null);
     const results = await Promise.allSettled([
       nutritionApi.getToday(),
-      progressApi.getNutritionHistory(7),
+      progressApi.getNutritionHistory(100),
     ]);
     const failures: unknown[] = [];
 
@@ -243,10 +261,8 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
   const remainingProtein = proteinTarget === null
     ? null
     : Math.max(0, numberOrZero(remaining.protein_g ?? (proteinTarget - numberOrZero(consumed.protein_g))));
-  const proteinEligibleDays = history.filter((day) => positiveTarget(day.protein_target_g) !== null);
-  const proteinDaysMet = proteinEligibleDays.filter(
-    (day) => numberOrZero(day.protein_g) >= Number(day.protein_target_g)
-  ).length;
+  const dailyHistory = useMemo(() => aggregateNutritionLogs(history), [history]);
+  const proteinLoggedDays = dailyHistory.filter((day) => day.protein_g > 0).length;
 
   return (
     <View style={styles.container}>
@@ -377,9 +393,9 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
             </View>
 
             <View style={styles.section}>
-              <SectionHeading title="Intake over time" detail="Last 7 recorded days" />
+              <SectionHeading title="Intake over time" detail="Last 7 calendar days" />
               <View style={styles.surface}>
-                <IntakeHistory history={history} target={calorieTarget} />
+                <IntakeHistory days={dailyHistory} />
               </View>
             </View>
 
@@ -387,13 +403,11 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
               <View style={styles.adherenceCopy}>
                 <Text style={styles.adherenceTitle}>Protein consistency</Text>
                 <Text style={styles.adherenceDetail}>
-                  {proteinEligibleDays.length > 0
-                    ? proteinDaysMet + ' of ' + proteinEligibleDays.length + ' recorded days met your configured target.'
-                    : 'Set a protein target to start measuring adherence.'}
+                  {proteinLoggedDays + ' of 7 days have a protein entry. This is logging consistency, not target adherence.'}
                 </Text>
               </View>
               <Text style={styles.adherenceValue}>
-                {proteinEligibleDays.length > 0 ? Math.round((proteinDaysMet / proteinEligibleDays.length) * 100) + '%' : '—'}
+                {proteinLoggedDays + '/7'}
               </Text>
             </View>
           </>
