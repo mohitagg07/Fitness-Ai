@@ -303,7 +303,27 @@ function PRTable({ prs }: { prs: any[] }) {
 
 function StreaksRow({ metrics, nutrition }: { metrics: any[]; nutrition: any[] }) {
   const logDays = new Set(metrics.filter((metric) => metric.weight_kg || metric.recovery_score).map((metric) => metric.recorded_date).filter(Boolean)).size;
-  const proteinDays = nutrition.filter((day) => Number(day.protein_target_g) > 0 && Number(day.protein_g || 0) >= Number(day.protein_target_g)).length;
+
+  // /nutrition/history returns meal-level rows, not daily aggregates. Count
+  // distinct local logging dates with a protein entry inside the last 7 days.
+  const dateKey = (date: Date) => [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+  const allowedDates = new Set<string>();
+  const today = new Date();
+  for (let offset = 0; offset < 7; offset += 1) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - offset);
+    allowedDates.add(dateKey(date));
+  }
+  const proteinDays = new Set(
+    nutrition
+      .filter((entry) => Number(entry.protein_g) > 0 && allowedDates.has(String(entry.log_date || '').slice(0, 10)))
+      .map((entry) => String(entry.log_date).slice(0, 10))
+  ).size;
+
   return (
     <View style={styles.streaksRow}>
       <View style={styles.streakCard}>
@@ -314,7 +334,7 @@ function StreaksRow({ metrics, nutrition }: { metrics: any[]; nutrition: any[] }
       <View style={styles.streakCard}>
         <Ionicons name="nutrition" size={22} color={COLORS.recoveryHigh} />
         <Text style={styles.streakVal}>{proteinDays}</Text>
-        <Text style={styles.streakLabel}>PROTEIN DAYS</Text>
+        <Text style={styles.streakLabel}>PROTEIN LOG DAYS</Text>
       </View>
     </View>
   );
@@ -406,7 +426,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
     // the network work to the active product area.
     if (isStandaloneNutrition) {
       const nutritionResults = await Promise.allSettled([
-        progressApi.getNutritionHistory(7),
+        progressApi.getNutritionHistory(100),
         nutritionApi.getToday(),
       ]);
       const failures: any[] = [];
