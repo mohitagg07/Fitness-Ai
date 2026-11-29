@@ -64,6 +64,7 @@ interface SummaryData {
   } | null;
   session_minutes?: number;
   new_prs?: NewPR[];
+  reward_points_earned?: number;
   recovery_pct?: number | null;
   recovery_prediction?: string | null;
   coach_message?: string | null;
@@ -405,6 +406,30 @@ function WorkoutSummaryCard({ visible, data, onClose }: Props) {
               </View>
             </>
           </Reveal>
+
+          {Number(data.reward_points_earned || 0) > 0 ? (
+            <Reveal mount={mount} delay={0.11}>
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                padding: 13,
+                borderRadius: 14,
+                backgroundColor: alpha(COLORS.primaryGreen, 0.09),
+                borderWidth: 1,
+                borderColor: alpha(COLORS.primaryGreen, 0.24),
+              }}>
+                <Ionicons name="sparkles-outline" size={18} color={COLORS.primaryGreen} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="body" weight="semibold" color={COLORS.text}>Points earned</Text>
+                  <Text variant="caption" color={COLORS.textMuted}>Verified from this completed session</Text>
+                </View>
+                <Text variant="body" weight="bold" numeric color={COLORS.primaryGreen}>
+                  +{Number(data.reward_points_earned).toLocaleString()} pts
+                </Text>
+              </View>
+            </Reveal>
+          ) : null}
 
           {data.muscle_groups?.length ? (
             <Reveal mount={mount} delay={0.13} style={styles.muscleReportWrap}>
