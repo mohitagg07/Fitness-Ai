@@ -22,12 +22,11 @@
  * a new native module without being able to test the build here. Haptic
  * feedback covers the "felt" half of the celebration in the meantime.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, StyleSheet, Modal, Animated, Easing,
+  View, Text as NativeText, StyleSheet, Modal, Animated, Easing, ScrollView, Platform, ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle } from 'react-native-svg';
 import { COLORS, alpha } from '../../theme/colors';
@@ -38,6 +37,10 @@ import Button from '../ui/Button';
 import CountUpNumber from '../shared/CountUpNumber';
 import ConfettiBurst from './ConfettiBurst';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import PressableScale from '../ui/PressableScale';
+
+const ThreeMuscleScene = React.lazy(() => import('../progress/ThreeMuscleScene'));
 
 interface NewPR {
   exercise_name: string;
@@ -47,6 +50,9 @@ interface NewPR {
 }
 
 interface SummaryData {
+  athlete_name?: string | null;
+  session_title?: string | null;
+  muscle_groups?: string[];
   total_volume_kg: number;
   sets_logged: number;
   exercises: string[];
@@ -164,7 +170,120 @@ function Reveal({ mount, delay, children, style }: { mount: Animated.Value; dela
   return <Animated.View style={[{ opacity, transform: [{ translateY }] }, style]}>{children}</Animated.View>;
 }
 
+type MuscleMapKey = 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Core' | 'Legs';
+
+const MUSCLE_MAP_ORDER: MuscleMapKey[] = ['Chest', 'Back', 'Shoulders', 'Arms', 'Core', 'Legs'];
+
+function mapMuscleGroups(values: string[]): MuscleMapKey[] {
+  const mapped = values.map((value) => {
+    const normalized = String(value || '').toLowerCase().replace(/[_-]+/g, ' ').trim();
+    if (/chest|pectoral/.test(normalized)) return 'Chest';
+    if (/back|latissimus|\blats\b|trapezius|rhomboid/.test(normalized)) return 'Back';
+    if (/shoulder|deltoid/.test(normalized)) return 'Shoulders';
+    if (/arm|bicep|tricep/.test(normalized)) return 'Arms';
+    if (/core|abdom|oblique/.test(normalized)) return 'Core';
+    if (/leg|quad|hamstring|glute|calf|calves/.test(normalized)) return 'Legs';
+    return null;
+  }).filter((value): value is MuscleMapKey => value !== null);
+  return MUSCLE_MAP_ORDER.filter((muscle) => mapped.includes(muscle));
+}
+
+/**
+ * Interactive anatomy is shown only when the saved prescription supplied
+ * target-muscle metadata. It is a visual index of planned targets, not a
+ * measurement of activation, growth or recovery.
+ */
+function MuscleFocusReport({ sourceGroups }: { sourceGroups: string[] }) {
+  const groups = useMemo(() => mapMuscleGroups(sourceGroups), [sourceGroups]);
+  const [selectedMuscle, setSelectedMuscle] = useState<MuscleMapKey>(groups[0] || 'Chest');
+  const [sceneFailed, setSceneFailed] = useState(false);
+  const palette = useMemo(() => {
+    const trained = new Set(groups);
+    return {
+      Chest: trained.has('Chest') ? '#B8F04A' : '#3A4651',
+      Back: trained.has('Back') ? '#B8F04A' : '#3A4651',
+      Shoulders: trained.has('Shoulders') ? '#B8F04A' : '#3A4651',
+      Arms: trained.has('Arms') ? '#B8F04A' : '#3A4651',
+      Core: trained.has('Core') ? '#B8F04A' : '#3A4651',
+      Legs: trained.has('Legs') ? '#B8F04A' : '#3A4651',
+    };
+  }, [groups]);
+
+  useEffect(() => {
+    if (!groups.includes(selectedMuscle)) setSelectedMuscle(groups[0] || 'Chest');
+  }, [groups, selectedMuscle]);
+
+  if (!groups.length) return null;
+
+  return (
+    <View style={styles.muscleReport}>
+      <View style={styles.muscleReportHeading}>
+        <View style={{ flex: 1 }}>
+          <Text variant="caption" weight="bold" color={COLORS.textMuted} style={styles.muscleEyebrow}>
+            SESSION ANATOMY
+          </Text>
+          <Text variant="cardTitle" color={COLORS.text}>Muscles in this plan</Text>
+        </View>
+        <Text variant="caption" color={COLORS.textMuted}>3D VIEW</Text>
+      </View>
+
+      {Platform.OS === 'web' || sceneFailed ? (
+        <View style={styles.muscleFallback}>
+          <View style={styles.muscleFallbackMark}>
+            <Ionicons name="body-outline" size={22} color={COLORS.primaryGreen} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="body" weight="semibold" color={COLORS.text}>Target groups saved</Text>
+            <Text variant="caption" color={COLORS.textMuted}>
+              Interactive anatomy is available in the native app. These groups come from your planned exercise targets.
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <Suspense fallback={
+          <View style={styles.muscleSceneFallback}>
+            <ActivityIndicator color={COLORS.primaryGreen} />
+            <Text variant="caption" color={COLORS.textMuted}>Loading anatomy model…</Text>
+          </View>
+        }>
+          <ThreeMuscleScene
+            compact
+            selectedMuscle={selectedMuscle}
+            musclePalette={palette}
+            onFailure={() => setSceneFailed(true)}
+            autoRotate
+          />
+        </Suspense>
+      )}
+
+      <View style={styles.muscleChips}>
+        {groups.map((muscle) => {
+          const active = muscle === selectedMuscle;
+          return (
+            <PressableScale
+              key={muscle}
+              style={[styles.muscleChip, active && styles.muscleChipActive]}
+              onPress={() => setSelectedMuscle(muscle)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+            >
+              <View style={[styles.muscleChipDot, { backgroundColor: palette[muscle] }]} />
+              <Text variant="caption" color={active ? COLORS.text : COLORS.textSecondary} weight={active ? 'bold' : 'medium'}>
+                {muscle}
+              </Text>
+            </PressableScale>
+          );
+        })}
+      </View>
+      <Text variant="caption" color={COLORS.textMuted}>
+        Based on target muscles in the saved workout plan. This is not a muscle-activation measurement.
+      </Text>
+    </View>
+  );
+}
+
 function WorkoutSummaryCard({ visible, data, onClose }: Props) {
+  const insets = useSafeAreaInsets();
   const scaleIn = useRef(new Animated.Value(0.9)).current;
   // Logo/badge "stamp-in" — starts small + rotated, overshoots past 1 on
   // the way in so the mark reads as a celebratory stamp, not a static icon.
@@ -217,41 +336,46 @@ function WorkoutSummaryCard({ visible, data, onClose }: Props) {
   if (!data) return null;
 
   const prCount = data.new_prs?.length || 0;
-  // "Great work. Session saved." told the user nothing they didn't
-  // already know — every non-PR session was getting the exact same line.
-  // Lead with the best set if we have one (it's the single most
-  // motivating real number from the session); otherwise fall back to
-  // total volume, which is still a specific, earned stat rather than praise.
+  const displayName = data.athlete_name?.trim().split(/\s+/)[0] || null;
+  const heading = prCount > 0
+    ? displayName ? `New record, ${displayName}.` : 'New personal record.'
+    : displayName ? `Nice work, ${displayName}.` : 'Workout complete.';
+  const sessionLabel = data.session_title?.trim() || 'Training session';
+  // Specific session data leads the message. Do not invent progress or praise.
   const fallbackSubtitle = data.best_set
     ? `Best set: ${data.best_set.exercise} — ${data.best_set.weight_kg}kg × ${data.best_set.reps}.`
     : `${Math.round(data.total_volume_kg).toLocaleString()}kg moved across ${data.sets_logged} set${data.sets_logged !== 1 ? 's' : ''}.`;
-  const badgeColors: [string, string] = prCount > 0
-    ? [COLORS.gold, alpha(COLORS.gold, 0.7)]
-    : [COLORS.primaryGreen, alpha(COLORS.primaryGreen, 0.7)];
+  const badgeColor = prCount > 0 ? COLORS.gold : COLORS.primaryGreen;
+
 
   return (
-    <Modal visible={visible} transparent animationType="slide">
-      <View style={styles.backdrop}>
+    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <View style={[styles.backdrop, { paddingTop: insets.top + 10, paddingBottom: Math.max(insets.bottom, 10) }]}>
         <ConfettiBurst active={confettiActive && !reduceMotion} />
         <Animated.View style={[styles.card, { transform: [{ scale: scaleIn }] }]}>
-          <View style={styles.grabber} />
+          <ScrollView
+            style={styles.bodyScroll}
+            contentContainerStyle={styles.bodyContent}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            <View style={styles.grabber} />
 
           {/* Header */}
           <View style={styles.header}>
             <Animated.View
               style={[
                 styles.badgeGlow,
-                { shadowColor: prCount > 0 ? COLORS.gold : COLORS.primaryGreen },
                 { transform: [{ scale: badgeScale }, { rotate: badgeSpin }] },
               ]}
             >
-              <LinearGradient colors={badgeColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.badgeCircle}>
-                <Ionicons name={prCount > 0 ? 'trophy' : 'checkmark'} size={28} color="#000000" />
-              </LinearGradient>
+              <View style={[styles.badgeCircle, { backgroundColor: alpha(badgeColor, 0.13), borderColor: alpha(badgeColor, 0.36) }]}>
+                <Ionicons name={prCount > 0 ? 'trophy-outline' : 'checkmark'} size={25} color={badgeColor} />
+              </View>
             </Animated.View>
-            <Text variant="hero" style={styles.title}>Workout Complete</Text>
-            <Text variant="body" color={COLORS.textSecondary} align="center" numberOfLines={1}>
-              {prCount > 0 ? `${prCount} new personal record${prCount !== 1 ? 's' : ''} today.` : fallbackSubtitle}
+            <Text variant="hero" style={styles.title}>{heading}</Text>
+            <Text variant="body" color={COLORS.textSecondary} align="center" numberOfLines={2}>
+              {sessionLabel} · {prCount > 0 ? `${prCount} new personal record${prCount !== 1 ? 's' : ''}.` : fallbackSubtitle}
             </Text>
           </View>
 
@@ -281,6 +405,12 @@ function WorkoutSummaryCard({ visible, data, onClose }: Props) {
               </View>
             </>
           </Reveal>
+
+          {data.muscle_groups?.length ? (
+            <Reveal mount={mount} delay={0.13} style={styles.muscleReportWrap}>
+              <MuscleFocusReport sourceGroups={data.muscle_groups} />
+            </Reveal>
+          ) : null}
 
           {/* PR rows — plain rows on the card's elevated surface, no boxed pill */}
           {prCount > 0 && (
@@ -505,6 +635,7 @@ function WorkoutSummaryCard({ visible, data, onClose }: Props) {
               style={{ marginTop: SPACING.xs }}
             />
           </Reveal>
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
@@ -517,32 +648,47 @@ const recStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   backdrop: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.72)',
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.76)',
     justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingHorizontal: 10,
   },
   card: {
+    width: '100%',
+    maxWidth: 560,
+    maxHeight: '94%',
+    alignSelf: 'center',
     backgroundColor: COLORS.card,
-    borderTopLeftRadius: RADIUS.card, borderTopRightRadius: RADIUS.card,
-    padding: SPACING.xl, paddingTop: SPACING.md,
-    borderTopWidth: 1, borderColor: COLORS.borderLight,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+    overflow: 'hidden',
   },
+  bodyScroll: { width: '100%', flexGrow: 0 },
+  bodyContent: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, paddingBottom: SPACING.lg },
   grabber: {
-    width: 36, height: 4, borderRadius: 2, backgroundColor: COLORS.border,
-    alignSelf: 'center', marginBottom: SPACING.lg,
+    width: 34, height: 4, borderRadius: 2, backgroundColor: COLORS.border,
+    alignSelf: 'center', marginBottom: SPACING.md,
   },
   header: { alignItems: 'center', marginBottom: SPACING.lg },
-  badgeGlow: {
-    marginBottom: SPACING.sm,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 18,
-    elevation: 10,
-  },
+  badgeGlow: { marginBottom: SPACING.sm },
   badgeCircle: {
-    width: 60, height: 60, borderRadius: 30,
+    width: 52, height: 52, borderRadius: 26, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
   },
-  title: { marginBottom: 4 },
+  title: { marginBottom: 4, textAlign: 'center' },
+  muscleReportWrap: { marginBottom: SPACING.md },
+  muscleReport: { gap: 10, marginBottom: SPACING.sm },
+  muscleReportHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  muscleEyebrow: { letterSpacing: 1.0, marginBottom: 3 },
+  muscleSceneFallback: { height: 220, alignItems: 'center', justifyContent: 'center', gap: 9, backgroundColor: COLORS.cardElevated, borderRadius: 16 },
+  muscleFallback: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13, backgroundColor: COLORS.cardElevated, borderRadius: 16 },
+  muscleFallbackMark: { width: 42, height: 42, borderRadius: 12, backgroundColor: alpha(COLORS.primaryGreen, 0.12), alignItems: 'center', justifyContent: 'center' },
+  muscleChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  muscleChip: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, borderRadius: 9, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border },
+  muscleChipActive: { borderColor: alpha(COLORS.primaryGreen, 0.58), backgroundColor: alpha(COLORS.primaryGreen, 0.07) },
+  muscleChipDot: { width: 6, height: 6, borderRadius: 3 },
 
   grid: {
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around',
