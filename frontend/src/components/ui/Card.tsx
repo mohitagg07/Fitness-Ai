@@ -2,11 +2,10 @@
 // Entrance motion is opt-in; keep repeated dashboard surfaces responsive.
 
 import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, ViewStyle, StyleProp, Easing } from 'react-native';
+import { Animated, StyleSheet, ViewStyle, StyleProp, Easing, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, alpha } from '../../theme/colors';
 import { RADIUS, SPACING } from '../../theme/spacing';
-import { ELEVATION } from '../../theme/layout';
 import PressableScale from './PressableScale';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -68,7 +67,7 @@ export default function Card({
       duration: 240,
       delay: Math.max(0, animationDelay),
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     });
     animation.start();
     return () => animation.stop();
@@ -79,10 +78,6 @@ export default function Card({
     transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
   };
 
-  const heroShadow: ViewStyle = isHero
-    ? { shadowColor: COLORS.primaryGreen, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.08, shadowRadius: 22, elevation: 5 }
-    : {};
-
   const InnerWrapper = onPress ? PressableScale : Animated.View;
   const innerProps = onPress
     ? { onPress, disabled, testID, accessibilityRole: 'button' as const }
@@ -91,7 +86,7 @@ export default function Card({
   if (variant === 'gradient') {
     return (
       <Animated.View style={mountStyle}>
-        <InnerWrapper {...innerProps} style={[styles.base, { padding: pad, borderWidth: 0 }, ELEVATION.glow(accentColor) as any, style]}>
+        <InnerWrapper {...innerProps} style={[styles.base, { padding: pad, borderWidth: 0 }, style]}>
           <LinearGradient
             colors={accentColor === COLORS.primaryGreen
               ? [COLORS.actionGradientStart, COLORS.actionGradientEnd]
@@ -108,7 +103,7 @@ export default function Card({
 
   const variantStyle: ViewStyle =
     variant === 'elevated'
-      ? { backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: isHero ? COLORS.borderLight : COLORS.border, ...ELEVATION.low, ...heroShadow }
+      ? { backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: isHero ? COLORS.borderLight : COLORS.border }
       : variant === 'outlined'
       ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: COLORS.borderLight }
       : variant === 'accent'
