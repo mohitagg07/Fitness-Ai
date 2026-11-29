@@ -56,7 +56,6 @@ export default function CountUpNumber({
     <AnimatedTextInput
       underlineColorAndroid="transparent"
       editable={false}
-      pointerEvents="none"
       caretHidden
       showSoftInputOnFocus={false}
       accessibilityRole="text"
@@ -64,7 +63,7 @@ export default function CountUpNumber({
       // target — setting this to the final value would flash the
       // finished number for one frame before the count-up takes over.
       defaultValue={`${formatWorklet(0, decimals)}${suffix}`}
-      style={[styles.base, style]}
+      style={[styles.base, style, { pointerEvents: 'none' }]}
       animatedProps={animatedProps}
     />
   );
