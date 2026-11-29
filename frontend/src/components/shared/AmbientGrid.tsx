@@ -39,7 +39,7 @@ export default function AmbientGrid() {
   const lineColor = alpha(COLORS.strain, 0.06);
 
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wrap, animatedStyle]}>
+    <Animated.View style={[StyleSheet.absoluteFill, styles.wrap, animatedStyle, { pointerEvents: 'none' }]}>
       <Svg width={width} height={height + STEP * 2}>
         {Array.from({ length: rows }).map((_, i) => (
           <Line key={`h${i}`} x1={0} y1={i * STEP} x2={width} y2={i * STEP} stroke={lineColor} strokeWidth={1} />
