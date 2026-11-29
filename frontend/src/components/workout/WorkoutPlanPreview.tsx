@@ -105,7 +105,7 @@ function WorkoutPlanPreview({
           <View style={styles.grabber} />
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.eyebrow}>VYRN / PLAN REVIEW</Text>
+              <Text style={styles.eyebrow}>01 / BEFORE · PLAN REVIEW</Text>
               <Text style={styles.title}>Your workout, before you start.</Text>
               <Text style={styles.subtitle}>
                 Check the exercise order and prescription. You stay in control until you approve it.

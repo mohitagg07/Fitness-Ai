@@ -362,6 +362,7 @@ function WorkoutSummaryCard({ visible, data, onClose }: Props) {
 
           {/* Header */}
           <View style={styles.header}>
+            <Text variant="eyebrow" color={COLORS.primaryGreen} align="center">03 / AFTER TRAINING</Text>
             <Animated.View
               style={[
                 styles.badgeGlow,

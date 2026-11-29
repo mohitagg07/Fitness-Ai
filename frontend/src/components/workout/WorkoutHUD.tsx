@@ -1426,7 +1426,7 @@ function WorkoutHUD() {
           <View style={S.screenBarBrand}>
             <Logo size="md" />
             <View>
-              <Text style={S.screenEyebrow}>TRAIN</Text>
+              <Text style={S.screenEyebrow}>01 / BEFORE</Text>
               <Text style={S.screenBarTitle}>Your session</Text>
             </View>
           </View>
@@ -1535,7 +1535,7 @@ function WorkoutHUD() {
         <View style={S.screenBarBrand}>
           <Logo size="md" />
           <View>
-            <Text style={S.screenEyebrow}>TRAIN</Text>
+            <Text style={S.screenEyebrow}>02 / DURING</Text>
             <Text style={S.screenBarTitle}>Your session</Text>
           </View>
         </View>
