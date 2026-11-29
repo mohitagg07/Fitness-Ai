@@ -19,6 +19,7 @@ import { useRewardsSummary } from '../../hooks/useRewardsQueries';
 
 export default function AchievementCard({ workoutStreak: _workoutStreak }: { workoutStreak?: number }) {
   const { data } = useRewardsSummary();
+  void _workoutStreak;
   if (!data) return null;
 
   const unlocked = data.achievements.filter((item) => item.unlocked).length;
