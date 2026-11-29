@@ -108,7 +108,7 @@ export default function Card({
       ? { backgroundColor: 'transparent', borderWidth: 1, borderColor: COLORS.borderLight }
       : variant === 'accent'
       ? { backgroundColor: COLORS.card, borderWidth: 1, borderColor: alpha(accentColor, 0.3), borderLeftWidth: 3, borderLeftColor: accentColor }
-      : { backgroundColor: COLORS.card, borderWidth: 1, borderColor: isHero ? COLORS.borderLight : COLORS.cardBorder, ...ELEVATION.low, ...heroShadow };
+      : { backgroundColor: COLORS.card, borderWidth: 1, borderColor: isHero ? COLORS.borderLight : COLORS.cardBorder,  };
 
   return (
     <Animated.View style={mountStyle}>
