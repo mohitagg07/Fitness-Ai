@@ -237,7 +237,7 @@ function RestTimerBar({
             strokeDashoffset={ringOffset as any}
             strokeLinecap="round"
             rotation="-90"
-            origin={`${ringSize / 2}, ${ringSize / 2}`}
+            originX={ringSize / 2} originY={ringSize / 2}
           />
         </Svg>
         <View style={T.timerRingText}>
@@ -1450,8 +1450,7 @@ function WorkoutHUD() {
                 colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFillObject}
-                pointerEvents="none"
+                style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]}
               />
               <View style={S.actionCopy}>
                 <Text style={S.startBtnText}>
@@ -1856,8 +1855,7 @@ function WorkoutHUD() {
               colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFillObject}
-              pointerEvents="none"
+              style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]}
             />
           ) : null}
           <Ionicons name="add-circle-outline" size={16} color={COLORS.background} />
