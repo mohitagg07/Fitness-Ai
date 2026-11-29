@@ -51,7 +51,7 @@ function RingMeter({ pct, color, label, size = 72 }: {
   return (
     <View style={{ alignItems: 'center', gap: 4 }}>
       <Svg width={size} height={size}>
-        <G rotation="-90" origin={`${size / 2},${size / 2}`}>
+        <G rotation="-90" originX={size / 2} originY={size / 2}>
           <Circle cx={size / 2} cy={size / 2} r={r} stroke="#222" strokeWidth={6} fill="none" />
           <Circle
             cx={size / 2} cy={size / 2} r={r}
