@@ -124,7 +124,7 @@ function selectCoachWelcome(missionSummary: any, activeSession: any) {
   if (workoutType) {
     const label = workoutType.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter: string) => letter.toUpperCase());
     return {
-      title: 'Let's prepare for ' + label.toLowerCase() + '.',
+      title: "Let's prepare for " + label.toLowerCase() + '.',
       subtitle: 'Your plan includes this session today. Ask about the workout, technique, available time or how to support it with nutrition.',
     };
   }
