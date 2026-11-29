@@ -9,7 +9,7 @@
 // the only left-side content (the five tab roots).
 
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import { SPACING } from '../../theme/spacing';
@@ -18,6 +18,8 @@ import PressableScale from './PressableScale';
 import Logo from '../shared/Logo';
 
 interface HeaderProps {
+  /** Optional compact contextual label beside the VYRN mark. */
+  eyebrow?: string;
   /** Renders a back chevron + Logo(sm, wordmark off) instead of the full lockup. */
   onBack?: () => void;
   /** Right-aligned slot — pass a <Badge/>, an icon TouchableOpacity, or both wrapped in a row. */
@@ -26,7 +28,7 @@ interface HeaderProps {
   bordered?: boolean;
 }
 
-export default function Header({ onBack, right, bordered = true }: HeaderProps) {
+export default function Header({ onBack, right, bordered = true, eyebrow }: HeaderProps) {
   return (
     <View style={[styles.wrap, bordered && styles.bordered]}>
       <View style={styles.row}>
@@ -37,6 +39,7 @@ export default function Header({ onBack, right, bordered = true }: HeaderProps) 
             </PressableScale>
           ) : null}
           <Logo size="sm" />
+          {eyebrow ? <Text style={styles.eyebrow} numberOfLines={1}>{eyebrow}</Text> : null}
         </View>
         {right ? <View style={styles.right}>{right}</View> : null}
       </View>
@@ -82,6 +85,7 @@ const styles = StyleSheet.create({
   },
   left: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   right: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  eyebrow: { color: COLORS.textSecondary, fontFamily: 'Inter_600SemiBold', fontSize: 10, letterSpacing: 1.3 },
   backBtn: {
     width: 32, height: 32, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center',

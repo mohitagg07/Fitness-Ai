@@ -18,8 +18,11 @@ import { COLORS } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import { qk } from '../../lib/queryKeys';
 import Button from '../ui/Button';
+import Card from '../ui/Card';
+import Header from '../ui/Header';
+import PageHeading from '../ui/PageHeading';
+import SectionHeading from '../ui/SectionHeading';
 import PressableScale from '../ui/PressableScale';
-import Logo from '../shared/Logo';
 import ProfileAvatar from '../shared/ProfileAvatar';
 import AmbientGlow from '../shared/AmbientGlow';
 import NutritionSearchModal from '../progress/NutritionSearchModal';
@@ -79,14 +82,6 @@ function MacroRow({ definition, actual, target }: {
   );
 }
 
-function SectionHeading({ title, detail }: { title: string; detail?: string }) {
-  return (
-    <View className="flex-row items-baseline justify-between gap-2">
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {detail ? <Text style={styles.sectionDetail}>{detail}</Text> : null}
-    </View>
-  );
-}
 
 function MealsList({ meals }: { meals: any[] }) {
   if (meals.length === 0) {
@@ -279,13 +274,10 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
         onLogged={onFoodLogged}
       />
 
-      <View className="flex-row items-center justify-between" style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <View style={styles.headerBrand}>
-          <Logo size="sm" />
-          <Text style={styles.headerEyebrow}>FUEL & RECOVERY</Text>
-        </View>
-        <ProfileAvatar size={38} onPress={() => router.push('/(tabs)/profile')} />
-      </View>
+      <Header
+        eyebrow="FUEL & RECOVERY"
+        right={<ProfileAvatar size={38} onPress={() => router.push('/(tabs)/profile')} />}
+      />
 
       <ScrollView
         style={styles.scroll}
@@ -293,11 +285,11 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primaryGreen} />}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.titleBlock}>
-          <Text style={styles.overline}>NUTRITION</Text>
-          <Text style={styles.title}>Eat with intention.</Text>
-          <Text style={styles.subtitle}>Your intake, portions and daily targets in one place.</Text>
-        </View>
+        <PageHeading
+          eyebrow="NUTRITION"
+          title="Eat with intention."
+          description="Your intake, portions and daily targets in one place."
+        />
 
         {errorMessage ? (
           <View style={styles.errorBanner}>
@@ -323,7 +315,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
           </View>
         ) : (
           <>
-            <View style={styles.intakeHero}>
+            <Card variant="elevated" elevation="hero" padding="lg" style={styles.intakeHero}>
               <View className="flex-row items-center justify-between">
                 <Text style={styles.heroLabel}>CALORIES LOGGED TODAY</Text>
                 <View style={styles.heroStatus}>
@@ -355,7 +347,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
                   <View style={[styles.heroProgressFill, { width: ((Math.min(100, (caloriesConsumed / calorieTarget) * 100)) + '%') as any }]} />
                 </View>
               )}
-            </View>
+            </Card>
 
             <View style={styles.actionRow}>
               <Button label="Log a meal" icon="add" onPress={() => setFoodModalVisible(true)} fullWidth size="lg" />
@@ -363,7 +355,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
 
             <View style={styles.section}>
               <SectionHeading title="Your macros" detail="Consumed vs your targets" />
-              <View style={styles.surface}>
+              <Card variant="flat" padding="md">
                 {MACROS.map((macro) => (
                   <MacroRow
                     key={macro.key}
@@ -384,7 +376,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
                     </Text>
                   </View>
                 </View>
-              </View>
+              </Card>
               {!targetIsPersonalized && (
                 <PressableScale
                   style={styles.estimateNotice}
@@ -415,16 +407,16 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
 
             <View style={styles.section}>
               <SectionHeading title="Today's diary" detail={meals.length + (meals.length === 1 ? ' entry' : ' entries')} />
-              <View style={styles.surface}>
+              <Card variant="flat" padding="md">
                 <MealsList meals={meals} />
-              </View>
+              </Card>
             </View>
 
             <View style={styles.section}>
               <SectionHeading title="Intake over time" detail="Last 7 calendar days" />
-              <View style={styles.surface}>
+              <Card variant="flat" padding="md">
                 <IntakeHistory days={dailyHistory} />
-              </View>
+              </Card>
             </View>
 
             <View style={styles.adherenceRow}>
@@ -448,26 +440,13 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
 const styles = StyleSheet.create({
   scroll: { flex: 1, minHeight: 0 },
   content: { paddingHorizontal: 20, paddingTop: 20, gap: 22, width: '100%', maxWidth: 760, alignSelf: 'center' },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    backgroundColor: COLORS.background,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerBrand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  headerEyebrow: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10, letterSpacing: 1.4 },
-  titleBlock: { gap: 5 },
-  overline: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.8 },
-  title: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 29, lineHeight: 35, letterSpacing: -0.65 },
-  subtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 13, lineHeight: 19, maxWidth: 340 },
   errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: COLORS.recoveryMed + '50', backgroundColor: COLORS.recoveryMed + '12' },
   errorText: { color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 11, lineHeight: 16, flex: 1 },
   retryText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 11 },
   loadingState: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 12 },
   unavailableState: { minHeight: 240, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24, backgroundColor: COLORS.card, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border },
   loadingText: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 12 },
-  intakeHero: { backgroundColor: COLORS.card, padding: 20, borderRadius: 22, borderWidth: 1, borderColor: COLORS.cardBorder, gap: 10 },
+  intakeHero: { gap: 10 },
   heroLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.4 },
   heroStatus: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
@@ -484,9 +463,6 @@ const styles = StyleSheet.create({
   heroProgressFill: { height: '100%', borderRadius: 2, backgroundColor: COLORS.primaryGreen },
   actionRow: { marginTop: -8 },
   section: { gap: 12 },
-  sectionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 24 },
-  sectionDetail: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 10, textAlign: 'right' },
-  surface: { backgroundColor: COLORS.card, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border, padding: 16 },
   macroHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   macroDot: { width: 7, height: 7, borderRadius: 4 },
   macroName: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, flex: 1 },
