@@ -201,7 +201,7 @@ export default function CoachOrbScene({ size = 118, style }: SceneProps) {
           </Suspense>
         </Canvas>
         {!ready && (
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.loading]}>
+          <View style={[StyleSheet.absoluteFill, styles.loading, { pointerEvents: 'none' }]}>
             <ActivityIndicator color={COLORS.primaryGreen} size="small" />
           </View>
         )}
