@@ -24,14 +24,13 @@
  */
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text as NativeText, StyleSheet, Modal, Animated, Easing, ScrollView, Platform, ActivityIndicator,
+  View, StyleSheet, Modal, Animated, Easing, ScrollView, Platform, ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle } from 'react-native-svg';
 import { COLORS, alpha } from '../../theme/colors';
 import { RADIUS, SPACING } from '../../theme/spacing';
-import { ELEVATION } from '../../theme/layout';
 import Text from '../ui/Text';
 import Button from '../ui/Button';
 import CountUpNumber from '../shared/CountUpNumber';
@@ -665,7 +664,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderLight,
     overflow: 'hidden',
   },
-  bodyScroll: { width: '100%', flexGrow: 0 },
+  bodyScroll: { width: '100%', flexGrow: 0, flexShrink: 1 },
   bodyContent: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, paddingBottom: SPACING.lg },
   grabber: {
     width: 34, height: 4, borderRadius: 2, backgroundColor: COLORS.border,
