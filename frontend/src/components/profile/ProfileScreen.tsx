@@ -430,6 +430,13 @@ export default function ProfileScreen() {
           <View style={styles.cardLabelRow}>
             <Ionicons name="options-outline" size={13} color={COLORS.textSecondary} />
             <Text style={styles.cardLabel}>SETTINGS</Text>
+          <PressableScale style={styles.settingsRow} onPress={() => router.push("/(tabs)/rewards" as any)}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.settingsRowText}>Rewards & milestones</Text>
+              <Text style={styles.emptyHint}>Verified points and achievements</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          </PressableScale>
           </View>
           <PressableScale style={styles.settingsRow} onPress={() => setEditVisible(true)}>
             <Text style={styles.settingsRowText}>Edit Profile</Text>
