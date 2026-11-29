@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -362,36 +363,46 @@ export default function DashboardScreen() {
         </View>
 
         <View style={styles.todayPlanCard}>
-          <View style={styles.todayPlanTopline}>
-            <View style={styles.todayPlanEyebrowRow}>
-              <View style={styles.todayPlanDot} />
-              <Text style={styles.todayPlanEyebrow}>TODAY'S PLAN</Text>
+          <View style={styles.todayPlanVisual}>
+            <Image
+              source={{ uri: 'https://images.unsplash.com/photo-1646072507379-c6c9dca7de0c?auto=format&fit=crop&w=900&q=80' }}
+              style={styles.todayPlanPhoto}
+              contentFit="cover"
+              transition={220}
+              cachePolicy="memory-disk"
+            />
+            <View style={styles.todayPlanVisualCopy}>
+              <View style={styles.todayPlanTopline}>
+                <View style={styles.todayPlanEyebrowRow}>
+                  <View style={styles.todayPlanDot} />
+                  <Text style={styles.todayPlanEyebrow}>TODAY'S FOCUS</Text>
+                </View>
+                <Text style={[
+                  styles.todayPlanStatus,
+                  { color: summary?.recovery?.action === 'pain_review'
+                    ? COLORS.recoveryLow
+                    : summary?.recovery?.action === 'rest'
+                      ? COLORS.recoveryMed
+                      : score === null ? COLORS.textMuted : COLORS.primaryGreen },
+                ]}>
+                  {summary?.recovery?.action === 'pain_review'
+                    ? 'REVIEW'
+                    : summary?.recovery?.action === 'rest'
+                      ? 'RECOVER'
+                      : score === null ? 'BASELINE' : 'TRAIN'}
+                </Text>
+              </View>
+              <Text style={styles.todayPlanTitle}>
+                {summary?.recovery?.action === 'pain_review'
+                  ? 'Review before training.'
+                  : summary?.recovery?.action === 'rest'
+                    ? 'Rest & recover.'
+                    : summary?.recovery?.action === 'check_in'
+                      ? 'Check in first.'
+                      : workoutTitle || 'Your next session.'}
+              </Text>
             </View>
-            <Text style={[
-              styles.todayPlanStatus,
-              { color: summary?.recovery?.action === 'pain_review'
-                ? COLORS.recoveryLow
-                : summary?.recovery?.action === 'rest'
-                  ? COLORS.recoveryMed
-                  : score === null ? COLORS.textMuted : COLORS.primaryGreen },
-            ]}>
-              {summary?.recovery?.action === 'pain_review'
-                ? 'REVIEW NEEDED'
-                : summary?.recovery?.action === 'rest'
-                  ? 'REST DAY'
-                  : score === null ? 'BASELINE' : 'TRAINING DAY'}
-            </Text>
           </View>
-
-          <Text style={styles.todayPlanTitle}>
-            {summary?.recovery?.action === 'pain_review'
-              ? 'Review before training.'
-              : summary?.recovery?.action === 'rest'
-                ? 'Rest & recover.'
-                : summary?.recovery?.action === 'check_in'
-                  ? 'Check in before training.'
-                  : workoutTitle || 'Your next session.'}
-          </Text>
           <Text style={styles.todayPlanDescription} numberOfLines={3}>
             {summary?.proactive_brief?.todays_focus
               || summary?.proactive_brief?.recommendation
@@ -856,12 +867,15 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     gap: 10,
   },
-  todayPlanTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  todayPlanVisual: { flexDirection: 'row', alignItems: 'stretch', gap: 13, minHeight: 132, marginBottom: 3 },
+  todayPlanPhoto: { width: 104, height: 132, borderRadius: 10, backgroundColor: COLORS.cardElevated },
+  todayPlanVisualCopy: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 10 },
+  todayPlanTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
   todayPlanEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   todayPlanDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   todayPlanEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.15 },
   todayPlanStatus: { fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7 },
-  todayPlanTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 24, lineHeight: 29, letterSpacing: -0.5, marginTop: 2 },
+  todayPlanTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 23, lineHeight: 28, letterSpacing: -0.5 },
   todayPlanDescription: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
   todayPlanMetaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, marginTop: 3 },
   todayPlanMeta: { flex: 1, minWidth: 0, gap: 4 },
@@ -923,25 +937,25 @@ const styles = StyleSheet.create({
   snapshotCaption: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 3 },
   snapshotLiveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   snapshotCaptionText: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.8 },
-  snapshotPanel: { flexDirection: 'row', alignItems: 'center', minHeight: 108, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, paddingHorizontal: 7, paddingVertical: 12, marginBottom: 22 },
-  estimatedTargetsNotice: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: -14, marginBottom: 20, padding: 11, borderRadius: 14, backgroundColor: alpha(COLORS.recoveryMed, 0.08), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.22) },
+  snapshotPanel: { flexDirection: 'row', alignItems: 'center', minHeight: 90, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 10, marginBottom: 22 },
+  estimatedTargetsNotice: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: -14, marginBottom: 20, paddingVertical: 11, paddingHorizontal: 0, borderRadius: 0, backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: COLORS.border },
   estimatedTargetsText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
   estimatedTargetsAction: { color: COLORS.recoveryMed, fontFamily: FONTS.semibold, fontSize: 10, marginTop: 4 },
   snapshotCell: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  snapshotIcon: { width: 30, height: 30, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
+  snapshotIcon: { width: 26, height: 24, borderRadius: 0, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
   snapshotValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 22 },
   snapshotLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.65 },
   snapshotDivider: { width: 1, height: 48, backgroundColor: COLORS.border },
   sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },
   sectionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.35 },
   sectionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.35, marginTop: 3 },
-  lastSessionCard: { marginBottom: 22, padding: 15, borderRadius: 18, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, gap: 12 },
+  lastSessionCard: { marginBottom: 22, paddingHorizontal: 0, paddingVertical: 14, borderRadius: 0, backgroundColor: 'transparent', borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, gap: 12 },
   lastSessionTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  lastSessionIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.primaryGreen, 0.12), borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.2) },
+  lastSessionIcon: { width: 30, height: 30, borderRadius: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', borderWidth: 0, borderColor: 'transparent' },
   lastSessionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1 },
   lastSessionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 15, marginTop: 2, textTransform: 'capitalize' },
   lastSessionDate: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, marginTop: 2 },
-  lastSessionOpen: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: alpha(COLORS.text, 0.05) },
+  lastSessionOpen: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 0, backgroundColor: 'transparent' },
   lastSessionStats: { flexDirection: 'row', alignItems: 'center', paddingVertical: 3 },
   lastSessionStat: { flex: 1, gap: 4 },
   lastSessionValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 15 },
