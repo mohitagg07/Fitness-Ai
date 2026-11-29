@@ -458,6 +458,7 @@ export default function NutritionSearchModal({
               </View>
             ) : (
               <FlashList
+                style={styles.flexFill}
                 data={results}
                 keyExtractor={(item) => item.food_id}
                 keyboardShouldPersistTaps="handled"
@@ -545,6 +546,7 @@ const pillStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
+  flexFill: { flex: 1, minHeight: 0 },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16, paddingBottom: 14,
@@ -559,17 +561,17 @@ const styles = StyleSheet.create({
   manualLabel: { color: COLORS.textMuted, fontSize: 10, fontWeight: '800', letterSpacing: 1.1, marginTop: 5 },
   manualInput: { color: COLORS.text, backgroundColor: COLORS.inputBg, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 14, paddingVertical: 13, fontSize: 14, minHeight: 48 },
   portionSuggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 9 },
-  portionChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.cardElevated },
+  portionChip: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 0, borderWidth: 0, borderBottomWidth: 1, borderColor: COLORS.border, backgroundColor: 'transparent' },
   portionChipActive: { backgroundColor: COLORS.primaryGreen, borderColor: COLORS.primaryGreen },
   portionChipText: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '600' },
   portionChipTextActive: { color: COLORS.background },
   preparationInput: { minHeight: 72, textAlignVertical: 'top' },
   estimateBtnText: { color: COLORS.background, fontSize: 13, fontWeight: '800', letterSpacing: 0.6 },
-  estimateCard: { marginTop: 16, padding: 14, borderRadius: 24, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.borderLight, gap: 12 },
+  estimateCard: { marginTop: 16, paddingHorizontal: 0, paddingVertical: 14, borderRadius: 0, backgroundColor: 'transparent', borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, gap: 12 },
   estimateHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
   estimateTitle: { color: COLORS.text, fontSize: 16, fontWeight: '800' },
   estimatePortion: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 4 },
-  confidencePill: { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 6, borderWidth: 1 },
+  confidencePill: { borderRadius: 0, paddingHorizontal: 0, paddingVertical: 3, borderWidth: 0, backgroundColor: 'transparent' },
   confidenceMedium: { backgroundColor: alpha(COLORS.recoveryHigh, 0.12), borderColor: alpha(COLORS.recoveryHigh, 0.4) },
   confidenceLow: { backgroundColor: alpha(COLORS.recoveryMed, 0.12), borderColor: alpha(COLORS.recoveryMed, 0.4) },
   confidenceText: { color: COLORS.textSecondary, fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
@@ -580,7 +582,7 @@ const styles = StyleSheet.create({
   estimateDisclaimer: { color: COLORS.textMuted, fontSize: 10, lineHeight: 15 },
   manualLaunch: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 7, marginHorizontal: 20, marginTop: 12, paddingVertical: 7 },
   manualLaunchText: { color: COLORS.primaryGreen, fontSize: 12, fontWeight: '700' },
-  noResultButton: { marginTop: 8, borderRadius: 12, backgroundColor: COLORS.cardElevated, paddingVertical: 11, paddingHorizontal: 16, borderWidth: 1, borderColor: COLORS.border },
+  noResultButton: { marginTop: 8, borderRadius: 0, backgroundColor: 'transparent', paddingVertical: 11, paddingHorizontal: 0, borderBottomWidth: 1, borderColor: COLORS.primaryGreen },
   noResultButtonText: { color: COLORS.primaryGreen, fontSize: 12, fontWeight: '700' },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
@@ -596,8 +598,8 @@ const styles = StyleSheet.create({
   resultsList: { padding: 16, gap: 8 },
   resultRow: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: COLORS.card, borderRadius: 20, padding: 16,
-    borderWidth: 1, borderColor: COLORS.borderLight, marginBottom: 8,
+    backgroundColor: 'transparent', borderRadius: 0, paddingHorizontal: 3, paddingVertical: 13,
+    borderBottomWidth: 1, borderBottomColor: COLORS.border, marginBottom: 0,
   },
   resultName: { color: COLORS.text, fontSize: 15, fontWeight: '700' },
   resultBrand: { color: COLORS.textMuted, fontSize: 12, marginTop: 1 },
