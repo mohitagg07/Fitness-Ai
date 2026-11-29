@@ -55,7 +55,7 @@ function TabBarIcon({
     }
     const animation = Animated.spring(scale, {
       toValue: focused ? 1.03 : 1,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
       speed: 24,
       bounciness: 3,
     });
@@ -79,11 +79,7 @@ function TabBarIcon({
           color={iconColor}
         />
       </Animated.View>
-      {focused ? (
-        <Text style={[styles.tabSelectedLabel, { color }]} numberOfLines={1}>
-          {tab.title}
-        </Text>
-      ) : null}
+
     </View>
   );
 }
@@ -284,21 +280,16 @@ export default function TabsLayout() {
           paddingBottom: bottomInset,
           paddingTop: 7,
           height: 62 + bottomInset,
-          elevation: 0,
-          shadowColor: '#000000',
-          shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: 0,
-          shadowRadius: 0,
         },
         tabBarActiveTintColor: COLORS.tabActive,
         tabBarInactiveTintColor: COLORS.tabInactive,
-        tabBarShowLabel: false,
+        tabBarShowLabel: true,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
-          fontSize: 10,
+          fontSize: 9,
           fontWeight: '600',
           letterSpacing: 0,
-          marginTop: 3,
+          marginTop: 2,
           lineHeight: 13,
         },
         tabBarItemStyle: {
@@ -346,7 +337,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabContent: { minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tabSelectedLabel: { fontFamily: FONTS.semibold, fontSize: 9, lineHeight: 11, letterSpacing: 0, maxWidth: '100%' },
   icon: {
     width: 34,
     height: 25,
