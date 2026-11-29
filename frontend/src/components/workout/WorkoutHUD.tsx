@@ -400,6 +400,7 @@ function WorkoutHUD() {
   const [replacementExerciseName, setReplacementExerciseName] = useState('');
   const pendingSetWrites = useRef<Set<Promise<any>>>(new Set());
   const profile = useStore((state) => state.profile);
+  const user = useStore((state) => state.user);
 
   // Restore an unfinished workout from the server after app restart. The
   // immutable prescription snapshot is authoritative; logged sets only update
@@ -1220,13 +1221,32 @@ function WorkoutHUD() {
       setActiveIdx(0);
       setIsSessionPaused(false);
       setRestStartedAt(null);
-      setSummaryData(summary || {
+      const fallbackSummary = summary || {
         total_volume_kg: Math.round(totalVolume),
         sets_logged: totalSets,
         exercises: [...new Set((activeSession.logs as SetLog[]).map(l => l.exercise_name))],
         exercise_count: new Set((activeSession.logs as SetLog[]).map(l => l.exercise_name)).size,
         best_set: null,
         session_minutes: Math.round((Date.now() - (activeSession.startedAt || Date.now())) / 60000),
+      };
+      const plannedMuscles = [...new Set(
+        exercises
+          .filter((exercise) => !exercise.skipped && !exercise.replaced)
+          .flatMap((exercise) => Array.isArray(exercise.muscle_groups) ? exercise.muscle_groups : [])
+      )];
+      const savedMuscles = Array.isArray(summary?.muscle_groups) ? summary.muscle_groups : [];
+      const sessionName = String(
+        activeSession.planned_workout_snapshot?.summary?.label
+          || activeSession.planned_workout_snapshot?.workout_type
+          || activeSession.workout_type
+          || activeSession.name
+          || 'Training session'
+      ).replace(/[_-]+/g, ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+      setSummaryData({
+        ...fallbackSummary,
+        athlete_name: user?.full_name || profile?.full_name || null,
+        session_title: sessionName,
+        muscle_groups: savedMuscles.length ? savedMuscles : plannedMuscles,
       });
       setStreakData(computeMilestone(summary));
       setSummaryVisible(true);
@@ -1241,7 +1261,7 @@ function WorkoutHUD() {
     } finally {
       setIsFinishing(false);
     }
-  }, [activeSession, isFinishing, totalVolume, totalSets, completeSessionMutation.mutateAsync]);
+  }, [activeSession, isFinishing, totalVolume, totalSets, exercises, user?.full_name, profile?.full_name, completeSessionMutation.mutateAsync]);
 
   const finishWorkout = async () => {
     if (!activeSession || isFinishing) return;
