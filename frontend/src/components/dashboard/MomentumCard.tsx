@@ -52,7 +52,7 @@ function MomentumCard({ workoutStreak, proteinStreak, weeklySessions }: Props) {
     return () => { cancelled = true; };
   }, []);
 
-  const milestone = [7, 14, 30, 60, 100].find((day) => day > workoutStreak) ?? 100;
+  const milestone = [7, 14, 30, 60, 100].find((day) => day > workoutStreak) ?? null;
   const weeklyPct = weeklySessions !== null ? Math.min(100, (weeklySessions / 7) * 100) : 0;
 
   return (
@@ -68,9 +68,9 @@ function MomentumCard({ workoutStreak, proteinStreak, weeklySessions }: Props) {
       <View style={styles.milestoneBlock}>
         <View style={styles.milestoneRow}>
           <Text variant="caption" color={COLORS.textMuted}>NEXT WORKOUT STREAK MARK</Text>
-          <Text variant="caption" weight="bold" numeric color={COLORS.text}>{workoutStreak}/{milestone} days</Text>
+          <Text variant="caption" weight="bold" numeric color={COLORS.text}>{milestone ? `${workoutStreak}/${milestone} days` : `${workoutStreak} days · 100-day mark reached`}</Text>
         </View>
-        <ProgressBar progress={Math.min(100, (workoutStreak / milestone) * 100)} color={COLORS.gold} />
+        <ProgressBar progress={milestone ? Math.min(100, (workoutStreak / milestone) * 100) : 100} color={COLORS.gold} />
       </View>
 
       {weeklySessions !== null && (
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   milestoneRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   rewardBlock: {
     marginTop: SPACING.sm, marginBottom: SPACING.md,
-    padding: SPACING.md, borderRadius: RADIUS.md,
+    padding: SPACING.md, borderRadius: RADIUS.button,
     backgroundColor: alpha(COLORS.primaryGreen, 0.055),
     borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.18),
     gap: SPACING.sm,
