@@ -99,6 +99,40 @@ function selectStarterSuggestions(missionSummary: any, profile: any, activeSessi
     .filter((suggestion): suggestion is (typeof SUGGESTIONS)[number] => Boolean(suggestion))
     .slice(0, 6);
 }
+function selectCoachWelcome(missionSummary: any, activeSession: any) {
+  const recoveryAction = String(missionSummary?.recovery?.action || '').toLowerCase();
+  const workoutType = String(missionSummary?.workout_today?.type || '').toLowerCase();
+
+  if (recoveryAction === 'pain_review') {
+    return {
+      title: "Let's review how you're feeling.",
+      subtitle: 'Your latest check-in needs attention before training. We can review what you reported and identify what to pause or discuss with a qualified professional.',
+    };
+  }
+  if (activeSession) {
+    return {
+      title: 'Your session is underway.',
+      subtitle: 'Ask about your next set, movement technique, rest timing or the work you have logged so far.',
+    };
+  }
+  if (recoveryAction === 'rest' || workoutType === 'rest') {
+    return {
+      title: 'Make recovery count.',
+      subtitle: 'Today is marked for recovery. Ask about rest, nutrition and preparing for your next planned session.',
+    };
+  }
+  if (workoutType) {
+    const label = workoutType.replace(/[_-]+/g, ' ').replace(/\\b\\w/g, (letter: string) => letter.toUpperCase());
+    return {
+      title: 'Let's prepare for ' + label.toLowerCase() + '.',
+      subtitle: 'Your plan includes this session today. Ask about the workout, technique, available time or how to support it with nutrition.',
+    };
+  }
+  return {
+    title: "Let's shape your next session.",
+    subtitle: 'There is no workout scheduled for today. We can build a realistic plan around your goal, schedule and available equipment.',
+  };
+}
 
 // ─── Exercise thumbnail visual ─────────────────────────────────────────────
 // The coach has no licensed exercise photography to show, and reproducing
@@ -1041,6 +1075,10 @@ export default function CoachScreen() {
     () => selectStarterSuggestions(missionSummary, profile, activeSession),
     [missionSummary, profile, activeSession]
   );
+  const coachWelcome = useMemo(
+    () => selectCoachWelcome(missionSummary, activeSession),
+    [missionSummary, activeSession]
+  );
   useEffect(() => {
     if (!missionSummary) return;
     setBrief({
@@ -1452,10 +1490,8 @@ export default function CoachScreen() {
         <ScrollView style={S.emptyScroll} contentContainerStyle={S.emptyContent} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
           <Reveal distance={12} duration={520} style={S.emptyHero}>
             <Text style={S.emptyEyebrow}>ASK VERN COACH</Text>
-            <Text style={S.emptyTitle}>What are we working on today?</Text>
-            <Text style={S.emptySubtitle}>
-              Ask about your workout, exercise technique, strength progress or recovery. Your plan and training history stay in context.
-            </Text>
+            <Text style={S.emptyTitle}>{coachWelcome.title}</Text>
+            <Text style={S.emptySubtitle}>{coachWelcome.subtitle}</Text>
           </Reveal>
           <View style={S.suggestionsHeading}>
             <View>
