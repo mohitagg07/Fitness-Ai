@@ -73,13 +73,13 @@ export function resolveFocusVisual(
   const type = String(workoutType || '').trim().toLowerCase();
   if (!type) return fallback('PLAN A SESSION', 'fitness-outline', COLORS.textMuted);
 
-  if (/(run|cardio|endurance|conditioning|aerobic|sprint|track|cycling|cycle|bike|rowing|swim)/.test(type)) {
+  if (/(run|cardio|endurance|conditioning|aerobic|sprint|track|cycling|cycle|bike|rowing|swim|hiit|metcon|circuit)/.test(type)) {
     return PHOTOGRAPHY.cardio;
   }
   if (/(mobility|stretch|yoga|flexibility|warm.?up|cool.?down)/.test(type)) {
     return PHOTOGRAPHY.mobility;
   }
-  if (/(strength|hypertrophy|upper|lower|push|pull|legs?|weight|resistance|powerlift|full.?body|functional|circuit|metcon|hiit|crossfit)/.test(type)) {
+  if (/(strength|hypertrophy|upper|lower|push|pull|legs?|weight|resistance|powerlift|full.?body)/.test(type)) {
     return PHOTOGRAPHY.strength;
   }
 

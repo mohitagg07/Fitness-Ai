@@ -383,7 +383,7 @@ export default function DashboardScreen() {
             <Text style={styles.heroGreetingMetaText}>{dateLabel}</Text>
             <View style={styles.heroGreetingSeparator} />
             <Text style={styles.heroGreetingMetaText}>
-              {recoveryAction === 'rest' ? 'Recovery day' : workoutTitle || (activeSession ? 'Session in progress' : 'Plan your next session')}
+              {isPending && !summary ? 'Checking your schedule' : recoveryAction === 'rest' ? 'Recovery day' : workoutTitle || (activeSession ? 'Session in progress' : 'Plan your next session')}
             </Text>
           </View>
         </View>
