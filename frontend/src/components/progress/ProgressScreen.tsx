@@ -301,7 +301,7 @@ function PRTable({ prs }: { prs: any[] }) {
   );
 }
 
-function StreaksRow({ metrics, nutrition }: { metrics: any[]; nutrition: any[] }) {
+function StreaksRow({ metrics, nutrition, anchorDate }: { metrics: any[]; nutrition: any[]; anchorDate?: string }) {
   const logDays = new Set(metrics.filter((metric) => metric.weight_kg || metric.recovery_score).map((metric) => metric.recorded_date).filter(Boolean)).size;
 
   // /nutrition/history returns meal-level rows, not daily aggregates. Count
@@ -311,8 +311,13 @@ function StreaksRow({ metrics, nutrition }: { metrics: any[]; nutrition: any[] }
     String(date.getMonth() + 1).padStart(2, '0'),
     String(date.getDate()).padStart(2, '0'),
   ].join('-');
+  const parsedAnchor = /^\d{4}-\d{2}-\d{2}$/.test(String(anchorDate || ''))
+    ? String(anchorDate).split('-').map(Number)
+    : null;
+  const today = parsedAnchor
+    ? new Date(parsedAnchor[0], parsedAnchor[1] - 1, parsedAnchor[2], 12)
+    : new Date();
   const allowedDates = new Set<string>();
-  const today = new Date();
   for (let offset = 0; offset < 7; offset += 1) {
     const date = new Date(today);
     date.setDate(today.getDate() - offset);
@@ -743,7 +748,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                   </View>
                 );
               })()}
-              <StreaksRow metrics={metrics} nutrition={nutrition} />
+              <StreaksRow metrics={metrics} nutrition={nutrition} anchorDate={todayData?.date} />
               <PRTable prs={prs} />
             </>
           )}
