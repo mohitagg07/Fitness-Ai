@@ -27,7 +27,7 @@ type TabDef = {
 const TABS: TabDef[] = [
   { name: 'index', title: 'Home', icon: 'home-outline', activeIcon: 'home' },
   { name: 'workout', title: 'Train', icon: 'barbell-outline', activeIcon: 'barbell' },
-  { name: 'coach', title: 'Vern Coach', icon: 'sparkles', activeIcon: 'sparkles', emphasis: true },
+  { name: 'coach', title: 'VYRN Coach', icon: 'sparkles', activeIcon: 'sparkles', emphasis: true },
   { name: 'nutrition', title: 'Nutrition', icon: 'nutrition-outline', activeIcon: 'nutrition' },
   { name: 'progress', title: 'Progress', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
 ];
@@ -79,7 +79,6 @@ function TabBarIcon({
           color={iconColor}
         />
       </Animated.View>
-      {focused ? <Text style={styles.tabLabel} numberOfLines={1}>{tab.title}</Text> : null}
     </View>
   );
 }
@@ -283,14 +282,16 @@ export default function TabsLayout() {
         },
         tabBarActiveTintColor: COLORS.tabActive,
         tabBarInactiveTintColor: COLORS.tabInactive,
-        tabBarShowLabel: false,
+        tabBarShowLabel: true,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
-          fontSize: 9,
+          fontSize: 9.5,
           fontWeight: '600',
-          letterSpacing: 0,
+          letterSpacing: -0.1,
           marginTop: 2,
           lineHeight: 13,
+          textAlign: 'center',
+          includeFontPadding: false,
         },
         tabBarItemStyle: {
           flex: 1,
@@ -314,7 +315,7 @@ export default function TabsLayout() {
           options={{
             title: tab.title,
             // Keep the five primary destinations clearly named.
-            tabBarLabel: tab.title,
+            tabBarLabel: tab.name === 'coach' ? 'Coach' : tab.title,
             tabBarAccessibilityLabel: tab.title,
             tabBarIcon: ({ color, focused }) => (
               <TabBarIcon tab={tab} color={color} focused={focused} />
@@ -336,8 +337,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabContent: { minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 1 },
-  tabLabel: { maxWidth: '100%', color: COLORS.tabActive, fontFamily: FONTS.semibold, fontSize: 9, lineHeight: 12, textAlign: 'center' },
+  tabContent: { width: '100%', alignItems: 'center', justifyContent: 'center' },
   icon: {
     width: 34,
     height: 25,
