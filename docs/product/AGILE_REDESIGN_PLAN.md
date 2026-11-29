@@ -362,3 +362,33 @@ This validates that the NativeWind/Tailwind CSS pipeline is accepted by the proj
 ### Styling policy
 
 NativeWind is an authoring layer, not a new visual identity. Continue to use VYRN's semantic tokens and established type scale. Adopt utility classes where they make layout and repetitive spacing easier to maintain. Do not mass-convert StyleSheet components, add animation libraries for decoration, or move design decisions into scattered ad-hoc utility strings. Reusable shared components remain the source of consistency.
+
+## 13. Shared design primitives — first adoption slice
+
+**Implemented:** commit \`c34cdb1d9dbafdebb78ecd8f7201ada640c10935\`.
+
+- Extended the shared app Header with an optional contextual eyebrow label.
+- Added reusable \`PageHeading\` and \`SectionHeading\` components using the canonical VYRN Text variants and NativeWind layout utilities.
+- Exported the components from the UI component index.
+- Refactored Nutrition to consume the shared Header, PageHeading, SectionHeading and Card components rather than maintaining a separate header/title/card vocabulary.
+- Kept feature-specific metric and data visualization elements local where their semantics are unique.
+
+GitHub Actions [run 46291362573](https://github.com/mohitagg07/Fitness-Ai/actions/runs/46291362573) passed TypeScript, Expo dependency compatibility, Expo Doctor, Android export, iOS export, backend compile and backend smoke tests.
+
+This is the initial shared-component adoption, not a wholesale migration. The next screens should adopt the primitives where they improve consistency, not mechanically replace every component.
+
+## 14. Home daily mission — contextual focus treatment
+
+**Implemented:** commit \`8097a65e04346fcedcea2e5aa2caea7ce2445593\`.  
+**Validation:** GitHub Actions [run 46291828968](https://github.com/mohitagg07/Fitness-Ai/actions/runs/46291828968) is validating this change.
+
+- Removed the single hardcoded Unsplash squat photo that appeared for every athlete and every session.
+- Added a small, explicit workout-category-to-editorial-photo resolver for known strength, conditioning/running and mobility session types.
+- Rest days, recovery check-ins, safety reviews, missing plans and unknown workout categories use a designed icon fallback rather than a visually misleading photo.
+- Added image-load failure fallback so a remote asset failure never leaves a broken hero.
+- Updated the daily focus title/status/copy so an unscheduled day says to plan a session, not that a session exists.
+- Added photographer/source credit and license references in \`frontend/assets/IMAGE_CREDITS.md\`.
+
+The images are contextual editorial art direction, not athlete-owned photographs or proof of completed activity. The actual schedule, readiness and action remain sourced from the API.
+
+**Still not verified:** remote image behavior on physical devices and on slow/offline connections, visual crop against different screen densities, and full screenshot review.
