@@ -45,33 +45,48 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 function ProteinAdherenceBar({ history }: { history: any[] }) {
   const days = history.slice(0, 7).reverse();
   if (days.length === 0) return <View style={P.empty}><Text style={P.emptyText}>Log nutrition to see adherence.</Text></View>;
+
+  // Adherence is meaningful only when the API returned an explicit target.
+  // Never substitute an arbitrary gram target for missing athlete settings.
+  const eligibleDays = days.filter((day) => {
+    const target = Number(day.protein_target_g);
+    return Number.isFinite(target) && target > 0;
+  });
+  const met = eligibleDays.filter((day) => Number(day.protein_g || 0) >= Number(day.protein_target_g)).length;
   const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  const met = days.filter((day) => (day.protein_g || 0) >= (day.protein_target_g || 999)).length;
+
   return (
     <View style={P.container}>
       <View style={P.headerRow}>
         <Text style={P.label}>PROTEIN ADHERENCE (7 DAYS)</Text>
-        <Text style={[P.pct, { color: met >= 5 ? COLORS.recoveryHigh : met >= 3 ? COLORS.recoveryMed : COLORS.recoveryLow }]}>{met}/{days.length} days</Text>
+        <Text style={[P.pct, { color: eligibleDays.length === 0 ? COLORS.textMuted : met >= 5 ? COLORS.recoveryHigh : met >= 3 ? COLORS.recoveryMed : COLORS.recoveryLow }]}>
+          {eligibleDays.length > 0 ? `${met}/${eligibleDays.length} days` : 'TARGET NOT SET'}
+        </Text>
       </View>
-      <View style={P.bars}>
-        {days.map((day, index) => {
-          const target = day.protein_target_g || 160;
-          const actual = day.protein_g || 0;
-          const ratio = Math.min(1, actual / target);
-          const metDay = actual >= target;
-          return (
-            <View key={day.recorded_date || index} style={P.barCol}>
-              <View style={P.barTrack}>
-                <View style={[P.barFill, {
-                  height: (Math.max(4, ratio * 100) + '%') as any,
-                  backgroundColor: metDay ? COLORS.recoveryHigh : ratio > 0.7 ? COLORS.recoveryMed : COLORS.border,
-                }]} />
+      {eligibleDays.length === 0 ? (
+        <Text style={P.emptyText}>Set a protein target to track adherence. Logged protein remains available in your meal history.</Text>
+      ) : (
+        <View style={P.bars}>
+          {days.map((day, index) => {
+            const target = Number(day.protein_target_g);
+            const hasTarget = Number.isFinite(target) && target > 0;
+            const actual = Number(day.protein_g || 0);
+            const ratio = hasTarget ? Math.min(1, actual / target) : 0;
+            const metDay = hasTarget && actual >= target;
+            return (
+              <View key={day.recorded_date || index} style={P.barCol}>
+                <View style={P.barTrack}>
+                  <View style={[P.barFill, {
+                    height: (hasTarget ? Math.max(4, ratio * 100) : 4) + '%' as any,
+                    backgroundColor: !hasTarget ? COLORS.borderLight : metDay ? COLORS.recoveryHigh : ratio > 0.7 ? COLORS.recoveryMed : COLORS.border,
+                  }]} />
+                </View>
+                <Text style={P.dayLabel}>{labels[index % 7]}</Text>
               </View>
-              <Text style={P.dayLabel}>{labels[index % 7]}</Text>
-            </View>
-          );
-        })}
-      </View>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
@@ -90,11 +105,12 @@ const P = StyleSheet.create({
   emptyText: { fontFamily: FONTS.regular,  color: COLORS.textMuted, fontSize: 13 },
 });
 
-function MacroRing({ pct, color, label, value }: { pct: number; color: string; label: string; value: string }) {
+function MacroRing({ pct, color, label, value }: { pct: number | null; color: string; label: string; value: string }) {
   const size = 60, stroke = 6;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const safePct = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
+  const hasTarget = typeof pct === 'number' && Number.isFinite(pct);
+  const safePct = hasTarget ? Math.max(0, Math.min(100, pct)) : 0;
   const animatedPct = useRef(new Animated.Value(0)).current;
   const reduceMotion = useReducedMotion();
   useEffect(() => {
@@ -113,13 +129,14 @@ function MacroRing({ pct, color, label, value }: { pct: number; color: string; l
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
           <Circle cx={size / 2} cy={size / 2} r={radius} stroke={COLORS.border} strokeWidth={stroke} fill="none" />
-          <AnimatedCircle cx={size / 2} cy={size / 2} r={radius} stroke={color} strokeWidth={stroke} fill="none"
+          <AnimatedCircle cx={size / 2} cy={size / 2} r={radius} stroke={hasTarget ? color : COLORS.borderLight} strokeWidth={stroke} fill="none"
             strokeDasharray={circumference + ' ' + circumference} strokeDashoffset={offset as any}
             strokeLinecap="round" rotation={-90} originX={size / 2} originY={size / 2} />
         </Svg>
       </View>
       <Text style={{ color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 12, fontWeight: '700' }}>{value}</Text>
       <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1 }}>{label}</Text>
+      {!hasTarget && <Text style={{ color: COLORS.textDim, fontFamily: FONTS.semibold, fontSize: 8, letterSpacing: 0.45 }}>TARGET NOT SET</Text>}
     </View>
   );
 }
@@ -127,27 +144,54 @@ function MacroRing({ pct, color, label, value }: { pct: number; color: string; l
 function TodayMacros({ todayData }: { todayData: any }) {
   if (!todayData) return null;
   const { consumed = {}, targets = {}, remaining = {} } = todayData;
-  const percent = (value: number, target: number) => target > 0 ? (value / target) * 100 : 0;
+  const targetValue = (value: unknown) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  };
+  const percent = (value: number, target: number | null): number | null =>
+    target === null ? null : (value / target) * 100;
+
+  const calorieTarget = targetValue(targets.calories);
+  const proteinTarget = targetValue(targets.protein_g);
+  const carbsTarget = targetValue(targets.carbs_g);
+  const fatTarget = targetValue(targets.fat_g);
+  const waterTarget = targetValue(targets.water_ml);
+  const remainingValue = (apiValue: unknown, target: number | null, actual: unknown) => {
+    if (target === null) return null;
+    const parsed = Number(apiValue);
+    return Number.isFinite(parsed) ? Math.round(parsed) : Math.round(target - Number(actual || 0));
+  };
+  const remainingCalories = remainingValue(remaining.calories, calorieTarget, consumed.calories);
+  const remainingProtein = remainingValue(remaining.protein_g, proteinTarget, consumed.protein_g);
+
   return (
     <View style={styles.macrosCard}>
       <Text style={styles.sectionLabel}>TODAY'S NUTRITION</Text>
       <View style={styles.macroGrid}>
-        <MacroRing pct={percent(consumed.calories || 0, targets.calories || 0)} color={COLORS.calories} label="CALORIES" value={String(Math.round(consumed.calories || 0))} />
-        <MacroRing pct={percent(consumed.protein_g || 0, targets.protein_g || 0)} color={COLORS.recoveryHigh} label="PROTEIN" value={Math.round(consumed.protein_g || 0) + 'g'} />
-        <MacroRing pct={percent(consumed.carbs_g || 0, targets.carbs_g || 0)} color={COLORS.strain} label="CARBS" value={Math.round(consumed.carbs_g || 0) + 'g'} />
-        <MacroRing pct={percent(consumed.fat_g || 0, targets.fat_g || 0)} color={COLORS.recoveryMed} label="FAT" value={Math.round(consumed.fat_g || 0) + 'g'} />
+        <MacroRing pct={percent(consumed.calories || 0, calorieTarget)} color={COLORS.calories} label="CALORIES" value={String(Math.round(consumed.calories || 0))} />
+        <MacroRing pct={percent(consumed.protein_g || 0, proteinTarget)} color={COLORS.recoveryHigh} label="PROTEIN" value={Math.round(consumed.protein_g || 0) + 'g'} />
+        <MacroRing pct={percent(consumed.carbs_g || 0, carbsTarget)} color={COLORS.strain} label="CARBS" value={Math.round(consumed.carbs_g || 0) + 'g'} />
+        <MacroRing pct={percent(consumed.fat_g || 0, fatTarget)} color={COLORS.recoveryMed} label="FAT" value={Math.round(consumed.fat_g || 0) + 'g'} />
       </View>
       <View style={styles.remainingRow}>
         <Text style={styles.remainingLabel}>Remaining:</Text>
-        <Text style={styles.remainingVal}>{Math.round(remaining.calories || 0)} kcal · {Math.round(remaining.protein_g || 0)}g protein</Text>
+        <Text style={styles.remainingVal}>
+          {remainingCalories !== null
+            ? `${remainingCalories} kcal${remainingProtein !== null ? ` · ${remainingProtein}g protein` : ''}`
+            : 'Set your daily targets to see remaining amounts.'}
+        </Text>
       </View>
       <View style={styles.waterHeader}>
         <Text style={styles.remainingLabel}>WATER</Text>
-        <Text style={styles.remainingVal}>{Math.round(consumed.water_ml || 0)} / {Math.round(targets.water_ml || 0)} ml</Text>
+        <Text style={styles.remainingVal}>
+          {Math.round(consumed.water_ml || 0)} ml{waterTarget !== null ? ` / ${Math.round(waterTarget)} ml` : ' logged · target not set'}
+        </Text>
       </View>
-      <View style={styles.waterTrack}>
-        <View style={[styles.waterFill, { width: (Math.min(100, percent(consumed.water_ml || 0, targets.water_ml || 0)) + '%') as any }]} />
-      </View>
+      {waterTarget !== null && (
+        <View style={styles.waterTrack}>
+          <View style={[styles.waterFill, { width: (Math.min(100, percent(consumed.water_ml || 0, waterTarget) || 0) + '%') as any }]} />
+        </View>
+      )}
     </View>
   );
 }
@@ -175,31 +219,36 @@ function TodayMeals({ meals }: { meals: any[] }) {
   );
 }
 
-function CaloriesChart({ history, targetCal }: { history: any[]; targetCal: number }) {
+function CaloriesChart({ history, targetCal }: { history: any[]; targetCal: number | null }) {
   const [chartWidth, setChartWidth] = useState(320);
   const width = chartWidth, height = 80;
   const days = history.slice(0, 7).reverse();
   if (days.length < 2) return null;
+  const hasTarget = targetCal !== null && Number.isFinite(targetCal) && targetCal > 0;
   const pad = { left: 36, right: 8, top: 8, bottom: 20 };
   const plotWidth = width - pad.left - pad.right;
   const plotHeight = height - pad.top - pad.bottom;
   const values = days.map((day) => day.calories || 0);
-  const max = Math.max(targetCal * 1.2, ...values, 1);
+  const max = Math.max(hasTarget ? targetCal * 1.2 : 0, ...values, 1);
   const toX = (index: number) => pad.left + (index / (days.length - 1)) * plotWidth;
   const toY = (value: number) => pad.top + plotHeight - (value / max) * plotHeight;
   const linePath = values.map((value, index) => (index === 0 ? 'M' : 'L') + ' ' + toX(index).toFixed(1) + ' ' + toY(value).toFixed(1)).join(' ');
-  const targetY = toY(targetCal);
+  const targetY = hasTarget ? toY(targetCal) : null;
   return (
     <View style={styles.chartCard} onLayout={(event) => {
       const nextWidth = Math.round(event.nativeEvent.layout.width - 28);
       if (nextWidth > 0 && nextWidth !== chartWidth) setChartWidth(nextWidth);
     }}>
-      <Text style={styles.sectionLabel}>CALORIES VS TARGET (7 DAYS)</Text>
+      <Text style={styles.sectionLabel}>{hasTarget ? 'CALORIES VS TARGET (7 DAYS)' : 'CALORIES (7 DAYS)'}</Text>
       <Svg width={width} height={height}>
-        <Line x1={pad.left} y1={targetY} x2={width - pad.right} y2={targetY} stroke={COLORS.recoveryMed} strokeWidth={1} strokeDasharray="4 3" />
-        <SvgT x={pad.left - 4} y={targetY + 4} fill={COLORS.recoveryMed} fontSize={8} textAnchor="end">{targetCal}</SvgT>
+        {hasTarget && targetY !== null && (
+          <>
+            <Line x1={pad.left} y1={targetY} x2={width - pad.right} y2={targetY} stroke={COLORS.recoveryMed} strokeWidth={1} strokeDasharray="4 3" />
+            <SvgT x={pad.left - 4} y={targetY + 4} fill={COLORS.recoveryMed} fontSize={8} textAnchor="end">{targetCal}</SvgT>
+          </>
+        )}
         <Path d={linePath} fill="none" stroke={COLORS.strain} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        {values.map((value, index) => <Circle key={index} cx={toX(index)} cy={toY(value)} r={3} fill={value >= targetCal * 0.9 ? COLORS.recoveryHigh : COLORS.strain} stroke={COLORS.background} strokeWidth={1} />)}
+        {values.map((value, index) => <Circle key={index} cx={toX(index)} cy={toY(value)} r={3} fill={hasTarget ? value >= targetCal * 0.9 ? COLORS.recoveryHigh : COLORS.strain : COLORS.strain} stroke={COLORS.background} strokeWidth={1} />)}
       </Svg>
     </View>
   );
@@ -254,7 +303,7 @@ function PRTable({ prs }: { prs: any[] }) {
 
 function StreaksRow({ metrics, nutrition }: { metrics: any[]; nutrition: any[] }) {
   const logDays = new Set(metrics.filter((metric) => metric.weight_kg || metric.recovery_score).map((metric) => metric.recorded_date).filter(Boolean)).size;
-  const proteinDays = nutrition.filter((day) => (day.protein_g || 0) >= (day.protein_target_g || 150)).length;
+  const proteinDays = nutrition.filter((day) => Number(day.protein_target_g) > 0 && Number(day.protein_g || 0) >= Number(day.protein_target_g)).length;
   return (
     <View style={styles.streaksRow}>
       <View style={styles.streakCard}>
@@ -447,7 +496,8 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
     tabBarRef.current?.scrollTo({ x: Math.max(0, index * estimatedTabWidth - 14), animated: true });
   };
 
-  const targetCal = todayData?.targets?.calories || 2000;
+  const rawCalorieTarget = Number(todayData?.targets?.calories);
+  const targetCal = Number.isFinite(rawCalorieTarget) && rawCalorieTarget > 0 ? rawCalorieTarget : null;
   const sectionContext: Record<Tab, { title: string; description: string }> = {
     overview: { title: 'Progress overview', description: 'Choose what you want to log or review.' },
     body: { title: 'Body & strength', description: 'Track weight changes, training consistency and personal records in one place.' },
