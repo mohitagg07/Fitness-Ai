@@ -37,8 +37,8 @@ alter table public.athlete_reward_balances enable row level security;
 -- the sole writer; reads also go through the authenticated FastAPI endpoint.
 revoke all on public.athlete_points_ledger from public, anon, authenticated;
 revoke all on public.athlete_reward_balances from public, anon, authenticated;
-grant select, insert, update, delete on public.athlete_points_ledger to service_role;
-grant select, insert, update, delete on public.athlete_reward_balances to service_role;
+grant select on public.athlete_points_ledger to service_role;
+grant select on public.athlete_reward_balances to service_role;
 
 create or replace function public.award_athlete_points(
     p_user_id uuid,
