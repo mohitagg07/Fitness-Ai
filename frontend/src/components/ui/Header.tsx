@@ -22,19 +22,34 @@ interface HeaderProps {
   eyebrow?: string;
   /** Renders a back chevron + Logo(sm, wordmark off) instead of the full lockup. */
   onBack?: () => void;
+  /** Screen-reader label for the back action. */
+  backAccessibilityLabel?: string;
   /** Right-aligned slot — pass a <Badge/>, an icon TouchableOpacity, or both wrapped in a row. */
   right?: React.ReactNode;
   /** Suppresses the bottom border — only for screens with a hero image directly under it. */
   bordered?: boolean;
 }
 
-export default function Header({ onBack, right, bordered = true, eyebrow }: HeaderProps) {
+export default function Header({
+  onBack,
+  backAccessibilityLabel = 'Go back',
+  right,
+  bordered = true,
+  eyebrow,
+}: HeaderProps) {
   return (
     <View style={[styles.wrap, bordered && styles.bordered]}>
       <View style={styles.row}>
         <View style={styles.left}>
           {onBack ? (
-            <PressableScale onPress={onBack} style={styles.backBtn} hitSlop={8}>
+            <PressableScale
+              onPress={onBack}
+              style={styles.backBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={backAccessibilityLabel}
+              accessibilityHint="Returns to the previous screen."
+            >
               <Ionicons name="chevron-back" size={ICON_SIZE.md} color={COLORS.text} />
             </PressableScale>
           ) : null}
@@ -53,14 +68,28 @@ export function HeaderIconButton({
   onPress,
   color = COLORS.text,
   accessibilityLabel,
+  accessibilityHint,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   onPress?: () => void;
   color?: string;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
 }) {
+  const isDisabled = !onPress;
+  const label = accessibilityLabel || icon.replace(/-outline$/, '').replace(/-/g, ' ');
+
   return (
-    <PressableScale onPress={onPress} style={styles.iconBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
+    <PressableScale
+      onPress={onPress}
+      disabled={isDisabled}
+      style={[styles.iconBtn, isDisabled && styles.iconBtnDisabled]}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: isDisabled }}
+    >
       <Ionicons name={icon} size={ICON_SIZE.md} color={color} />
     </PressableScale>
   );
@@ -98,4 +127,5 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.cardElevated,
     borderWidth: 1, borderColor: COLORS.border,
   },
+  iconBtnDisabled: { opacity: 0.45 },
 });
