@@ -27,7 +27,7 @@ from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, END
 
 from db.chroma_client import query_guardrails
-from db.memory_client import recall, remember, get_auto_memory_enabled
+from db.memory_client import recall_many, remember, get_auto_memory_enabled
 from schemas.models import PerformanceLog, StructuredDecision
 from agents.agentic_research import run_agentic_research
 from agents.coach_intelligence import classify_coach_intent, enforce_minimum_question_policy
@@ -419,28 +419,9 @@ def recall_memory_node(state: WorkoutGraphState) -> WorkoutGraphState:
             continue
         queries.append(content[:600])
 
-    memories: list[str] = []
-    seen: set[str] = set()
     try:
-        for index, query in enumerate(queries):
-            # Give the current message the highest recall budget. Recent
-            # context only contributes additional facts not already selected.
-            candidates = recall(
-                user_id,
-                query,
-                n_results=6 if index == 0 else 3,
-            )
-            for fact in candidates:
-                clean = str(fact or "").strip()
-                key = " ".join(clean.casefold().split())
-                if not key or key in seen:
-                    continue
-                seen.add(key)
-                memories.append(clean)
-                if len(memories) >= 8:
-                    break
-            if len(memories) >= 8:
-                break
+        # One user-scoped database read; rank all three context queries locally.
+        memories = recall_many(user_id, queries, n_results=8)
     except Exception as exc:
         logger.debug("recall_memory_node: failed (%s)", type(exc).__name__)
         memories = []
