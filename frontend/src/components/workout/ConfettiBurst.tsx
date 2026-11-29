@@ -7,7 +7,7 @@
 // horizontal drift, rotation, and a staggered start so the burst doesn't
 // look mechanical. Plays once when `active` flips true, then unmounts.
 import React, { useEffect, useMemo, useRef } from 'react';
-import { View, Animated, StyleSheet, Dimensions } from 'react-native';
+import { View, Animated, StyleSheet, Dimensions, Platform } from 'react-native';
 import { COLORS } from '../../theme/colors';
 const { width: SCREEN_W } = Dimensions.get('window');
 const COLORS_POOL = [COLORS.primaryGreen, COLORS.strain, COLORS.recoveryMed, COLORS.strainGlow, '#FFFFFF'];
