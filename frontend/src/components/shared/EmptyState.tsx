@@ -7,7 +7,7 @@
 // clear CTA that gets them unstuck (usually "go start a workout") —
 // never a bare "No data" string.
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
@@ -35,7 +35,7 @@ export default function EmptyState({ icon, title, body, actionLabel, onAction }:
       toValue: 1,
       duration: 420,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     });
     animation.start();
     return () => animation.stop();
