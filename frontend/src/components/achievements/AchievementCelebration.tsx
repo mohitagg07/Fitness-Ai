@@ -8,7 +8,7 @@
 // permanent streak tile.
 
 import React, { useEffect, useRef } from 'react';
-import { Modal, View, StyleSheet, Animated, Easing } from 'react-native';
+import { Modal, View, StyleSheet, Animated, Easing, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, alpha } from '../../theme/colors';
 import { Text, Button } from '../ui';
@@ -44,8 +44,8 @@ function AchievementCelebration({
       scale.setValue(0.7);
       opacity.setValue(0);
       Animated.parallel([
-        Animated.spring(scale, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 1, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.spring(scale, { toValue: 1, friction: 6, tension: 80, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(opacity, { toValue: 1, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
       ]).start();
     }
   }, [visible]);
