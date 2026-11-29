@@ -62,7 +62,7 @@ begin
     if nullif(btrim(coalesce(p_event_key, '')), '') is null or char_length(p_event_key) > 240 then
         raise exception 'REWARD_EVENT_KEY_INVALID' using errcode = '22023';
     end if;
-    if p_event_type not in ('training_day', 'recovery_checkin', 'protein_target', 'hydration_target', 'personal_record') then
+    if p_event_type not in ('training_day', 'recovery_checkin', 'protein_target', 'hydration_target') then
         raise exception 'REWARD_EVENT_TYPE_INVALID' using errcode = '22023';
     end if;
     if p_points is null or p_points < 1 or p_points > 500 then
@@ -83,7 +83,7 @@ begin
         on conflict (user_id) do update
            set total_points = public.athlete_reward_balances.total_points + excluded.total_points,
                updated_at = now()
-        returning public.athlete_reward_balances.total_points into v_total;
+        returning total_points into v_total;
         return query select true, v_total;
         return;
     end if;
