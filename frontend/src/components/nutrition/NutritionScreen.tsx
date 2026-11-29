@@ -346,7 +346,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
               </View>
               {calorieTarget !== null && (
                 <View style={styles.heroProgressTrack}>
-                  <View style={[styles.heroProgressFill, { width: (Math.min(100, (caloriesConsumed / calorieTarget) * 100)) + '%' }]} />
+                  <View style={[styles.heroProgressFill, { width: ((Math.min(100, (caloriesConsumed / calorieTarget) * 100)) + '%') as any }]} />
                 </View>
               )}
             </View>
