@@ -31,7 +31,7 @@ export default function PressableScale({
     if (!reduceMotion) {
       Animated.spring(scale, {
         toValue: pressScale,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
         speed: MOTION.pressSpeed,
         bounciness: 2,
       }).start();
@@ -45,7 +45,7 @@ export default function PressableScale({
     if (!reduceMotion) {
       Animated.spring(scale, {
         toValue: 1,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
         speed: MOTION.pressReleaseSpeed,
         bounciness: 3,
       }).start();
