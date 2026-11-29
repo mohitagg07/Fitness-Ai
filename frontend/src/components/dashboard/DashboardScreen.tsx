@@ -26,6 +26,7 @@ import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
 import RecoveryCheckInModal, { RecoveryCheckInValues } from './RecoveryCheckInModal';
 import ProgramEvolutionCard from './ProgramEvolutionCard';
+import RewardsSummaryCard from '../rewards/RewardsSummaryCard';
 import Reveal from '../shared/Reveal';
 import { resolveFocusVisual } from './focusVisuals';
 
@@ -692,6 +693,8 @@ export default function DashboardScreen() {
             onPress={() => setRecoveryCheckInVisible(true)}
           />
         </View>
+
+        <RewardsSummaryCard />
 
         <View style={styles.coachNote}>
           <View style={styles.coachNoteHeader}>
