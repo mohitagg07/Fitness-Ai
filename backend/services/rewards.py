@@ -326,6 +326,5 @@ def get_rewards_summary(user_id: str) -> dict[str, Any]:
         "recent_activity": recent_activity,
         "achievements": achievements,
         "earning_rules": REWARD_RULES,
-        "daily_reward_cap_points": 75,
         "disclaimer": "Points recognize verified habits. They are not a health score, and missed days never remove points.",
     }
