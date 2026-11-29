@@ -106,12 +106,14 @@ function RecoveryAvatar({
   controls,
   reduceMotion,
   autoRotate,
+  compact,
 }: {
   selectedMuscle: MuscleKey;
   musclePalette: MusclePalette;
   controls: MutableRefObject<SceneControls>;
   reduceMotion: boolean;
   autoRotate: boolean;
+  compact: boolean;
 }) {
   const root = useRef<THREE.Group>(null);
 
@@ -140,7 +142,7 @@ function RecoveryAvatar({
 
   return (
     <>
-      <group ref={root} position={[0, -0.08, 0]} scale={0.93}>
+      <group ref={root} position={[0, -0.08, 0]} scale={compact ? 0.78 : 0.93}>
         {/* Neutral structural silhouette: head, neck, torso, pelvis and limb foundations. */}
         <BodyVolume position={[0, 1.64, 0]} scale={[0.22, 0.28, 0.19]} color={BODY_BASE} />
         <BodyVolume position={[0, 1.30, 0]} scale={[0.13, 0.22, 0.13]} color={BODY_DARK} />
@@ -226,12 +228,14 @@ function RecoveryScene({
   controls,
   reduceMotion,
   autoRotate,
+  compact,
 }: {
   selectedMuscle: MuscleKey;
   musclePalette: MusclePalette;
   controls: MutableRefObject<SceneControls>;
   reduceMotion: boolean;
   autoRotate: boolean;
+  compact: boolean;
 }) {
   return (
     <>
@@ -241,7 +245,7 @@ function RecoveryScene({
       <directionalLight position={[3.8, 5.5, 5]} intensity={2.0} color="#F2FFF2" />
       <directionalLight position={[-4, 1.5, -4]} intensity={1.45} color="#8DCB9A" />
       <pointLight position={[0, -1.2, 3.2]} intensity={0.62} distance={8} color="#B9DE72" />
-      <RecoveryAvatar selectedMuscle={selectedMuscle} musclePalette={musclePalette} controls={controls} reduceMotion={reduceMotion} autoRotate={autoRotate} />
+      <RecoveryAvatar selectedMuscle={selectedMuscle} musclePalette={musclePalette} controls={controls} reduceMotion={reduceMotion} autoRotate={autoRotate} compact={compact} />
     </>
   );
 }
@@ -281,12 +285,14 @@ export default function ThreeMuscleScene({
   onFailure,
   onReady,
   autoRotate = true,
+  compact = false,
 }: {
   selectedMuscle: MuscleKey;
   musclePalette: MusclePalette;
   onFailure: () => void;
   onReady?: () => void;
   autoRotate?: boolean;
+  compact?: boolean;
 }) {
   const [loading, setLoading] = useState(true);
   const reduceMotion = useReducedMotion();
@@ -325,7 +331,7 @@ export default function ThreeMuscleScene({
 
   if (Platform.OS === 'web') {
     return (
-      <View style={[styles.container, styles.webFallback]}>
+      <View style={[styles.container, compact && styles.compactContainer, styles.webFallback]}>
         <Text variant="caption" color={COLORS.textMuted} align="center">
           Interactive 3D rendering is available in the mobile app. Use the front and back maps in this preview.
         </Text>
@@ -334,21 +340,21 @@ export default function ThreeMuscleScene({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, compact && styles.compactContainer]}>
       <SceneBoundary onFailure={onFailure}>
         <Canvas
           style={styles.canvas}
           // Keep GPU work predictable on Android. Native R3F manages pixel
           // ratio through React Native's PixelRatio and does not expose web dpr.
           gl={{ antialias: Platform.OS !== 'android' }}
-          camera={{ position: [0, 0.04, 7.55], fov: 33, near: 0.1, far: 40 }}
+          camera={{ position: [0, 0.04, compact ? 8.35 : 7.55], fov: compact ? 37 : 33, near: 0.1, far: 40 }}
           onCreated={({ gl }) => {
             gl.setClearColor(CANVAS_BACKGROUND, 1);
             setLoading(false);
             onReady?.();
           }}
         >
-          <RecoveryScene selectedMuscle={selectedMuscle} musclePalette={musclePalette} controls={controls} reduceMotion={reduceMotion} autoRotate={autoRotate} />
+          <RecoveryScene selectedMuscle={selectedMuscle} musclePalette={musclePalette} controls={controls} reduceMotion={reduceMotion} autoRotate={autoRotate} compact={compact} />
         </Canvas>
       </SceneBoundary>
       <View style={styles.dragLayer} {...panResponder.panHandlers}>
@@ -374,12 +380,13 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     height: 374,
-    borderRadius: 28,
+    borderRadius: 18,
     overflow: 'hidden',
     backgroundColor: CANVAS_BACKGROUND,
     borderWidth: 1,
     borderColor: COLORS.borderLight,
   },
+  compactContainer: { height: 224, borderRadius: 15 },
   canvas: { width: '100%', height: '100%' },
   webFallback: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 18 },
   dragLayer: {
