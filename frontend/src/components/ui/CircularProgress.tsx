@@ -55,7 +55,7 @@ export default function CircularProgress({
       <View
         style={[
           glow && styles.glow,
-          { width: size, height: size, borderRadius: size / 2, shadowColor: color },
+          { width: size, height: size, borderRadius: size / 2 },
         ]}
       >
         <Svg width={size} height={size}>
@@ -72,23 +72,17 @@ export default function CircularProgress({
             strokeDashoffset={strokeDashoffset}
             fill="none"
             rotation="-90"
-            origin={`${size / 2}, ${size / 2}`}
+            originX={size / 2} originY={size / 2}
           />
         </Svg>
       </View>
-      {!!center && <View style={styles.center} pointerEvents="none">{center}</View>}
+      {!!center && <View style={[styles.center, { pointerEvents: 'none' }]}>{center}</View>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
-  glow: {
-    position: 'absolute',
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 6,
-  },
+  glow: { position: 'absolute' },
   center: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
 });
