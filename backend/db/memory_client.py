@@ -165,12 +165,13 @@ def recall_all(user_id: str) -> list[dict[str, Any]]:
     return memories
 
 
-def recall(user_id: str, query_text: str, n_results: int = 5) -> list[str]:
-    """Return relevant recent facts using deterministic lexical matching.
+def recall_many(user_id: str, query_texts: list[str], n_results: int = 8) -> list[str]:
+    """Rank a user's saved facts against several related turns in one DB read.
 
-    A small athlete-owned fact store does not need a local vector index. This
-    ranker uses token overlap and recency, with a recent-fact fallback when a
-    request has little vocabulary overlap.
+    The latest query receives full weight; older context turns can contribute
+    additional matches but cannot outweigh a direct match to the current
+    question. Facts are fetched once, then ranked locally to avoid one remote
+    database round-trip per context turn.
     """
     try:
         memories = recall_all(user_id)
@@ -182,19 +183,29 @@ def recall(user_id: str, query_text: str, n_results: int = 5) -> list[str]:
     if not memories:
         return []
 
-    query_tokens = _tokens(query_text)
-    if not query_tokens:
+    query_terms = [
+        _tokens(str(query or ""))
+        for query in (query_texts or [])
+        if str(query or "").strip()
+    ]
+    query_terms = [tokens for tokens in query_terms if tokens]
+    if not query_terms:
         return [row["fact"] for row in memories[:limit]]
 
     ranked: list[tuple[float, int, str]] = []
     for index, row in enumerate(memories):
         fact_tokens = _tokens(row["fact"])
         category_tokens = _tokens(row["category"])
-        overlap = len(query_tokens & fact_tokens)
-        category_overlap = len(query_tokens & category_tokens)
-        score = overlap / max(1.0, len(query_tokens) ** 0.5)
-        score += category_overlap * 0.35
-        ranked.append((score, index, row["fact"]))
+        best_score = 0.0
+        for query_index, tokens in enumerate(query_terms):
+            overlap = len(tokens & fact_tokens)
+            category_overlap = len(tokens & category_tokens)
+            score = overlap / max(1.0, len(tokens) ** 0.5)
+            score += category_overlap * 0.35
+            # Previous user turns are context, not the primary request.
+            score *= 1.0 if query_index == 0 else 0.72
+            best_score = max(best_score, score)
+        ranked.append((best_score, index, row["fact"]))
 
     ranked.sort(key=lambda item: (-item[0], item[1]))
     matched = [fact for score, _, fact in ranked if score > 0][:limit]
@@ -207,6 +218,11 @@ def recall(user_id: str, query_text: str, n_results: int = 5) -> list[str]:
         if row["fact"] not in used
     ][:limit - len(matched)]
     return matched + recent_fill
+
+
+def recall(user_id: str, query_text: str, n_results: int = 5) -> list[str]:
+    """Compatibility wrapper for a single-query Coach memory lookup."""
+    return recall_many(user_id, [query_text], n_results=n_results)
 
 
 def forget(user_id: str, fact_id: str) -> None:
