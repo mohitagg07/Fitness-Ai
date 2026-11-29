@@ -327,3 +327,38 @@ GitHub Actions [run 46290228637](https://github.com/mohitagg07/Fitness-Ai/action
 3. Finish independent Nutrition verification on real devices, including log/estimate/retry flows and the Coach/Home \`openLog\` hand-off.
 4. Review the legacy Nutrition branch inside ProgressScreen and decide whether to remove or redirect it after confirming there are no in-app deep-link dependencies.
 5. Reassess sprint scope during review before moving to Home.
+
+## 12. NativeWind compatibility spike — result recorded 29 November 2026
+
+**Decision: adopt NativeWind v4 incrementally, with the existing VYRN theme system retained.**
+
+### Implemented
+
+- Added exact runtime dependency \`nativewind@4.2.7\` and development dependency \`tailwindcss@3.4.17\`.
+- Added \`frontend/tailwind.config.js\` with VYRN graphite, surface, lime, cyan and typography tokens.
+- Added \`frontend/global.css\` and \`frontend/nativewind-env.d.ts\`.
+- Updated Babel to use NativeWind's v4 preset and JSX import source while retaining production console stripping.
+- Wrapped the existing Metro resolver with \`withNativeWind\` without removing the custom TanStack Query module pins.
+- Imported the generated CSS once in the Expo Router root layout.
+- Introduced real \`className\` utility usage in the Nutrition screen for layout and surface structure; richer typography, semantic data, complex surfaces and component behavior continue to use the established design tokens and React Native styles.
+- Regenerated and committed \`frontend/package-lock.json\` through a temporary GitHub Actions lockfile job, then removed that temporary workflow.
+
+### Validation
+
+Current feature commit: \`0089fb86d494fc5a9fc557d5d6e55f7c52201fd1\`.
+
+GitHub Actions [run 46290957101](https://github.com/mohitagg07/Fitness-Ai/actions/runs/46290957101) completed successfully:
+- Locked dependency installation
+- Production dependency audit gate
+- TypeScript
+- Expo package compatibility
+- Expo Doctor
+- Android export
+- iOS export
+- Backend compile and smoke tests
+
+This validates that the NativeWind/Tailwind CSS pipeline is accepted by the project's current CI build toolchain and that the custom Metro resolver still bundles. It does **not** replace actual device rendering, interaction, reduced-motion or accessibility QA.
+
+### Styling policy
+
+NativeWind is an authoring layer, not a new visual identity. Continue to use VYRN's semantic tokens and established type scale. Adopt utility classes where they make layout and repetitive spacing easier to maintain. Do not mass-convert StyleSheet components, add animation libraries for decoration, or move design decisions into scattered ad-hoc utility strings. Reusable shared components remain the source of consistency.
