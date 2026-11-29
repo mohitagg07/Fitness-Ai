@@ -203,3 +203,47 @@ def test_prior_chat_loader_excludes_hidden_memory_records(monkeypatch):
         "What should I train?",
         "Let's review your plan.",
     ]
+
+def test_memory_recall_many_reads_once_and_ranks_recent_context(monkeypatch):
+    calls = []
+    facts = [
+        {
+            "id": "m1",
+            "fact": "I train after work at 7 PM.",
+            "category": "schedule",
+            "created_at": "2026-11-28T12:00:00Z",
+        },
+        {
+            "id": "m2",
+            "fact": "I prefer vegetarian meals.",
+            "category": "food_preference",
+            "created_at": "2026-11-27T12:00:00Z",
+        },
+        {
+            "id": "m3",
+            "fact": "I have access to dumbbells.",
+            "category": "equipment",
+            "created_at": "2026-11-26T12:00:00Z",
+        },
+    ]
+
+    def fake_recall_all(user_id):
+        calls.append(user_id)
+        return facts
+
+    monkeypatch.setattr(memory_client, "recall_all", fake_recall_all)
+
+    result = memory_client.recall_many(
+        "athlete-1",
+        [
+            "what about food?",
+            "I train after work at 7 PM.",
+            "I prefer vegetarian meals.",
+        ],
+        n_results=3,
+    )
+
+    assert calls == ["athlete-1"]
+    assert result[0] == "I prefer vegetarian meals."
+    assert result[1] == "I train after work at 7 PM."
+
