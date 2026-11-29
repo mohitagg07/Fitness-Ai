@@ -114,21 +114,23 @@ function QuickAction({
   subtitle,
   accent,
   onPress,
+  divider = false,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle: string;
   accent: string;
   onPress: () => void;
+  divider?: boolean;
 }) {
   return (
     <PressableScale
-      style={styles.quickAction}
+      style={[styles.quickAction, divider && styles.quickActionDivider]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${subtitle}`}
     >
-      <View style={[styles.quickIcon, { backgroundColor: alpha(accent, 0.12) }]}>
+      <View style={styles.quickIcon}>
         <Ionicons name={icon} size={20} color={accent} />
       </View>
       <Text style={styles.quickTitle} numberOfLines={1}>{title}</Text>
@@ -616,6 +618,7 @@ export default function DashboardScreen() {
             title={activeSession ? 'Continue' : 'Train'}
             subtitle={activeSession ? 'Resume session' : 'Today’s plan'}
             accent={COLORS.primaryGreen}
+            divider
             onPress={() => router.push('/(tabs)/workout')}
           />
           <QuickAction
@@ -623,6 +626,7 @@ export default function DashboardScreen() {
             title="Log food"
             subtitle="Add a meal"
             accent={COLORS.carbs}
+            divider
             onPress={() => router.push({ pathname: '/(tabs)/nutrition', params: { openLog: '1' } } as any)}
           />
           <QuickAction
@@ -802,10 +806,10 @@ const styles = StyleSheet.create({
   homeWordmark: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 17, letterSpacing: 1.6 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   notificationButton: {
-    width: 38, height: 38, borderRadius: 12,
+    width: 42, height: 42,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: COLORS.cardElevated,
-    borderWidth: 1, borderColor: COLORS.border,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
   },
   notificationUnreadDot: {
     position: 'absolute', top: 7, right: 7, width: 8, height: 8,
@@ -842,12 +846,14 @@ const styles = StyleSheet.create({
   greeting: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 },
   greetingSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
   todayPlanCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    padding: 17,
-    marginBottom: 22,
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 0,
+    paddingTop: 3,
+    paddingBottom: 19,
+    marginBottom: 20,
     gap: 10,
   },
   todayPlanTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -960,9 +966,10 @@ const styles = StyleSheet.create({
   coachReasonToggleText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10 },
   coachReasonPanel: { borderLeftWidth: 2, borderLeftColor: COLORS.borderLight, paddingLeft: 11, paddingVertical: 2 },
   coachReasonText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
-  quickActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 9, marginBottom: 22 },
-  quickAction: { flex: 1, minWidth: 0, minHeight: 100, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, padding: 11, gap: 8, justifyContent: 'flex-start' },
-  quickIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  quickActions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 22, paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border },
+  quickAction: { flex: 1, minWidth: 0, minHeight: 76, paddingHorizontal: 10, paddingVertical: 8, gap: 7, justifyContent: 'center', alignItems: 'flex-start', backgroundColor: 'transparent' },
+  quickActionDivider: { borderRightWidth: 1, borderRightColor: COLORS.border },
+  quickIcon: { width: 28, height: 26, alignItems: 'flex-start', justifyContent: 'center' },
   quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
   quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 12 },
   errorScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background, paddingHorizontal: 28 },
