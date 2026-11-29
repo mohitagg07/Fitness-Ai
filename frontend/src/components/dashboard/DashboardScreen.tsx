@@ -26,6 +26,7 @@ import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
 import RecoveryCheckInModal, { RecoveryCheckInValues } from './RecoveryCheckInModal';
 import ProgramEvolutionCard from './ProgramEvolutionCard';
+import Reveal from '../shared/Reveal';
 import { resolveFocusVisual } from './focusVisuals';
 
 interface DashboardSummary {
@@ -375,131 +376,135 @@ export default function DashboardScreen() {
           </View>
         </View>
 
-        <View style={styles.homeGreeting}>
-          <Text style={styles.heroGreetingTitle}>{greeting},</Text>
-          <Text style={styles.heroGreetingName}>{firstName}</Text>
-          <View style={styles.heroGreetingMeta}>
-            <Ionicons name="calendar-outline" size={13} color={COLORS.textMuted} />
-            <Text style={styles.heroGreetingMetaText}>{dateLabel}</Text>
-            <View style={styles.heroGreetingSeparator} />
-            <Text style={styles.heroGreetingMetaText}>
-              {isPending && !summary ? 'Checking your schedule' : recoveryAction === 'rest' ? 'Recovery day' : workoutTitle || (activeSession ? 'Session in progress' : 'Plan your next session')}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.todayPlanCard}>
-          {isPending && !summary ? (
-            <View style={styles.todayPlanLoading} accessibilityRole="progressbar" accessibilityLabel="Loading today's training focus">
-              <ActivityIndicator size="small" color={COLORS.primaryGreen} />
-              <Text style={styles.todayPlanLoadingText}>Preparing your daily focus…</Text>
+        <Reveal distance={8} duration={420}>
+          <View style={styles.homeGreeting}>
+            <Text style={styles.heroGreetingTitle}>{greeting},</Text>
+            <Text style={styles.heroGreetingName}>{firstName}</Text>
+            <View style={styles.heroGreetingMeta}>
+              <Ionicons name="calendar-outline" size={13} color={COLORS.textMuted} />
+              <Text style={styles.heroGreetingMetaText}>{dateLabel}</Text>
+              <View style={styles.heroGreetingSeparator} />
+              <Text style={styles.heroGreetingMetaText}>
+                {isPending && !summary ? 'Checking your schedule' : recoveryAction === 'rest' ? 'Recovery day' : workoutTitle || (activeSession ? 'Session in progress' : 'Plan your next session')}
+              </Text>
             </View>
-          ) : (
-            <>
-          <View style={styles.todayPlanVisual}>
-            {focusVisual.imageUri && !focusImageFailed ? (
-              <Image
-                key={focusVisual.imageUri}
-                source={{ uri: focusVisual.imageUri }}
-                style={styles.todayPlanPhoto}
-                contentFit="cover"
-                transition={220}
-                cachePolicy="memory-disk"
-                accessibilityLabel={focusVisual.imageAlt}
-                onError={() => setFocusImageFailed(true)}
-              />
-            ) : (
-              <View style={[styles.todayPlanPhotoFallback, { borderColor: alpha(focusVisual.accent, 0.3), backgroundColor: alpha(focusVisual.accent, 0.10) }]}>
-                <Ionicons name={focusVisual.icon} size={28} color={focusVisual.accent} />
-                <Text style={styles.todayPlanPhotoFallbackLabel}>{focusVisual.label}</Text>
+          </View>
+        </Reveal>
+
+        <Reveal delay={55} distance={12} duration={460}>
+          <View style={styles.todayPlanCard}>
+            {isPending && !summary ? (
+              <View style={styles.todayPlanLoading} accessibilityRole="progressbar" accessibilityLabel="Loading today's training focus">
+                <ActivityIndicator size="small" color={COLORS.primaryGreen} />
+                <Text style={styles.todayPlanLoadingText}>Preparing your daily focus…</Text>
               </View>
-            )}
-            <View style={styles.todayPlanVisualCopy}>
-              <View style={styles.todayPlanTopline}>
-                <View style={styles.todayPlanEyebrowRow}>
-                  <View style={styles.todayPlanDot} />
-                  <Text style={styles.todayPlanEyebrow}>TODAY'S FOCUS</Text>
+            ) : (
+              <>
+            <View style={styles.todayPlanVisual}>
+              {focusVisual.imageUri && !focusImageFailed ? (
+                <Image
+                  key={focusVisual.imageUri}
+                  source={{ uri: focusVisual.imageUri }}
+                  style={styles.todayPlanPhoto}
+                  contentFit="cover"
+                  transition={220}
+                  cachePolicy="memory-disk"
+                  accessibilityLabel={focusVisual.imageAlt}
+                  onError={() => setFocusImageFailed(true)}
+                />
+              ) : (
+                <View style={[styles.todayPlanPhotoFallback, { borderColor: alpha(focusVisual.accent, 0.3), backgroundColor: alpha(focusVisual.accent, 0.10) }]}>
+                  <Ionicons name={focusVisual.icon} size={28} color={focusVisual.accent} />
+                  <Text style={styles.todayPlanPhotoFallbackLabel}>{focusVisual.label}</Text>
                 </View>
-                <Text style={[
-                  styles.todayPlanStatus,
-                  { color: recoveryAction === 'pain_review'
-                    ? COLORS.recoveryLow
-                    : recoveryAction === 'rest' || recoveryAction === 'check_in'
-                      ? COLORS.recoveryMed
-                      : workoutTitle ? COLORS.primaryGreen : COLORS.textMuted },
-                ]}>
-                  {focusStatus}
+              )}
+              <View style={styles.todayPlanVisualCopy}>
+                <View style={styles.todayPlanTopline}>
+                  <View style={styles.todayPlanEyebrowRow}>
+                    <View style={styles.todayPlanDot} />
+                    <Text style={styles.todayPlanEyebrow}>TODAY'S FOCUS</Text>
+                  </View>
+                  <Text style={[
+                    styles.todayPlanStatus,
+                    { color: recoveryAction === 'pain_review'
+                      ? COLORS.recoveryLow
+                      : recoveryAction === 'rest' || recoveryAction === 'check_in'
+                        ? COLORS.recoveryMed
+                        : workoutTitle ? COLORS.primaryGreen : COLORS.textMuted },
+                  ]}>
+                    {focusStatus}
+                  </Text>
+                </View>
+                <Text style={styles.todayPlanTitle}>
+                  {focusTitle}
                 </Text>
               </View>
-              <Text style={styles.todayPlanTitle}>
-                {focusTitle}
-              </Text>
             </View>
-          </View>
-          <Text style={styles.todayPlanDescription} numberOfLines={3}>
-            {summary?.proactive_brief?.todays_focus
-              || summary?.proactive_brief?.recommendation
-              || summary?.workout_today?.message
-              || summary?.recovery?.message
-              || (workoutTitle
-                ? 'Open Train to review the session details before you begin.'
-                : 'No session is scheduled for today. Open Train to review your plan or choose your next workout.')}
-          </Text>
-
-          <View style={styles.todayPlanMetaRow}>
-            <View style={styles.todayPlanMeta}>
-              <Text style={styles.todayPlanMetaLabel}>TRAINING WINDOW</Text>
-              <Text style={styles.todayPlanMetaValue} numberOfLines={1}>
-                {summary?.training_time?.display_label || 'Not set'}
-              </Text>
-            </View>
-            <View style={styles.todayPlanMetaDivider} />
-            <View style={styles.todayPlanMeta}>
-              <Text style={styles.todayPlanMetaLabel}>READINESS</Text>
-              <Text style={[styles.todayPlanMetaValue, { color: scoreColor }]} numberOfLines={1}>
-                {score === null ? 'Not enough data' : `${Math.round(score)} / 100`}
-              </Text>
-            </View>
-          </View>
-
-          {summary?.workout_today?.rescheduled ? (
-            <View style={styles.todayPlanNotice}>
-              <Ionicons name="calendar-outline" size={13} color={COLORS.recoveryMed} />
-              <Text style={styles.todayPlanNoticeText}>
-                A schedule change is suggested. Review it before approving.
-              </Text>
-            </View>
-          ) : null}
-
-          <PressableScale
-            style={styles.todayPlanButton}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-              router.push(
-                summary?.recovery?.action === 'rest'
-                || summary?.recovery?.action === 'pain_review'
-                || summary?.recovery?.action === 'check_in'
-                  ? '/(tabs)/coach'
-                  : '/(tabs)/workout'
-              );
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Open today's recommended action"
-          >
-            <Text style={styles.todayPlanButtonText}>
-              {summary?.recovery?.action === 'pain_review'
-                ? 'Review safety guidance'
-                : summary?.recovery?.action === 'rest'
-                  ? 'View recovery guidance'
-                  : summary?.recovery?.action === 'check_in'
-                    ? 'Complete recovery check-in'
-                    : activeSession ? 'Continue your session' : workoutType ? 'Review today’s session' : 'Open Train'}
+            <Text style={styles.todayPlanDescription} numberOfLines={3}>
+              {summary?.proactive_brief?.todays_focus
+                || summary?.proactive_brief?.recommendation
+                || summary?.workout_today?.message
+                || summary?.recovery?.message
+                || (workoutTitle
+                  ? 'Open Train to review the session details before you begin.'
+                  : 'No session is scheduled for today. Open Train to review your plan or choose your next workout.')}
             </Text>
-            <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
-          </PressableScale>
-            </>
-          )}
-        </View>
+  
+            <View style={styles.todayPlanMetaRow}>
+              <View style={styles.todayPlanMeta}>
+                <Text style={styles.todayPlanMetaLabel}>TRAINING WINDOW</Text>
+                <Text style={styles.todayPlanMetaValue} numberOfLines={1}>
+                  {summary?.training_time?.display_label || 'Not set'}
+                </Text>
+              </View>
+              <View style={styles.todayPlanMetaDivider} />
+              <View style={styles.todayPlanMeta}>
+                <Text style={styles.todayPlanMetaLabel}>READINESS</Text>
+                <Text style={[styles.todayPlanMetaValue, { color: scoreColor }]} numberOfLines={1}>
+                  {score === null ? 'Not enough data' : `${Math.round(score)} / 100`}
+                </Text>
+              </View>
+            </View>
+  
+            {summary?.workout_today?.rescheduled ? (
+              <View style={styles.todayPlanNotice}>
+                <Ionicons name="calendar-outline" size={13} color={COLORS.recoveryMed} />
+                <Text style={styles.todayPlanNoticeText}>
+                  A schedule change is suggested. Review it before approving.
+                </Text>
+              </View>
+            ) : null}
+  
+            <PressableScale
+              style={styles.todayPlanButton}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+                router.push(
+                  summary?.recovery?.action === 'rest'
+                  || summary?.recovery?.action === 'pain_review'
+                  || summary?.recovery?.action === 'check_in'
+                    ? '/(tabs)/coach'
+                    : '/(tabs)/workout'
+                );
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Open today's recommended action"
+            >
+              <Text style={styles.todayPlanButtonText}>
+                {summary?.recovery?.action === 'pain_review'
+                  ? 'Review safety guidance'
+                  : summary?.recovery?.action === 'rest'
+                    ? 'View recovery guidance'
+                    : summary?.recovery?.action === 'check_in'
+                      ? 'Complete recovery check-in'
+                      : activeSession ? 'Continue your session' : workoutType ? 'Review today’s session' : 'Open Train'}
+              </Text>
+              <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
+            </PressableScale>
+              </>
+            )}
+          </View>
+        </Reveal>
 
         <View style={styles.sectionHeading}>
           <View>
@@ -512,39 +517,41 @@ export default function DashboardScreen() {
           </View>
         </View>
 
-        <View style={styles.snapshotPanel}>
-          <View style={styles.snapshotCell}>
-            <View style={[styles.snapshotIcon, { backgroundColor: alpha(scoreColor, 0.12) }]}>
-              <Ionicons name="pulse-outline" size={16} color={scoreColor} />
+        <Reveal delay={110} distance={9} duration={420}>
+          <View style={styles.snapshotPanel}>
+            <View style={styles.snapshotCell}>
+              <View style={[styles.snapshotIcon, { backgroundColor: alpha(scoreColor, 0.12) }]}>
+                <Ionicons name="pulse-outline" size={16} color={scoreColor} />
+              </View>
+              <Text style={styles.snapshotValue}>{score === null ? '—' : Math.round(score)}</Text>
+              <Text style={styles.snapshotLabel}>READINESS</Text>
             </View>
-            <Text style={styles.snapshotValue}>{score === null ? '—' : Math.round(score)}</Text>
-            <Text style={styles.snapshotLabel}>READINESS</Text>
-          </View>
-          <View style={styles.snapshotDivider} />
-          <View style={styles.snapshotCell}>
-            <View style={[styles.snapshotIcon, { backgroundColor: alpha(COLORS.calories, 0.12) }]}>
-              <Ionicons name="flame-outline" size={16} color={COLORS.calories} />
+            <View style={styles.snapshotDivider} />
+            <View style={styles.snapshotCell}>
+              <View style={[styles.snapshotIcon, { backgroundColor: alpha(COLORS.calories, 0.12) }]}>
+                <Ionicons name="flame-outline" size={16} color={COLORS.calories} />
+              </View>
+              <Text style={styles.snapshotValue}>
+                {summary?.nutrition_status?.calories_remaining == null
+                  ? '—'
+                  : Math.round(summary.nutrition_status.calories_remaining).toLocaleString('en-IN')}
+              </Text>
+              <Text style={styles.snapshotLabel}>KCAL LEFT</Text>
             </View>
-            <Text style={styles.snapshotValue}>
-              {summary?.nutrition_status?.calories_remaining == null
-                ? '—'
-                : Math.round(summary.nutrition_status.calories_remaining).toLocaleString('en-IN')}
-            </Text>
-            <Text style={styles.snapshotLabel}>KCAL LEFT</Text>
-          </View>
-          <View style={styles.snapshotDivider} />
-          <View style={styles.snapshotCell}>
-            <View style={[styles.snapshotIcon, { backgroundColor: alpha(COLORS.protein, 0.12) }]}>
-              <Ionicons name="nutrition-outline" size={16} color={COLORS.protein} />
+            <View style={styles.snapshotDivider} />
+            <View style={styles.snapshotCell}>
+              <View style={[styles.snapshotIcon, { backgroundColor: alpha(COLORS.protein, 0.12) }]}>
+                <Ionicons name="nutrition-outline" size={16} color={COLORS.protein} />
+              </View>
+              <Text style={styles.snapshotValue}>
+                {summary?.nutrition_status?.protein_remaining_g == null
+                  ? '—'
+                  : `${Math.round(summary.nutrition_status.protein_remaining_g)}g`}
+              </Text>
+              <Text style={styles.snapshotLabel}>PROTEIN LEFT</Text>
             </View>
-            <Text style={styles.snapshotValue}>
-              {summary?.nutrition_status?.protein_remaining_g == null
-                ? '—'
-                : `${Math.round(summary.nutrition_status.protein_remaining_g)}g`}
-            </Text>
-            <Text style={styles.snapshotLabel}>PROTEIN LEFT</Text>
           </View>
-        </View>
+        </Reveal>
 
         {summary?.nutrition_target_source === 'estimated_defaults' ? (
           <PressableScale
@@ -690,22 +697,22 @@ export default function DashboardScreen() {
           <View style={styles.coachNoteHeader}>
             <View style={styles.coachNoteHeading}>
               <Text style={styles.coachNoteEyebrow}>COACH NOTE</Text>
-              <Text style={styles.coachNoteTitle}>A note from Vern</Text>
+              <Text style={styles.coachNoteTitle}>A note from VYRN</Text>
             </View>
             <PressableScale
               style={styles.coachNoteOpen}
               onPress={() => router.push('/(tabs)/coach')}
               accessibilityRole="button"
-              accessibilityLabel="Open Vern Coach"
+              accessibilityLabel="Open VYRN Coach"
             >
-              <Text style={styles.coachNoteOpenText}>Ask Vern</Text>
+              <Text style={styles.coachNoteOpenText}>Ask VYRN</Text>
               <Ionicons name="arrow-forward" size={14} color={COLORS.primaryGreen} />
             </PressableScale>
           </View>
 
           <Text style={styles.coachNoteMessage}>
             {coachMessage
-              || 'After your next logged session or recovery check-in, Vern can give you a more specific recommendation.'}
+              || 'After your next logged session or recovery check-in, VYRN can give you a more specific recommendation.'}
           </Text>
 
           {summary?.proactive_brief?.why_summary ? (
@@ -847,31 +854,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 40,
-    marginBottom: 15,
+    minHeight: 44,
+    marginBottom: 19,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
   homeBrand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   homeWordmark: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 17, letterSpacing: 1.6 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   notificationButton: {
-    width: 42, height: 42,
+    width: 40, height: 40,
     alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'transparent',
-    borderWidth: 0,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
   },
   notificationUnreadDot: {
     position: 'absolute', top: 7, right: 7, width: 8, height: 8,
     borderRadius: 4, backgroundColor: COLORS.actionGradientStart,
     borderWidth: 1, borderColor: COLORS.background,
   },
-  homeGreeting: { marginBottom: 15, gap: 0 },
+  homeGreeting: { marginBottom: 19, gap: 1 },
   heroGreetingTitle: {
     color: COLORS.text, fontFamily: FONTS.numericSemibold,
-    fontSize: 20, lineHeight: 25, letterSpacing: -0.4,
+    fontSize: 18, lineHeight: 23, letterSpacing: -0.35,
   },
   heroGreetingName: {
     color: COLORS.actionGradientStart, fontFamily: FONTS.numericBold,
-    fontSize: 27, lineHeight: 32, letterSpacing: -0.55,
+    fontSize: 30, lineHeight: 35, letterSpacing: -0.7,
   },
   heroGreetingMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5 },
   heroGreetingMetaText: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 14 },
@@ -893,42 +905,47 @@ const styles = StyleSheet.create({
   },
   greeting: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 },
   greetingSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
-  todayPlanLoading: { minHeight: 150, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, paddingVertical: 28 },
+  todayPlanLoading: { minHeight: 132, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11, paddingVertical: 26 },
   todayPlanLoadingText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11 },
   todayPlanCard: {
-    backgroundColor: 'transparent',
-    borderRadius: 0,
-    borderBottomWidth: 1,
+    backgroundColor: COLORS.card,
+    borderRadius: 22,
+    borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 0,
-    paddingTop: 3,
-    paddingBottom: 19,
-    marginBottom: 20,
-    gap: 10,
+    paddingHorizontal: 14,
+    paddingTop: 15,
+    paddingBottom: 14,
+    marginBottom: 22,
+    gap: 12,
+    shadowColor: '#000000',
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 7 },
+    elevation: 3,
   },
-  todayPlanVisual: { flexDirection: 'row', alignItems: 'stretch', gap: 13, minHeight: 132, marginBottom: 3 },
-  todayPlanPhoto: { width: 104, height: 132, borderRadius: 10, backgroundColor: COLORS.cardElevated },
-  todayPlanPhotoFallback: { width: 104, height: 132, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 8 },
+  todayPlanVisual: { flexDirection: 'row', alignItems: 'stretch', gap: 12, minHeight: 120, marginBottom: 1 },
+  todayPlanPhoto: { width: 96, height: 120, borderRadius: 15, backgroundColor: COLORS.cardElevated },
+  todayPlanPhotoFallback: { width: 96, height: 120, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 8 },
   todayPlanPhotoFallbackLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.9, textAlign: 'center' },
-  todayPlanVisualCopy: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 10 },
+  todayPlanVisualCopy: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 8 },
   todayPlanTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
   todayPlanEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   todayPlanDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   todayPlanEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.15 },
   todayPlanStatus: { fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7 },
-  todayPlanTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 23, lineHeight: 28, letterSpacing: -0.5 },
-  todayPlanDescription: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
-  todayPlanMetaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, marginTop: 3 },
+  todayPlanTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 21, lineHeight: 26, letterSpacing: -0.55 },
+  todayPlanDescription: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
+  todayPlanMetaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, paddingHorizontal: 12, borderRadius: 14, backgroundColor: COLORS.backgroundTop, marginTop: 3, gap: 10 },
   todayPlanMeta: { flex: 1, minWidth: 0, gap: 4 },
-  todayPlanMetaDivider: { width: 1, height: 30, backgroundColor: COLORS.border, marginHorizontal: 13 },
+  todayPlanMetaDivider: { width: 1, height: 28, backgroundColor: COLORS.border, marginHorizontal: 0 },
   todayPlanMetaLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.75 },
   todayPlanMetaValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 12, lineHeight: 16 },
   todayPlanNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, paddingTop: 1 },
   todayPlanNoticeText: { flex: 1, color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 15 },
   todayPlanButton: {
-    minHeight: 46, borderRadius: 13, backgroundColor: COLORS.primaryGreen,
+    minHeight: 48, borderRadius: 15, backgroundColor: COLORS.primaryGreen,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 14, marginTop: 2,
+    paddingHorizontal: 15, marginTop: 2,
   },
   todayPlanButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 12, flex: 1 },
   notificationBackdrop: {
@@ -978,15 +995,15 @@ const styles = StyleSheet.create({
   snapshotCaption: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 3 },
   snapshotLiveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   snapshotCaptionText: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.8 },
-  snapshotPanel: { flexDirection: 'row', alignItems: 'center', minHeight: 90, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 10, marginBottom: 22 },
+  snapshotPanel: { flexDirection: 'row', alignItems: 'stretch', minHeight: 0, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, marginBottom: 22, gap: 8 },
   estimatedTargetsNotice: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: -14, marginBottom: 20, paddingVertical: 11, paddingHorizontal: 0, borderRadius: 0, backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: COLORS.border },
   estimatedTargetsText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
   estimatedTargetsAction: { color: COLORS.recoveryMed, fontFamily: FONTS.semibold, fontSize: 10, marginTop: 4 },
-  snapshotCell: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  snapshotIcon: { width: 26, height: 24, borderRadius: 0, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
-  snapshotValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 22 },
-  snapshotLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.65 },
-  snapshotDivider: { width: 1, height: 48, backgroundColor: COLORS.border },
+  snapshotCell: { flex: 1, minWidth: 0, minHeight: 94, alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 11, paddingHorizontal: 3, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
+  snapshotIcon: { width: 29, height: 27, borderRadius: 9, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', marginBottom: 1 },
+  snapshotValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20, lineHeight: 23 },
+  snapshotLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.45, textAlign: 'center' },
+  snapshotDivider: { width: 0, height: 0 },
   sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },
   sectionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.35 },
   sectionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.35, marginTop: 3 },
@@ -1007,8 +1024,8 @@ const styles = StyleSheet.create({
   lastSessionPain: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 9, backgroundColor: alpha(COLORS.recoveryLow, 0.08), borderRadius: 11 },
   lastSessionPainText: { flex: 1, color: COLORS.recoveryLow, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 15 },
   coachNote: {
-    marginBottom: 22, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1,
-    borderColor: COLORS.border, gap: 9,
+    marginBottom: 22, padding: 15, borderWidth: 1, borderRadius: 18,
+    borderColor: COLORS.border, backgroundColor: COLORS.card, gap: 9,
   },
   coachNoteHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   coachNoteHeading: { flex: 1, gap: 3 },
@@ -1021,12 +1038,12 @@ const styles = StyleSheet.create({
   coachReasonToggleText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10 },
   coachReasonPanel: { borderLeftWidth: 2, borderLeftColor: COLORS.borderLight, paddingLeft: 11, paddingVertical: 2 },
   coachReasonText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
-  quickActions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 22, paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border },
-  quickAction: { flex: 1, minWidth: 0, minHeight: 76, paddingHorizontal: 10, paddingVertical: 8, gap: 7, justifyContent: 'center', alignItems: 'flex-start', backgroundColor: 'transparent' },
-  quickActionDivider: { borderRightWidth: 1, borderRightColor: COLORS.border },
-  quickIcon: { width: 28, height: 26, alignItems: 'flex-start', justifyContent: 'center' },
-  quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
-  quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 12 },
+  quickActions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 22, paddingVertical: 0, gap: 8 },
+  quickAction: { flex: 1, minWidth: 0, minHeight: 88, paddingHorizontal: 7, paddingVertical: 11, gap: 6, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 15 },
+  quickActionDivider: { borderRightWidth: 0 },
+  quickIcon: { width: 29, height: 28, borderRadius: 9, backgroundColor: COLORS.backgroundTop, alignItems: 'center', justifyContent: 'center' },
+  quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11, textAlign: 'center' },
+  quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 8, lineHeight: 11, textAlign: 'center' },
   errorScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background, paddingHorizontal: 28 },
   errorIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
   errorTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, textAlign: 'center', marginBottom: 8 },
