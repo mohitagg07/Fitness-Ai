@@ -70,18 +70,8 @@ async def save_today_recovery_checkin(
         "updated_at": datetime.now(timezone.utc).isoformat(),
     })
     try:
-        sb = get_supabase()
-        existing = (
-            sb.table("recovery_checkins")
-            .select("id")
-            .eq("user_id", current_user["user_id"])
-            .eq("local_date", local_date)
-            .limit(1)
-            .execute()
-        )
-        is_first_checkin = not bool(existing.data)
         result = (
-            sb.table("recovery_checkins")
+            get_supabase().table("recovery_checkins")
             .upsert(values, on_conflict="user_id,local_date").execute()
         )
     except Exception as exc:
@@ -92,20 +82,20 @@ async def save_today_recovery_checkin(
     if not result.data:
         raise HTTPException(500, "Your recovery check-in was not saved.")
 
-    reward = None
-    if is_first_checkin:
-        reward = award_points_best_effort(
-            current_user["user_id"],
-            f"recovery-checkin:{local_date}",
-            "recovery_checkin",
-            10,
-            {"local_date": local_date},
-        )
+    # The ledger's unique event key makes this award exact-once even
+    # when the athlete edits today's existing check-in or retries the request.
+    reward = award_points_best_effort(
+        current_user["user_id"],
+        f"recovery-checkin:{local_date}",
+        "recovery_checkin",
+        10,
+        {"local_date": local_date},
+    )
     return {
         "local_date": local_date,
         "check_in": result.data[0],
         "reward_event": (
             {"event_type": "recovery_checkin", "points": 10}
-            if reward and reward.get("awarded") else None
+            if reward.get("awarded") else None
         ),
     }
