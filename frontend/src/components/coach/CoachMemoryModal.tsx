@@ -1,7 +1,7 @@
 // Coach Memory — explicit, user-controlled memory centre.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Modal, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,6 +41,8 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
   const [savingPreference, setSavingPreference] = useState(false);
   const [memoryDraft, setMemoryDraft] = useState('');
   const [savingMemory, setSavingMemory] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [deletingMemoryId, setDeletingMemoryId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -118,25 +120,25 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
       setMemoryDraft('');
       setFactsError(null);
     } catch (err: any) {
-      Alert.alert('Could not save memory', describeApiError(err).message);
+      setFactsError('Could not save this fact: ' + describeApiError(err).message);
     } finally {
       setSavingMemory(false);
     }
   };
 
-  const confirmDeleteMemory = (fact: MemoryFact) => {
-    Alert.alert('Forget this memory?', 'The Coach will no longer use this saved fact in future conversations.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Forget',
-        style: 'destructive',
-        onPress: () => {
-          void memoryApi.delete(fact.id)
-            .then(() => setMemoryFacts((current) => current.filter((item) => item.id !== fact.id)))
-            .catch((err: any) => Alert.alert('Could not delete memory', describeApiError(err).message));
-        },
-      },
-    ]);
+  const forgetMemory = async (fact: MemoryFact) => {
+    if (deletingMemoryId) return;
+    setDeletingMemoryId(fact.id);
+    setFactsError(null);
+    try {
+      await memoryApi.delete(fact.id);
+      setMemoryFacts((current) => current.filter((item) => item.id !== fact.id));
+      setPendingDeleteId(null);
+    } catch (err: any) {
+      setFactsError('Could not forget this fact: ' + describeApiError(err).message);
+    } finally {
+      setDeletingMemoryId(null);
+    }
   };
 
   const memoryStatusLabel = savingPreference ? 'SAVING' : autoMemoryEnabled ? 'ON' : 'OFF';
@@ -264,10 +266,37 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
                       <Text style={styles.freeformText}>{fact.fact}</Text>
                       <Text style={styles.memoryCategory}>{cap(fact.category)}</Text>
                     </View>
-                    <PressableScale onPress={() => confirmDeleteMemory(fact)}
-                      accessibilityRole="button" accessibilityLabel="Forget saved memory" style={styles.forgetButton}>
-                      <Ionicons name="trash-outline" size={16} color={COLORS.recoveryLow} />
-                    </PressableScale>
+                    {pendingDeleteId === fact.id ? (
+                      <View style={styles.deleteConfirm}>
+                        <PressableScale
+                          onPress={() => setPendingDeleteId(null)}
+                          accessibilityRole="button"
+                          accessibilityLabel="Cancel forgetting this fact"
+                        >
+                          <Text style={styles.cancelDeleteText}>Keep</Text>
+                        </PressableScale>
+                        <PressableScale
+                          onPress={() => void forgetMemory(fact)}
+                          disabled={deletingMemoryId === fact.id}
+                          accessibilityRole="button"
+                          accessibilityLabel="Confirm forget saved memory"
+                        >
+                          <Text style={styles.confirmDeleteText}>
+                            {deletingMemoryId === fact.id ? 'Forgetting…' : 'Forget'}
+                          </Text>
+                        </PressableScale>
+                      </View>
+                    ) : (
+                      <PressableScale
+                        onPress={() => setPendingDeleteId(fact.id)}
+                        disabled={Boolean(deletingMemoryId)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Forget saved memory"
+                        style={styles.forgetButton}
+                      >
+                        <Ionicons name="trash-outline" size={16} color={COLORS.recoveryLow} />
+                      </PressableScale>
+                    )}
                   </View>
                 ))}
               </View>
@@ -341,4 +370,7 @@ const styles = StyleSheet.create({
   freeformText: { color: COLORS.text, fontFamily: FONTS.medium, fontSize: 12, lineHeight: 18 },
   memoryCategory: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7 },
   forgetButton: { width: 34, height: 34, borderRadius: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
+  deleteConfirm: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
+  cancelDeleteText: { color: COLORS.textMuted, fontFamily: FONTS.semibold, fontSize: 10 },
+  confirmDeleteText: { color: COLORS.recoveryLow, fontFamily: FONTS.bold, fontSize: 10 },
 });
