@@ -69,6 +69,7 @@ class WorkoutGraphState(TypedDict):
     fitness_knowledge: List[dict]
     agent_tool_context: List[dict]
     agent_activity: Optional[dict]
+    memory_retrieval: Optional[dict]
 
 
 def _load_nutrition_today(user_id: str, timezone_name: str | None = None) -> dict:
