@@ -46,6 +46,13 @@
       ],
       "expo-font",
       [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "VYRN uses your microphone to transcribe your Coach messages.",
+          "speechRecognitionPermission": "VYRN uses speech recognition to turn your speech into editable text."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/icon.png",
