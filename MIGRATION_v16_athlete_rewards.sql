@@ -10,7 +10,7 @@ create table if not exists public.athlete_points_ledger (
     user_id uuid not null references public.profiles(id) on delete cascade,
     event_key text not null check (char_length(btrim(event_key)) between 1 and 240),
     event_type text not null check (
-        event_type in ('training_day', 'recovery_checkin', 'protein_target', 'hydration_target', 'personal_record')
+        event_type in ('training_day', 'recovery_checkin', 'protein_target', 'hydration_target')
     ),
     points integer not null check (points between 1 and 500),
     metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata) = 'object'),
