@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
+  Platform,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -39,7 +40,7 @@ export default function Reveal({
       delay: Math.max(0, delay),
       duration,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     });
     animation.start();
     return () => animation.stop();
