@@ -90,7 +90,8 @@ A story is done only when:
 - [x] Complete the source-level route-to-screen and endpoint map in `docs/product/SCREEN_DATA_MAP.md`.
 - [x] Publish screen contracts and the acceptance matrix; reconcile the known README memory architecture mismatch.
 - [ ] Capture and inspect actual Android/iOS screenshots for the visual QA baseline (requires a real app runtime / device session).
-- [ ] Begin Sprint 1 implementation after visual baseline capture.
+- [x] Start Sprint 1 with shared Button action-state and accessibility hardening ([commit](https://github.com/mohitagg07/Fitness-Ai/commit/7a1f66e2153279f229f00506b55fa627aede2312)).
+- [ ] Continue cross-screen visual alignment after the real-device baseline is available.
 
 ## Product documentation
 
