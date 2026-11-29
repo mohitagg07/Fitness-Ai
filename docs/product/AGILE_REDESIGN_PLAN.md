@@ -273,3 +273,57 @@ A story is done only when:
 - Do not claim simulator/device validation when only source and CI were checked.
 - Do not add dependencies without a compatibility and maintenance reason.
 - After each sprint, report completed stories, CI result, remaining risks and the next sprint goal.
+
+## 11. Sprint 1 execution log — 29 November 2026
+
+**Status: In progress.** The first independent feature vertical slice is implemented and CI-validated. The sprint is not complete: the shared design-system work and NativeWind compatibility spike remain open.
+
+### Completed: Nutrition vertical slice
+
+Changes committed directly to main:
+
+- \`c17936b\` — product plan and Agile delivery baseline.
+- \`bed4c17\`, \`0082ae4\` — remove fabricated macro-target fallbacks and scope the legacy Nutrition fetch to Nutrition data.
+- \`26a2891\`, \`1e3b5d3\`, \`5d85a25\` — add \`NutritionScreen\`, stabilize its focus refresh, and route the Nutrition tab to the independent screen.
+- \`89fcf2c\`, \`2686ecb\`, \`f86f95d\` — aggregate meal logs by \`log_date\`, add explicit unavailable states and fix React Native percentage-width typing.
+- \`3b8521c\`, \`76a1ef8\` — count distinct protein log days (not meal rows) and anchor the seven-day window to the backend's returned date.
+- \`e806200\` — disclose when backend targets use estimated defaults rather than complete profile measurements.
+
+### Nutrition screen behavior now present
+
+- Dedicated React Native route and screen; the Nutrition tab no longer renders ProgressScreen.
+- Daily calories, consumed macros, targets and remaining values from the existing API.
+- Clear distinction between personalized profile targets and estimated starting targets.
+- Existing food database search, portion selection, server-calculated quick logging and user-reviewed AI food estimate flow retained.
+- Meal diary, hydration display, seven-calendar-day calorie history aggregated from actual meal-level log rows, and protein logging consistency (explicitly not target adherence).
+- Independent loading, API-error, retry and empty states; pull-to-refresh and Nutrition cache invalidation.
+- No new UI libraries or backend migration introduced in this slice.
+
+### Data model findings captured
+
+- \`GET /nutrition/history\` returns individual rows from \`nutrition_logs\`, not day-level rollups. Consumers must aggregate rows by \`log_date\` before charting days.
+- \`GET /nutrition/today\` returns a backend date and target-source/confidence metadata. Use the response date as the chart's time-window anchor and disclose estimated targets when profile measurements are missing.
+- Historical meal-log rows do not persist a per-day protein target. Do not claim historical protein-target adherence from those rows.
+
+### Validation
+
+Current head at this checkpoint: \`76a1ef89029dcdf045b011971e034f5194325ec9\`.
+
+GitHub Actions [run 46290228637](https://github.com/mohitagg07/Fitness-Ai/actions/runs/46290228637) completed successfully:
+- TypeScript check
+- Expo package compatibility
+- Expo Doctor
+- Android bundle
+- iOS bundle
+- Backend compile
+- Backend smoke tests
+
+**Not yet performed:** live authenticated end-to-end testing with a real user account, simulator/emulator visual walkthrough, physical-device touch/keyboard/haptics validation, accessibility audit, or screenshot comparison against the approved visual reference. CI bundle success is not a substitute for those checks.
+
+### Remaining Sprint 1 tasks
+
+1. Complete the NativeWind v4 compatibility spike against Expo SDK 54 and current Metro config; record an adopt / do-not-adopt decision. No NativeWind production setup has been merged yet.
+2. Normalize shared UI primitives and document the screen-state / interaction patterns, without forcing a wholesale StyleSheet rewrite.
+3. Finish independent Nutrition verification on real devices, including log/estimate/retry flows and the Coach/Home \`openLog\` hand-off.
+4. Review the legacy Nutrition branch inside ProgressScreen and decide whether to remove or redirect it after confirming there are no in-app deep-link dependencies.
+5. Reassess sprint scope during review before moving to Home.
