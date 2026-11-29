@@ -167,7 +167,7 @@ def test_weekly_summary_builder_uses_only_authenticated_workout_tool_rows():
     assert by_date["2026-11-27"]["status"] == "trained"
     assert by_date["2026-11-25"]["status"] == "rest"
     assert by_date["2026-11-24"]["status"] == "in_progress"
-    assert by_date["2026-11-23"]["status"] == "unlogged"
+    # 28 Nov is inside the seven-day window whether the test runner clock\n    # resolves to 29 Nov UTC or 30 Nov in Asia/Kolkata.\n    assert by_date["2026-11-28"]["status"] == "unlogged"
 
 
 def test_weekly_summary_builder_fails_closed_without_available_tool_data():

@@ -211,6 +211,7 @@ export function useCompleteSession() {
       queryClient.invalidateQueries({ queryKey: qk.dashboard.all });
       queryClient.invalidateQueries({ queryKey: qk.analytics.all });
       queryClient.invalidateQueries({ queryKey: qk.workout.all });
+      queryClient.invalidateQueries({ queryKey: qk.rewards.all });
     },
   });
 }

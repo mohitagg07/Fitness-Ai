@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, model_validator
 from core.security import get_current_user
 from db.supabase_client import get_supabase
 from services.timezone import local_today
+from services.rewards import award_points_best_effort
 
 router = APIRouter(tags=["Recovery"])
 
@@ -80,4 +81,21 @@ async def save_today_recovery_checkin(
         ) from exc
     if not result.data:
         raise HTTPException(500, "Your recovery check-in was not saved.")
-    return {"local_date": local_date, "check_in": result.data[0]}
+
+    # The ledger's unique event key makes this award exact-once even
+    # when the athlete edits today's existing check-in or retries the request.
+    reward = award_points_best_effort(
+        current_user["user_id"],
+        f"recovery-checkin:{local_date}",
+        "recovery_checkin",
+        10,
+        {"local_date": local_date},
+    )
+    return {
+        "local_date": local_date,
+        "check_in": result.data[0],
+        "reward_event": (
+            {"event_type": "recovery_checkin", "points": 10}
+            if reward.get("awarded") else None
+        ),
+    }

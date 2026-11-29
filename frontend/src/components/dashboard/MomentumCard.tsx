@@ -1,16 +1,8 @@
 // VYRN — Momentum
 //
-// Answers question 5: "Am I improving?" Real streak counters (from the
-// same dashboard summary), real weekly session count (GET
-// /progress/weekly-stats), and a real GitHub-style heatmap built from
-// actual completed sessions (GET /progress/heatmap) — never a randomly
-// generated grid.
-//
-// XP/Level is the one deliberately-labeled exception: there is no
-// backend XP system, so this is an explicit, disclosed client-side
-// gamification layer computed directly from the real workout streak
-// (streak * 15 XP, level = floor(xp / 500) + 1) — not a claim about
-// anything the backend tracked, and never presented as an AI metric.
+// Streaks and heatmap values come from saved backend history. The level and
+// point balance come only from the service-authoritative rewards endpoint;
+// this component never derives XP from a streak or guesses a balance.
 
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
@@ -34,15 +26,6 @@ interface Props {
   weeklySessions: number | null;
 }
 
-const XP_PER_STREAK_DAY = 15;
-const XP_PER_LEVEL = 500;
-// Streak milestones the app celebrates — mirrors the pattern the old
-// per-card achievement logic used (7 / 14 / 30 / 60 / 100 days).
-const MILESTONES = [7, 14, 30, 60, 100];
-function nextMilestone(streak: number) {
-  return MILESTONES.find((m) => m > streak) ?? MILESTONES[MILESTONES.length - 1];
-}
-
 function heatColor(cell: HeatCell) {
   if (cell.future) return 'transparent';
   if (!cell.has_session) return COLORS.cardElevated;
@@ -61,17 +44,13 @@ function MomentumCard({ workoutStreak, proteinStreak, weeklySessions }: Props) {
         const res = await analyticsApi.getHeatmap(4);
         if (!cancelled && res.data?.has_data) setHeatmap(res.data.weeks);
       } catch {
-        // Fails quiet — the streak/consistency stats above still render.
+        // The streak counters remain useful when the history endpoint is unavailable.
       }
     })();
     return () => { cancelled = true; };
   }, []);
 
-  const xp = workoutStreak * XP_PER_STREAK_DAY;
-  const level = Math.floor(xp / XP_PER_LEVEL) + 1;
-  const xpIntoLevel = xp % XP_PER_LEVEL;
-  const milestone = nextMilestone(workoutStreak);
-  const weeklyPct = weeklySessions !== null ? Math.min(100, (weeklySessions / 7) * 100) : 0;
+  const milestone = [7, 14, 30, 60, 100].find((day) => day > workoutStreak) ?? null;
 
   return (
     <View style={styles.card}>
@@ -85,33 +64,22 @@ function MomentumCard({ workoutStreak, proteinStreak, weeklySessions }: Props) {
 
       <View style={styles.milestoneBlock}>
         <View style={styles.milestoneRow}>
-          <Text variant="caption" color={COLORS.textMuted}>NEXT MILESTONE</Text>
-          <Text variant="caption" weight="bold" numeric color={COLORS.text}>{workoutStreak}/{milestone} days</Text>
+          <Text variant="caption" color={COLORS.textMuted}>NEXT WORKOUT STREAK MARK</Text>
+          <Text variant="caption" weight="bold" numeric color={COLORS.text}>{milestone ? `${workoutStreak}/${milestone} days` : `${workoutStreak} days · 100-day mark reached`}</Text>
         </View>
-        <ProgressBar progress={(workoutStreak / milestone) * 100} color={COLORS.gold} />
+        <ProgressBar progress={milestone ? Math.min(100, (workoutStreak / milestone) * 100) : 100} color={COLORS.gold} />
       </View>
 
       {weeklySessions !== null && (
-        <View style={styles.milestoneBlock}>
-          <View style={styles.milestoneRow}>
-            <Text variant="caption" color={COLORS.textMuted}>WEEKLY CONSISTENCY</Text>
-            <Text variant="caption" weight="bold" numeric color={COLORS.text}>{weeklySessions}/7</Text>
-          </View>
-          <ProgressBar progress={weeklyPct} color={COLORS.primaryGreen} />
+        <View style={styles.milestoneRow}>
+          <Text variant="caption" color={COLORS.textMuted}>SESSIONS COMPLETED THIS WEEK</Text>
+          <Text variant="caption" weight="bold" numeric color={COLORS.text}>{weeklySessions}</Text>
         </View>
       )}
 
-      <View style={styles.milestoneBlock}>
-        <View style={styles.milestoneRow}>
-          <Text variant="caption" color={COLORS.textMuted}>LEVEL {level}</Text>
-          <Text variant="caption" weight="bold" numeric color={COLORS.text}>{xpIntoLevel}/{XP_PER_LEVEL} XP</Text>
-        </View>
-        <ProgressBar progress={(xpIntoLevel / XP_PER_LEVEL) * 100} color={COLORS.recoveryBlue} />
-      </View>
-
       {heatmap && (
         <View style={styles.heatmapBlock}>
-          <Text variant="caption" color={COLORS.textMuted} style={{ marginBottom: SPACING.sm }}>LAST 4 WEEKS</Text>
+          <Text variant="caption" color={COLORS.textMuted} style={{ marginBottom: SPACING.sm }}>LAST 4 WEEKS · WORKING-SET ACTIVITY</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={styles.heatmapGrid}>
               {heatmap.map((week, wi) => (

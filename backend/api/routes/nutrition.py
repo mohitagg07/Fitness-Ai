@@ -22,6 +22,7 @@ from core.security import get_current_user
 from db.supabase_client import get_supabase, get_full_user_context, upsert_agent_state
 from services.nutrition import calculate_macros, is_training_day_for_user
 from agents.nutrition_agent import run_nutrition_agent
+from services.rewards import award_daily_nutrition_targets
 import logging
 
 logger = logging.getLogger(__name__)
@@ -416,6 +417,12 @@ async def log_nutrition(
     except Exception as e:
         logger.warning(f"Could not update protein_streak for {user_id}: {e}")
 
+    try:
+        logged_date = date.fromisoformat(str(data["log_date"]))
+        await asyncio.to_thread(award_daily_nutrition_targets, user_id, logged_date)
+    except Exception as e:
+        logger.warning(f"Could not evaluate nutrition rewards for {user_id}: {e}")
+
     return res.data[0]
 
 
@@ -487,6 +494,10 @@ async def quick_log_from_search(
             await asyncio.to_thread(_update_protein_streak, user_id, profile, agent_state)
         except Exception as e:
             logger.warning(f"protein_streak update failed: {e}")
+        try:
+            await asyncio.to_thread(award_daily_nutrition_targets, user_id, date.fromisoformat(str(data["log_date"])))
+        except Exception as e:
+            logger.warning(f"Could not evaluate nutrition rewards for {user_id}: {e}")
 
         return {
             "logged": res.data[0],
@@ -564,6 +575,10 @@ async def quick_log_from_search(
         await asyncio.to_thread(_update_protein_streak, user_id, profile, agent_state)
     except Exception as e:
         logger.warning(f"protein_streak update failed: {e}")
+    try:
+        await asyncio.to_thread(award_daily_nutrition_targets, user_id, date.fromisoformat(str(data["log_date"])))
+    except Exception as e:
+        logger.warning(f"Could not evaluate nutrition rewards for {user_id}: {e}")
 
     return {
         "logged": res.data[0],

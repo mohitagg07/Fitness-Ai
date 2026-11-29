@@ -1,127 +1,106 @@
-// VYRN — Achievements
+// VYRN — verified achievement summary
 //
-// Built entirely from the real workout_streak the dashboard already
-// pulls from GET /api/dashboard/summary — no invented numbers. XP and
-// the milestone ladder are the same disclosed client-side gamification
-// layer MomentumCard uses (streak * 15 XP, milestones every 7/14/30/60/
-// 100 days), not a claim about anything the backend tracked.
-//
-// Renders nothing below a 1-day streak — an "achievement" card for a
-// streak of zero would just be noise on a fresh account.
+// Achievement progress is sourced from /api/rewards/summary. The optional
+// workoutStreak prop is retained for older call sites, but never used to
+// invent unlocks, points or levels on the client.
 
-import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, Easing, Platform } from 'react-native';
+import React from 'react';
+import { View, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+
 import { COLORS, alpha } from '../../theme/colors';
 import { SPACING, RADIUS } from '../../theme/spacing';
 import Text from '../ui/Text';
 import SectionLabel from '../ui/SectionLabel';
 import ProgressBar from '../ui/ProgressBar';
+import PressableScale from '../ui/PressableScale';
+import { useRewardsSummary } from '../../hooks/useRewardsQueries';
 
-const MILESTONES = [
-  { days: 7, title: 'Iron Discipline', xp: 100 },
-  { days: 14, title: 'Unbreakable', xp: 250 },
-  { days: 30, title: 'Forged in Fire', xp: 500 },
-  { days: 60, title: 'Relentless', xp: 1000 },
-  { days: 100, title: 'Legendary', xp: 2000 },
-];
+export default function AchievementCard({ workoutStreak: _workoutStreak }: { workoutStreak?: number }) {
+  const { data } = useRewardsSummary();
+  void _workoutStreak;
+  if (!data) return null;
 
-function currentAndNext(streak: number) {
-  let current: typeof MILESTONES[number] | null = null;
-  let next = MILESTONES[0];
-  for (const m of MILESTONES) {
-    if (streak >= m.days) { current = m; } else { next = m; break; }
-  }
-  if (current && streak >= MILESTONES[MILESTONES.length - 1].days) next = current;
-  return { current, next };
-}
-
-function AchievementCard({ workoutStreak }: { workoutStreak: number }) {
-  const sparkle = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(sparkle, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }),
-        Animated.timing(sparkle, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }),
-      ])
-    ).start();
-  }, []);
-
-  if (workoutStreak < 1) return null;
-
-  const { current, next } = currentAndNext(workoutStreak);
-  const prevThreshold = current?.days ?? 0;
-  const pct = ((workoutStreak - prevThreshold) / Math.max(1, next.days - prevThreshold)) * 100;
-  const unlockedBadges = MILESTONES.filter((m) => workoutStreak >= m.days);
-  const sparkleOpacity = sparkle.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] });
+  const unlocked = data.achievements.filter((item) => item.unlocked).length;
+  const next = data.achievements.find((item) => !item.unlocked);
+  const featured = data.achievements.filter((item) => item.unlocked).slice(-3);
 
   return (
-    <View style={styles.card}>
-      <SectionLabel label="ACHIEVEMENTS" icon="trophy" color={COLORS.gold} />
+    <PressableScale
+      style={styles.card}
+      onPress={() => router.push('/(tabs)/rewards' as any)}
+      accessibilityRole="button"
+      accessibilityLabel={`Achievements. ${unlocked} of ${data.achievements.length} unlocked. Open rewards.`}
+    >
+      <View style={styles.heading}>
+        <SectionLabel label="ACHIEVEMENTS" icon="trophy" color={COLORS.gold} />
+        <Text variant="caption" color={COLORS.textMuted}>{unlocked}/{data.achievements.length} unlocked</Text>
+      </View>
 
-      {current ? (
-        <View style={styles.currentRow}>
-          <Animated.View style={[styles.badgeWrap, { opacity: sparkleOpacity }]}>
-            <Ionicons name="trophy" size={22} color={COLORS.gold} />
-          </Animated.View>
-          <View style={{ flex: 1 }}>
-            <Text variant="cardTitle" color={COLORS.gold}>{current.title}</Text>
-            <Text variant="caption" color={COLORS.textSecondary}>{current.days} Day Workout Streak</Text>
+      {next ? (
+        <View style={styles.nextBlock}>
+          <View style={styles.nextTop}>
+            <View style={styles.iconWrap}>
+              <Ionicons name={next.icon as keyof typeof Ionicons.glyphMap} size={18} color={COLORS.primaryGreen} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text variant="cardTitle" color={COLORS.text}>{next.title}</Text>
+              <Text variant="caption" color={COLORS.textSecondary}>{next.description}</Text>
+            </View>
           </View>
-          <Text variant="body" weight="bold" numeric color={COLORS.gold}>+{current.xp} XP</Text>
+          <View style={styles.progressRow}>
+            <Text variant="caption" color={COLORS.textMuted}>VERIFIED PROGRESS</Text>
+            <Text variant="caption" weight="bold" numeric color={COLORS.text}>{next.current}/{next.target}</Text>
+          </View>
+          <ProgressBar progress={next.progress_pct} color={COLORS.primaryGreen} />
         </View>
       ) : (
-        <Text variant="body" color={COLORS.textSecondary} numberOfLines={1} style={{ marginBottom: SPACING.sm }}>
-          You're {next.days - workoutStreak} days from your first achievement.
-        </Text>
+        <Text variant="body" color={COLORS.textSecondary}>Every published achievement is unlocked. Keep building healthy habits.</Text>
       )}
 
-      <View style={styles.progressRow}>
-        <Text variant="caption" color={COLORS.textMuted}>NEXT · {next.title}</Text>
-        <Text variant="caption" weight="bold" numeric color={COLORS.text}>{workoutStreak}/{next.days}</Text>
-      </View>
-      <ProgressBar progress={pct} color={COLORS.gold} />
-
-      {unlockedBadges.length > 0 && (
+      {featured.length > 0 ? (
         <View style={styles.badgeRow}>
-          {unlockedBadges.map((b) => (
-            <View key={b.days} style={styles.miniBadge}>
-              <Ionicons name="star" size={14} color={COLORS.gold} />
+          {featured.map((item) => (
+            <View key={item.id} style={styles.miniBadge}>
+              <Ionicons name={item.icon as keyof typeof Ionicons.glyphMap} size={14} color={COLORS.gold} />
             </View>
           ))}
-          <Text
-            variant="caption" color={COLORS.textMuted}
-            onPress={() => router.push('/(tabs)/profile')}
-            style={styles.tapToView}
-          >
-            {unlockedBadges.length} unlocked · Tap to view all
+          <Text variant="caption" color={COLORS.textMuted} style={{ marginLeft: 'auto' }}>
+            View all milestones
           </Text>
+          <Ionicons name="arrow-forward" size={13} color={COLORS.textMuted} />
         </View>
-      )}
-    </View>
+      ) : null}
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: SPACING.lg, marginBottom: SPACING.md,
-    backgroundColor: '#14100A', borderRadius: RADIUS.card,
-    borderWidth: 1, borderColor: alpha(COLORS.gold, 0.25), padding: SPACING.xl,
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.md,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: alpha(COLORS.gold, 0.22),
+    padding: SPACING.xl,
   },
-  currentRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.md },
-  badgeWrap: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: alpha(COLORS.gold, 0.14),
+  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  nextBlock: { marginTop: SPACING.md, gap: SPACING.sm },
+  nextTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  iconWrap: {
+    width: 42, height: 42, borderRadius: 13,
+    backgroundColor: alpha(COLORS.primaryGreen, 0.10),
     alignItems: 'center', justifyContent: 'center',
   },
-  progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
+  progressRow: { flexDirection: 'row', justifyContent: 'space-between' },
   badgeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.md },
   miniBadge: {
-    width: 26, height: 26, borderRadius: 13, backgroundColor: alpha(COLORS.gold, 0.12),
-    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: alpha(COLORS.gold, 0.3),
+    width: 27, height: 27, borderRadius: 9,
+    backgroundColor: alpha(COLORS.gold, 0.10),
+    borderWidth: 1, borderColor: alpha(COLORS.gold, 0.25),
+    alignItems: 'center', justifyContent: 'center',
   },
-  tapToView: { marginLeft: 'auto', fontSize: 11 },
 });
 
-export default React.memo(AchievementCard);

@@ -407,8 +407,9 @@ The database is created in Supabase. Run the SQL files below **in this exact ord
 14. `MIGRATION_v13_daily_recovery_checkins.sql` — adds dated, user-owned sleep, soreness and energy check-ins.
 15. `MIGRATION_v14_complete_training_journey.sql` — adds user-approved versioned workout plans, session lifecycle transitions and immutable workout-session prescriptions.
 16. `MIGRATION_v15_coach_memory_consent.sql` — adds the durable, default-off athlete preference for automatic Coach memory extraction.
+17. `MIGRATION_v16_athlete_rewards.sql` — adds a service-role-only, idempotent athlete points ledger and an atomically maintained reward balance.
 
-Migrations v6–v15 are additive. Existing user data is preserved; these migrations add columns, policies, constraints and functions rather than resetting tables. Some are idempotent, but stop and resolve any SQL error before proceeding. **Do not drop existing tables or reset a database containing real user data.** Apply v13, v14 and v15 after v12 and before deploying the Coach build that depends on the corresponding schema. In particular, the automatic-memory toggle cannot be saved successfully until v15 has been applied.
+Migrations v6–v16 are additive. Existing user data is preserved; these migrations add columns, policies, constraints, functions and reward tables rather than resetting existing tables. Some are idempotent, but stop and resolve any SQL error before proceeding. **Do not drop existing tables or reset a database containing real user data.** Apply v13, v14, v15 and v16 in sequence after v12 and before deploying the builds that depend on those schemas. The automatic-memory toggle requires v15. The verified Rewards screen requires v16 and the matching backend deployment. Reward points are issued only by the server for a saved planned workout (once per day), a first recovery check-in per local date, and recorded protein/water targets; PRs remain achievements but do not pay points. Duplicate events cannot mint points twice.
 
 The base schema includes:
 

@@ -26,6 +26,7 @@ from api.routes.simulate import router as simulate_router
 from api.routes.habits import router as habits_router
 from api.routes.recovery import router as recovery_router
 from api.routes.training_plans import router as training_plans_router
+from api.routes.rewards import router as rewards_router
 from core.config import get_settings, validate_runtime_security_settings
 from db.chroma_client import seed_guardrails
 
@@ -86,6 +87,7 @@ app.include_router(simulate_router, prefix="/api/simulate", tags=["Scenario Simu
 app.include_router(habits_router,   prefix="/api/habits",   tags=["Habit Intelligence"])
 app.include_router(recovery_router, prefix="/api/recovery", tags=["Recovery"])
 app.include_router(training_plans_router, prefix="/api/training-plans", tags=["Training Plans"])
+app.include_router(rewards_router, prefix="/api/rewards", tags=["Athlete Rewards"])
 
 
 @app.get("/")

@@ -22,6 +22,7 @@ from schemas.models import SetLog
 from core.security import get_current_user
 from db.supabase_client import get_supabase, upsert_agent_state, get_full_user_context
 from services.pr_validator import validate_logged_weight, find_new_personal_records
+from services.rewards import award_points_best_effort
 from typing import Optional, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -878,6 +879,29 @@ async def complete_session(
     except Exception:
         pass
 
+    # ── Award points only for a completed, saved-plan workout with
+    # persisted working sets. Extra/unplanned sessions and PR attempts do not
+    # increase points, so this system rewards adherence rather than volume.
+    reward_events = []
+    has_saved_plan = bool(session.get("planned_workout_snapshot"))
+    training_session_date = str(session.get("session_date") or date.today())
+    training_reward = (
+        award_points_best_effort(
+            user_id,
+            f"training-day:{training_session_date}",
+            "training_day",
+            40,
+            {"session_id": session_id, "planned_workout": True, "session_date": training_session_date},
+        )
+        if working_logs and has_saved_plan else {"awarded": False}
+    )
+    if training_reward.get("awarded"):
+        reward_events.append({
+            "event_type": "training_day",
+            "title": "Planned workout completed",
+            "points": 40,
+        })
+
     # ── Coach message: short, deterministic, grounded in this session's
     # own numbers — no LLM call on this path (latency-sensitive, and a
     # failed LLM call shouldn't ever block the completion summary). Mirrors
@@ -1085,6 +1109,8 @@ async def complete_session(
         "coach_message": coach_message,
         "workout_streak": workout_streak,
         "protein_streak": protein_streak,
+        "reward_events": reward_events,
+        "reward_points_earned": sum(int(item.get("points") or 0) for item in reward_events),
     }
 
     response_payload = {

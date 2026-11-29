@@ -33,7 +33,7 @@ const TABS: TabDef[] = [
 ];
 
 // Profile remains accessible from the Home avatar rather than using one of the five primary tab slots.
-const HIDDEN_TABS = ['profile', 'decisions', 'simulate', 'formanalysis', 'prs'];
+const HIDDEN_TABS = ['profile', 'decisions', 'simulate', 'formanalysis', 'prs', 'rewards'];
 
 function TabBarIcon({
   tab,
