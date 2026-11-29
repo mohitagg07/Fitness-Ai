@@ -118,24 +118,30 @@ function QuickAction({
   subtitle,
   accent,
   onPress,
+  wide = false,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle: string;
   accent: string;
   onPress: () => void;
+  wide?: boolean;
 }) {
   return (
-    <PressableScale style={styles.quickAction} onPress={onPress} accessibilityRole="button">
+    <PressableScale
+      style={[styles.quickAction, wide && styles.quickActionWide]}
+      onPress={onPress}
+      accessibilityRole="button"
+    >
       <View style={[styles.quickIcon, { backgroundColor: alpha(accent, 0.13) }]}>
         <Ionicons name={icon} size={20} color={accent} />
       </View>
-      <View style={styles.quickCopy}>
+      <View style={[styles.quickCopy, wide && styles.quickCopyWide]}>
         <Text style={styles.quickTitle} numberOfLines={1}>{title}</Text>
         <Text style={styles.quickSubtitle} numberOfLines={2}>{subtitle}</Text>
       </View>
-      <View style={styles.quickArrow}>
-        <Ionicons name="arrow-up-right" size={14} color={COLORS.textSecondary} />
+      <View style={[styles.quickArrow, wide && styles.quickArrowWide]}>
+        <Ionicons name="arrow-forward" size={15} color={COLORS.textSecondary} />
       </View>
     </PressableScale>
   );
@@ -359,10 +365,42 @@ export default function DashboardScreen() {
           />
         }
       >
+        <View style={styles.homeHeader}>
+          <View style={styles.homeBrand}>
+            <Logo size="sm" />
+            <Text style={styles.homeWordmark}>VYRN</Text>
+          </View>
+          <View style={styles.headerActions}>
+            <PressableScale
+              style={styles.notificationButton}
+              onPress={openNotifications}
+              accessibilityRole="button"
+              accessibilityLabel={unreadNotifications > 0 ? `Notifications, ${unreadNotifications} unread` : 'Notifications'}
+            >
+              <Ionicons name="notifications-outline" size={19} color={COLORS.text} />
+              {unreadNotifications > 0 ? <View style={styles.notificationUnreadDot} /> : null}
+            </PressableScale>
+            <ProfileAvatar size={38} onPress={() => router.push('/(tabs)/profile')} />
+          </View>
+        </View>
+
+        <View style={styles.homeGreeting}>
+          <Text style={styles.heroGreetingTitle}>{greeting},</Text>
+          <Text style={styles.heroGreetingName}>{firstName}</Text>
+          <View style={styles.heroGreetingMeta}>
+            <Ionicons name="calendar-outline" size={13} color={COLORS.textMuted} />
+            <Text style={styles.heroGreetingMetaText}>{dateLabel}</Text>
+            <View style={styles.heroGreetingSeparator} />
+            <Text style={styles.heroGreetingMetaText}>
+              {summary?.recovery?.action === 'rest' ? 'Recovery day' : workoutTitle || 'Training day'}
+            </Text>
+          </View>
+        </View>
+
         <View
-          style={[styles.heroCard, { minHeight: responsive.width < 360 ? 432 : 448 }]}
+          style={styles.heroCard}
           accessible
-          accessibilityLabel="Athlete training with weights in a strength gym"
+          accessibilityLabel="Today's training focus and recommended next action"
         >
           <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
             <Animated.Image
@@ -372,72 +410,41 @@ export default function DashboardScreen() {
                 StyleSheet.absoluteFillObject,
                 styles.heroImage,
                 { transform: [
-                  { scale: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [1.025, 1.075] }) },
-                  { translateX: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [-2, 3] }) },
+                  { scale: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [1.015, 1.055] }) },
+                  { translateX: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [-1, 2] }) },
                 ] },
               ]}
             />
           </View>
           <LinearGradient
-            colors={['rgba(5,9,13,0.48)', 'rgba(5,9,13,0.16)', 'rgba(5,9,13,0.84)']}
-            locations={[0, 0.48, 1]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+            colors={['rgba(5,9,13,0.94)', 'rgba(5,9,13,0.78)', 'rgba(5,9,13,0.18)']}
+            locations={[0, 0.62, 1]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
             style={StyleSheet.absoluteFillObject}
           />
-          <View style={[styles.heroContent, { minHeight: responsive.width < 360 ? 432 : 448, padding: responsive.width < 360 ? 16 : 19 }]}>
-            <View style={styles.topline}>
-              <Logo size="lg" />
-              <View style={styles.headerActions}>
-                <PressableScale
-                  style={styles.notificationButton}
-                  onPress={openNotifications}
-                  accessibilityRole="button"
-                  accessibilityLabel={unreadNotifications > 0 ? `Notifications, ${unreadNotifications} unread` : 'Notifications'}
-                >
-                  <Ionicons name="notifications-outline" size={20} color={COLORS.text} />
-                  {unreadNotifications > 0 ? <View style={styles.notificationUnreadDot} /> : null}
-                </PressableScale>
-                <ProfileAvatar size={44} onPress={() => router.push('/(tabs)/profile')} />
-              </View>
-            </View>
-
-            <View style={styles.heroGreeting}>
-              <Text style={styles.heroGreetingTitle}>{greeting},</Text>
-              <Text style={styles.heroGreetingName}>{firstName}</Text>
-              <View style={styles.heroGreetingMeta}>
-                <Ionicons name="calendar-outline" size={13} color={COLORS.textSecondary} />
-                <Text style={styles.heroGreetingMetaText}>{dateLabel}</Text>
-                <View style={styles.heroGreetingSeparator} />
-                <Text style={styles.heroGreetingMetaText}>
-                  {summary?.recovery?.action === 'rest' ? 'Recovery day' : workoutTitle || 'Training day'}
-                </Text>
-              </View>
-            </View>
-
+          <View style={styles.heroContent}>
             <View style={styles.heroTopline}>
               <View style={styles.heroEyebrow}>
                 <View style={styles.heroLiveDot} />
                 <Text style={styles.heroEyebrowText}>TODAY'S FOCUS</Text>
               </View>
-              <View style={styles.heroStatus}>
-                <Text style={styles.heroStatusText}>
-                  {summary?.recovery?.action === 'pain_review'
-                    ? 'PAIN REVIEW'
-                    : summary?.recovery?.action === 'check_in'
-                      ? 'CHECK-IN'
-                      : score === null ? 'BASELINE' : score >= 67 ? 'READY' : score >= 34 ? 'MEASURED' : 'RECOVER'}
-                </Text>
-              </View>
+              <Text style={styles.heroStatusText}>
+                {summary?.recovery?.action === 'pain_review'
+                  ? 'PAIN REVIEW'
+                  : summary?.recovery?.action === 'check_in'
+                    ? 'CHECK-IN'
+                    : score === null ? 'BASELINE' : score >= 67 ? 'READY' : score >= 34 ? 'MEASURED' : 'RECOVER'}
+              </Text>
             </View>
 
             <View style={styles.heroCopy}>
               <Text style={styles.heroKicker}>YOUR TRAINING, TODAY</Text>
-              <Text style={styles.heroTitle}>
+              <Text style={styles.heroTitle} numberOfLines={2}>
                 {summary?.recovery?.action === 'pain_review'
                   ? 'Review before you train.'
                   : summary?.recovery?.action === 'rest'
-                    ? 'Make room to recover.'
+                    ? 'Rest & recover.'
                     : workoutTitle || 'Build your next session.'}
               </Text>
               <Text style={styles.heroDescription} numberOfLines={2}>
@@ -448,9 +455,9 @@ export default function DashboardScreen() {
               </Text>
               {summary?.workout_today?.rescheduled ? (
                 <View style={styles.heroScheduleNotice}>
-                  <Ionicons name="calendar-outline" size={13} color="#FFFFFF" />
-                  <Text style={styles.heroScheduleNoticeText}>
-                    A schedule adjustment is suggested. Your approved plan stays unchanged until you approve it.
+                  <Ionicons name="calendar-outline" size={12} color={COLORS.recoveryMed} />
+                  <Text style={styles.heroScheduleNoticeText} numberOfLines={1}>
+                    Schedule change suggested · approval required
                   </Text>
                 </View>
               ) : null}
@@ -459,7 +466,7 @@ export default function DashboardScreen() {
             <View style={styles.heroFooter}>
               <View style={styles.heroMetaRow}>
                 <View style={styles.heroMeta}>
-                  <Ionicons name="time-outline" size={16} color={COLORS.primaryGreen} />
+                  <Ionicons name="time-outline" size={15} color={COLORS.primaryGreen} />
                   <View style={styles.heroMetaCopy}>
                     <Text style={styles.heroMetaLabel}>TRAINING WINDOW</Text>
                     <Text style={styles.heroMetaValue} numberOfLines={1}>
@@ -469,10 +476,12 @@ export default function DashboardScreen() {
                 </View>
                 <View style={styles.heroMetaDivider} />
                 <View style={styles.heroMeta}>
-                  <Ionicons name="pulse-outline" size={16} color={scoreColor} />
+                  <Ionicons name="pulse-outline" size={15} color={scoreColor} />
                   <View style={styles.heroMetaCopy}>
                     <Text style={styles.heroMetaLabel}>READINESS</Text>
-                    <Text style={styles.heroMetaValue}>{score === null ? 'Not enough data' : `${Math.round(score)} / 100`}</Text>
+                    <Text style={styles.heroMetaValue} numberOfLines={1}>
+                      {score === null ? 'Not enough data' : `${Math.round(score)} / 100`}
+                    </Text>
                   </View>
                 </View>
               </View>
@@ -487,7 +496,7 @@ export default function DashboardScreen() {
                   );
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Review today's training in Train"
+                accessibilityLabel="Review today's training"
               >
                 <Text style={styles.heroButtonText}>
                   {summary?.recovery?.action === 'pain_review'
@@ -496,7 +505,7 @@ export default function DashboardScreen() {
                       ? 'Open recovery guidance'
                       : workoutType ? 'Review session in Train' : 'Open Train'}
                 </Text>
-                <Ionicons name="arrow-forward" size={17} color={COLORS.background} />
+                <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
               </PressableScale>
             </View>
           </View>
@@ -599,7 +608,7 @@ export default function DashboardScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Open Train"
               >
-                <Ionicons name="arrow-up-right-box" size={16} color={COLORS.textSecondary} />
+                <Ionicons name="arrow-forward" size={16} color={COLORS.textSecondary} />
               </PressableScale>
             </View>
             <View style={styles.lastSessionStats}>
@@ -685,6 +694,7 @@ export default function DashboardScreen() {
             title="Check-in"
             subtitle="Log recovery"
             accent={COLORS.recoveryHigh}
+            wide
             onPress={() => setRecoveryCheckInVisible(true)}
           />
         </View>
@@ -702,7 +712,7 @@ export default function DashboardScreen() {
             <Text style={styles.coachLabel}>Vern Coach</Text>
             <View style={styles.coachAction}>
               <Text style={styles.coachActionText}>OPEN</Text>
-              <Ionicons name="arrow-up-right" size={15} color={COLORS.primaryGreen} />
+              <Ionicons name="arrow-forward" size={15} color={COLORS.primaryGreen} />
             </View>
           </View>
           <Text style={styles.coachMessage} numberOfLines={3}>
@@ -821,16 +831,18 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   scroll: { flex: 1 },
   content: { width: '100%', alignSelf: 'center', gap: 0 },
-  topline: {
+  homeHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
-    minHeight: 44,
+    minHeight: 40,
+    marginBottom: 15,
   },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  homeBrand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  homeWordmark: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 17, letterSpacing: 1.6 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   notificationButton: {
-    width: 40, height: 40, borderRadius: 14,
+    width: 38, height: 38, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: COLORS.cardElevated,
     borderWidth: 1, borderColor: COLORS.border,
@@ -840,17 +852,17 @@ const styles = StyleSheet.create({
     borderRadius: 4, backgroundColor: COLORS.actionGradientStart,
     borderWidth: 1, borderColor: COLORS.background,
   },
-  heroGreeting: { marginBottom: 17, gap: 1, maxWidth: '76%' },
+  homeGreeting: { marginBottom: 15, gap: 0 },
   heroGreetingTitle: {
     color: COLORS.text, fontFamily: FONTS.numericSemibold,
-    fontSize: 23, lineHeight: 28, letterSpacing: -0.55,
+    fontSize: 20, lineHeight: 25, letterSpacing: -0.4,
   },
   heroGreetingName: {
     color: COLORS.actionGradientStart, fontFamily: FONTS.numericBold,
-    fontSize: 30, lineHeight: 35, letterSpacing: -0.7,
+    fontSize: 27, lineHeight: 32, letterSpacing: -0.55,
   },
-  heroGreetingMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7 },
-  heroGreetingMetaText: { color: 'rgba(244,246,242,0.88)', fontFamily: FONTS.medium, fontSize: 10, lineHeight: 15 },
+  heroGreetingMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5 },
+  heroGreetingMetaText: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 14 },
   heroGreetingSeparator: { width: 3, height: 3, borderRadius: 2, backgroundColor: COLORS.actionGradientEnd, marginHorizontal: 2 },
   pageHeading: { marginBottom: 17, gap: 5 },
   brandName: {
@@ -870,42 +882,40 @@ const styles = StyleSheet.create({
   greeting: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 },
   greetingSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
   heroCard: {
-    minHeight: 448,
-    borderRadius: 25,
+    minHeight: 270,
+    borderRadius: 19,
     overflow: 'hidden',
     backgroundColor: '#101922',
-    marginBottom: 22,
-    justifyContent: 'flex-end',
+    marginBottom: 21,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  heroImage: { borderRadius: 25 },
-  heroContent: { flex: 1, justifyContent: 'space-between', minHeight: 448 },
-  heroTopline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 4 },
+  heroImage: { borderRadius: 19 },
+  heroContent: { flex: 1, justifyContent: 'space-between', minHeight: 270, padding: 16 },
+  heroTopline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 18 },
+  heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   heroLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
-  heroEyebrowText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 10, letterSpacing: 1.15 },
-  heroStatus: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 4 },
-  heroStatusText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 9, letterSpacing: 0.8 },
-  heroCopy: { marginTop: 10, padding: 0, backgroundColor: 'transparent' },
-  heroKicker: { fontFamily: FONTS.bold, color: COLORS.primaryGreen, fontSize: 11, letterSpacing: 1.55, marginBottom: 8 },
-  heroTitle: { fontFamily: FONTS.numericBold, color: '#FFFFFF', fontSize: 30, lineHeight: 35, letterSpacing: -0.75, marginBottom: 7, maxWidth: '96%' },
-  heroDescription: { fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.94)', fontSize: 13, lineHeight: 19, maxWidth: 340 },
-  heroScheduleNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 9, marginTop: 11, borderRadius: 10, backgroundColor: '#16201F' },
-  heroScheduleNoticeText: { flex: 1, color: 'rgba(255,255,255,0.88)', fontFamily: FONTS.regular, fontSize: 9, lineHeight: 14 },
-  heroFooter: { gap: 10, paddingTop: 15 },
-  heroMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  heroEyebrowText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 9, letterSpacing: 1.05 },
+  heroStatusText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 8, letterSpacing: 0.75 },
+  heroCopy: { marginTop: 7, padding: 0, backgroundColor: 'transparent', maxWidth: '84%' },
+  heroKicker: { fontFamily: FONTS.bold, color: COLORS.primaryGreen, fontSize: 9, letterSpacing: 1.15, marginBottom: 5 },
+  heroTitle: { fontFamily: FONTS.numericBold, color: '#FFFFFF', fontSize: 25, lineHeight: 29, letterSpacing: -0.55, marginBottom: 5, maxWidth: '100%' },
+  heroDescription: { fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.94)', fontSize: 11, lineHeight: 16, maxWidth: 270 },
+  heroScheduleNotice: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  heroScheduleNoticeText: { flex: 1, color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 8, lineHeight: 12 },
+  heroFooter: { gap: 8, paddingTop: 6 },
+  heroMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   heroMeta: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   heroMetaCopy: { flex: 1, minWidth: 0 },
-  heroMetaLabel: { color: 'rgba(255,255,255,0.82)', fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7, marginBottom: 3 },
-  heroMetaValue: { color: '#FFFFFF', fontFamily: FONTS.numericSemibold, fontSize: 13, lineHeight: 17 },
-  heroMetaDivider: { width: 1, height: 28, backgroundColor: 'rgba(255,255,255,0.24)' },
+  heroMetaLabel: { color: 'rgba(255,255,255,0.76)', fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.55, marginBottom: 2 },
+  heroMetaValue: { color: '#FFFFFF', fontFamily: FONTS.numericSemibold, fontSize: 11, lineHeight: 14 },
+  heroMetaDivider: { width: 1, height: 25, backgroundColor: 'rgba(255,255,255,0.24)' },
   heroButton: {
-    minHeight: 49, borderRadius: 14, paddingHorizontal: 15,
+    minHeight: 43, borderRadius: 12, paddingHorizontal: 13,
     backgroundColor: COLORS.primaryGreen, overflow: 'hidden',
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
-  heroButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 12, letterSpacing: 0.1 },
+  heroButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.05 },
   notificationBackdrop: {
     flex: 1, justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.62)',
@@ -1082,13 +1092,16 @@ const styles = StyleSheet.create({
   coachAction: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   coachActionText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7 },
   coachMessage: { color: COLORS.text, fontFamily: FONTS.medium, fontSize: 13, lineHeight: 20 },
-  quickActions: { flexDirection: 'row', gap: 8, marginBottom: 22 },
-  quickAction: { flex: 1, minWidth: 0, minHeight: 104, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, padding: 10, justifyContent: 'space-between', gap: 8 },
-  quickIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  quickCopy: { flex: 1, minWidth: 0, gap: 3 },
-  quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
-  quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 13 },
-  quickArrow: { position: 'absolute', right: 10, top: 10, width: 24, height: 24, borderRadius: 8, backgroundColor: COLORS.cardElevated, alignItems: 'center', justifyContent: 'center' },
+  quickActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 22 },
+  quickAction: { width: '48.5%', minHeight: 104, position: 'relative', borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, padding: 13, justifyContent: 'flex-start', gap: 9 },
+  quickIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  quickCopy: { flex: 1, minWidth: 0, gap: 3, paddingTop: 1 },
+  quickCopyWide: { paddingTop: 0 },
+  quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 13 },
+  quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
+  quickArrow: { position: 'absolute', right: 12, top: 12, width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
+  quickActionWide: { width: '100%', minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', padding: 13, gap: 12 },
+  quickArrowWide: { position: 'relative', right: 0, top: 0, marginLeft: 'auto' },
   errorScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background, paddingHorizontal: 28 },
   errorIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
   errorTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, textAlign: 'center', marginBottom: 8 },
