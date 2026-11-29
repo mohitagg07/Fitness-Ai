@@ -54,7 +54,7 @@ function MacroRow({ definition, actual, target }: {
 }) {
   const ratio = target === null ? null : Math.max(0, Math.min(1, actual / target));
   return (
-    <View style={styles.macroRow}>
+    <View className="gap-2 py-2 border-b border-vyrn-border">
       <View style={styles.macroHeading}>
         <View style={[styles.macroDot, { backgroundColor: definition.color }]} />
         <Text style={styles.macroName}>{definition.label}</Text>
@@ -81,7 +81,7 @@ function MacroRow({ definition, actual, target }: {
 
 function SectionHeading({ title, detail }: { title: string; detail?: string }) {
   return (
-    <View style={styles.sectionHeading}>
+    <View className="flex-row items-baseline justify-between gap-2">
       <Text style={styles.sectionTitle}>{title}</Text>
       {detail ? <Text style={styles.sectionDetail}>{detail}</Text> : null}
     </View>
@@ -271,7 +271,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
   const proteinLoggedDays = dailyHistory.filter((day) => day.protein_g > 0).length;
 
   return (
-    <View style={styles.container}>
+    <View className="flex-1 bg-vyrn-graphite">
       <AmbientGlow variant="workout" />
       <NutritionSearchModal
         visible={foodModalVisible}
@@ -279,7 +279,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
         onLogged={onFoodLogged}
       />
 
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+      <View className="flex-row items-center justify-between" style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <View style={styles.headerBrand}>
           <Logo size="sm" />
           <Text style={styles.headerEyebrow}>FUEL & RECOVERY</Text>
@@ -324,7 +324,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
         ) : (
           <>
             <View style={styles.intakeHero}>
-              <View style={styles.heroTopline}>
+              <View className="flex-row items-center justify-between">
                 <Text style={styles.heroLabel}>CALORIES LOGGED TODAY</Text>
                 <View style={styles.heroStatus}>
                   <View style={styles.liveDot} />
@@ -446,15 +446,11 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
   scroll: { flex: 1, minHeight: 0 },
   content: { paddingHorizontal: 20, paddingTop: 20, gap: 22, width: '100%', maxWidth: 760, alignSelf: 'center' },
   header: {
     paddingHorizontal: 20,
     paddingBottom: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     backgroundColor: COLORS.background,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
@@ -472,7 +468,6 @@ const styles = StyleSheet.create({
   unavailableState: { minHeight: 240, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24, backgroundColor: COLORS.card, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border },
   loadingText: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 12 },
   intakeHero: { backgroundColor: COLORS.card, padding: 20, borderRadius: 22, borderWidth: 1, borderColor: COLORS.cardBorder, gap: 10 },
-  heroTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heroLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.4 },
   heroStatus: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
@@ -489,11 +484,9 @@ const styles = StyleSheet.create({
   heroProgressFill: { height: '100%', borderRadius: 2, backgroundColor: COLORS.primaryGreen },
   actionRow: { marginTop: -8 },
   section: { gap: 12 },
-  sectionHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   sectionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 24 },
   sectionDetail: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 10, textAlign: 'right' },
   surface: { backgroundColor: COLORS.card, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border, padding: 16 },
-  macroRow: { gap: 8, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   macroHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   macroDot: { width: 7, height: 7, borderRadius: 4 },
   macroName: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, flex: 1 },
