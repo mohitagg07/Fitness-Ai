@@ -13,7 +13,7 @@
  * as ConfettiBurst/CountUpNumber (RN's own Animated API only).
  */
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, Modal, Animated, Easing, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { COLORS, alpha } from '../../theme/colors';
@@ -49,15 +49,15 @@ function MilestoneCelebration({ visible, data, onClose }: Props) {
       return undefined;
     }
     scaleIn.setValue(0.85);
-    Animated.spring(scaleIn, { toValue: 1, useNativeDriver: true, friction: 6, tension: 65 }).start();
+    Animated.spring(scaleIn, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 6, tension: 65 }).start();
 
     // Slow ambient glow pulse behind the streak number — keeps the card
     // feeling alive without being distracting.
     glowPulse.setValue(0);
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(glowPulse, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(glowPulse, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(glowPulse, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(glowPulse, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== 'web' }),
       ])
     );
     loop.start();
