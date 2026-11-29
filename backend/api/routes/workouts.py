@@ -879,48 +879,27 @@ async def complete_session(
     except Exception:
         pass
 
-    # ── Award points only after the workout and any PRs have been persisted.
-    # The training-day key intentionally limits workout points to one per
-    # server calendar day, so multiple sessions cannot encourage overtraining.
+    # ── Award points only for a completed, saved-plan workout with
+    # persisted working sets. Extra/unplanned sessions and PR attempts do not
+    # increase points, so this system rewards adherence rather than volume.
     reward_events = []
+    has_saved_plan = bool(session.get("planned_workout_snapshot"))
     training_reward = (
         award_points_best_effort(
             user_id,
             f"training-day:{date.today().isoformat()}",
             "training_day",
             40,
-            {"session_id": session_id},
+            {"session_id": session_id, "planned_workout": True},
         )
-        if working_logs else {"awarded": False}
+        if working_logs and has_saved_plan else {"awarded": False}
     )
     if training_reward.get("awarded"):
         reward_events.append({
             "event_type": "training_day",
-            "title": "Training day completed",
+            "title": "Planned workout completed",
             "points": 40,
         })
-
-    # A PR is rewarded only after the existing PR upsert succeeded above.
-    for index, pr in enumerate(new_prs):
-        pr_reward = award_points_best_effort(
-            user_id,
-            f"personal-record:{session_id}:{index}:{pr.get('reps')}",
-            "personal_record",
-            25,
-            {
-                "session_id": session_id,
-                "exercise_name": pr.get("exercise_name"),
-                "weight_kg": pr.get("weight_kg"),
-                "reps": pr.get("reps"),
-            },
-        )
-        if pr_reward.get("awarded"):
-            reward_events.append({
-                "event_type": "personal_record",
-                "title": "Personal record saved",
-                "exercise_name": pr.get("exercise_name"),
-                "points": 25,
-            })
 
     # ── Coach message: short, deterministic, grounded in this session's
     # own numbers — no LLM call on this path (latency-sensitive, and a
