@@ -86,8 +86,11 @@ A story is done only when:
 - [x] Confirmed training lifecycle and set-logging infrastructure exists and must be preserved.
 - [x] Corrected the documented Coach memory storage / consent description.
 - [x] Created the Agile epic and Sprint 0–6 issue backlog.
-- [ ] Complete the full route-to-endpoint inventory and visual QA baseline.
-- [ ] Begin Sprint 1 implementation after the contracts and first target screenshots are reviewed.
+- [x] Added the screen-to-data / endpoint inventory.
+- [x] Complete the source-level route-to-screen and endpoint map in `docs/product/SCREEN_DATA_MAP.md`.
+- [x] Publish screen contracts and the acceptance matrix; reconcile the known README memory architecture mismatch.
+- [ ] Capture and inspect actual Android/iOS screenshots for the visual QA baseline (requires a real app runtime / device session).
+- [ ] Begin Sprint 1 implementation after visual baseline capture.
 
 ## Backlog
 
