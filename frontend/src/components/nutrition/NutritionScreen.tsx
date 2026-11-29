@@ -72,7 +72,7 @@ function MacroRow({ definition, actual, target }: {
         accessibilityValue={target === null ? undefined : { min: 0, max: target, now: Math.min(actual, target) }}
       >
         {ratio !== null && (
-          <View style={[styles.macroFill, { width: (ratio * 100) + '%', backgroundColor: definition.color }]} />
+          <View style={[styles.macroFill, { width: ((ratio * 100) + '%') as any, backgroundColor: definition.color }]} />
         )}
       </View>
     </View>
@@ -173,7 +173,7 @@ function IntakeHistory({ days }: { days: ReturnType<typeof aggregateNutritionLog
                 <View
                   style={[
                     styles.historyBar,
-                    { height, backgroundColor: target === null ? COLORS.primaryBlue : meetsTarget ? COLORS.primaryGreen : COLORS.primaryBlue },
+                    { height, backgroundColor: COLORS.primaryBlue },
                   ]}
                 />
               </View>
@@ -308,6 +308,13 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
             <ActivityIndicator size="small" color={COLORS.primaryGreen} />
             <Text style={styles.loadingText}>Loading your nutrition...</Text>
           </View>
+        ) : !todayData ? (
+          <View style={styles.unavailableState}>
+            <Ionicons name="cloud-offline-outline" size={24} color={COLORS.textMuted} />
+            <Text style={styles.emptyTitle}>Today's intake is unavailable</Text>
+            <Text style={styles.emptyText}>We couldn't load the daily summary. Retry to fetch your actual logged meals and targets.</Text>
+            <Button label="Retry" onPress={onRefresh} variant="secondary" size="md" />
+          </View>
         ) : (
           <>
             <View style={styles.intakeHero}>
@@ -441,6 +448,7 @@ const styles = StyleSheet.create({
   errorText: { color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 11, lineHeight: 16, flex: 1 },
   retryText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 11 },
   loadingState: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  unavailableState: { minHeight: 240, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24, backgroundColor: COLORS.card, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border },
   loadingText: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 12 },
   intakeHero: { backgroundColor: COLORS.card, padding: 20, borderRadius: 22, borderWidth: 1, borderColor: COLORS.cardBorder, gap: 10 },
   heroTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
