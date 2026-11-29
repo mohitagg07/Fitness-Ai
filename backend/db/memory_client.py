@@ -201,9 +201,13 @@ def recall_many(user_id: str, query_texts: list[str], n_results: int = 8) -> lis
             overlap = len(tokens & fact_tokens)
             category_overlap = len(tokens & category_tokens)
             score = overlap / max(1.0, len(tokens) ** 0.5)
-            score += category_overlap * 0.35
-            # Previous user turns are context, not the primary request.
-            score *= 1.0 if query_index == 0 else 0.72
+            # A direct current-topic/category match should beat an older,
+            # more verbose but tangential turn (e.g. "food?" after a workout
+            # scheduling discussion).
+            score += category_overlap * 1.0
+            # Previous user turns add continuity, but should not outweigh
+            # the current request when it has a meaningful topic token.
+            score *= 1.0 if query_index == 0 else 0.30
             best_score = max(best_score, score)
         ranked.append((best_score, index, row["fact"]))
 
