@@ -31,8 +31,8 @@ export default function AuthScreen() {
 
   useEffect(() => {
     Animated.parallel([
-      Animated.timing(fade, { toValue: 1, duration: 420, useNativeDriver: true }),
-      Animated.spring(rise, { toValue: 0, friction: 8, tension: 60, useNativeDriver: true }),
+      Animated.timing(fade, { toValue: 1, duration: 420, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.spring(rise, { toValue: 0, friction: 8, tension: 60, useNativeDriver: Platform.OS !== 'web' }),
     ]).start();
   }, []);
 
@@ -133,8 +133,8 @@ export default function AuthScreen() {
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFillObject}
       />
-      <View pointerEvents="none" style={styles.orbitTop} />
-      <View pointerEvents="none" style={styles.orbitBottom} />
+      <View style={[styles.orbitTop, { pointerEvents: 'none' }]} />
+      <View style={[styles.orbitBottom, { pointerEvents: 'none' }]} />
       <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
         <Animated.View style={{ opacity: fade, transform: [{ translateY: rise }] }}>
 
@@ -287,8 +287,7 @@ const styles = StyleSheet.create({
   btn: {
     backgroundColor: COLORS.primaryGreen, borderRadius: 16,
     minHeight: 54, paddingHorizontal: 17, alignItems: 'center', justifyContent: 'center', marginTop: 8,
-    shadowColor: COLORS.recoveryHigh, shadowOpacity: 0.35, shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 }, elevation: 5,
+
   },
   btnDisabled: { opacity: 0.6 },
   btnText: { color: COLORS.background, fontSize: 14, fontWeight: '700', letterSpacing: 0.2 },
