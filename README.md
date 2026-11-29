@@ -39,7 +39,7 @@ That's the only design principle this project was built around.
 
 | Feature | ChatGPT | Typical Fitness App | VYRN |
 |---|---|---|---|
-| Remembers your training across sessions | ❌ | ⚠️ Basic | ✅ ChromaDB long-term memory |
+| Remembers your training across sessions | ❌ | ⚠️ Basic | ✅ Supabase-backed Coach memory (automatic capture is opt-in) |
 | Proactive daily decisions (no prompt) | ❌ | ❌ | ✅ Mission pipeline on every open |
 | Pattern detection (plateaus, missed days) | ❌ | ⚠️ Simple streaks | ✅ Rule-based pattern engine |
 | Explains its reasoning with evidence | ❌ | ❌ | ✅ AI Decision Center |
@@ -105,9 +105,9 @@ Stored: 23 personal facts
 Last updated: today
 ```
 
-Memory is extracted automatically after every coach chat — no tagging, no manual input. The next conversation picks up exactly where the last one left off, even weeks later.
+Coach memory is stored as user-scoped records in Supabase (`ai_conversations`, reserved session `__vyrn_memory__`); it is not stored in the ChromaDB vector collection. Athletes can save facts manually and delete individual facts. Automatic extraction is **off by default** and runs only after the athlete explicitly enables it in their profile. Current automatic capture uses conservative pattern rules over the athlete's own first-person message; it does not run an LLM summarizer over every conversation.
 
-**Memory categories:** `food_preference` · `schedule_pattern` · `injury` · `training_preference` · `general`
+Recall fetches the athlete's saved facts and ranks them with local token/category overlap plus recency fallback. This is deterministic lexical retrieval, not semantic/vector search. Memory categories include `food_preference`, `schedule_pattern`, `injury`, `training_preference` and `general`.
 
 ---
 
@@ -155,9 +155,10 @@ Memory is extracted automatically after every coach chat — no tagging, no manu
             │              │
 ┌───────────▼──┐  ┌────────▼───────────────────────────────┐
 │  Supabase    │  │  ChromaDB (local vector store)          │
-│  PostgreSQL  │  │  ├── vyrn_guardrails  (safety rules)    │
-│  + Auth      │  │  └── vyrn_user_memory (per-user facts)  │
-│  + RLS       │  └────────────────────────────────────────┘
+│  PostgreSQL  │  │  └── vyrn_guardrails (safety rules)     │
+│  + Auth      │  └────────────────────────────────────────┘
+│  + RLS       │
+│  + Coach memory (user-scoped records)                     │
 └──────────────┘           │
                   ┌────────▼───────┐
                   │   Groq API     │
@@ -195,7 +196,7 @@ Memory is extracted automatically after every coach chat — no tagging, no manu
 | **Mobile** | React Native + Expo Router | Cross-platform app with file-based routing |
 | **Backend** | FastAPI (async, `0.115.6`) | REST API, async agent orchestration |
 | **Database** | Supabase (PostgreSQL + Auth + RLS) | User data, workouts, nutrition logs |
-| **Vector DB** | ChromaDB | Biomechanical safety guardrails + long-term user memory |
+| **Safety knowledge retrieval** | ChromaDB | Biomechanical / fitness guardrails; personal Coach memory is stored separately in Supabase |
 | **AI Agent** | LangGraph | State-machine orchestration of multi-step coach pipeline |
 | **LLM** | Groq (`openai/gpt-oss-120b`) | Fast inference, structured JSON output |
 | **State** | Custom Zustand-like store | Global client state (token, session, chat history) |
@@ -225,7 +226,7 @@ VYRN-main/
 │   ├── db/
 │   │   ├── supabase_client.py        All DB operations. get_full_user_context() is the key function.
 │   │   ├── chroma_client.py          Guardrails vector store. Self-heals dimension mismatches.
-│   │   ├── memory_client.py          User long-term memory store. Separate ChromaDB collection.
+│   │   ├── memory_client.py          User-scoped Coach memory records in Supabase; lexical recall and consent controls.
 │   │   └── local_embeddings.py       256-dim hash embedding function (no model download needed)
 │   │
 │   ├── agents/
