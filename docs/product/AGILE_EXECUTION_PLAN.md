@@ -92,6 +92,12 @@ A story is done only when:
 - [ ] Capture and inspect actual Android/iOS screenshots for the visual QA baseline (requires a real app runtime / device session).
 - [ ] Begin Sprint 1 implementation after visual baseline capture.
 
+## Product documentation
+
+- [Product blueprint](VYRN_PRODUCT_BLUEPRINT.md)
+- [Screen acceptance matrix](SCREEN_ACCEPTANCE_MATRIX.md)
+- [Screen-to-data / API map](SCREEN_DATA_MAP.md)
+
 ## Backlog
 
 - Epic: [#33](https://github.com/mohitagg07/Fitness-Ai/issues/33)
