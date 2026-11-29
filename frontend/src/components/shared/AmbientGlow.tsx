@@ -76,7 +76,7 @@ export default function AmbientGlow({ variant, recoveryScore0to100 }: Props) {
   const color = colorFor(variant, recoveryScore0to100);
 
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wrap]}>
+    <Animated.View style={[StyleSheet.absoluteFill, styles.wrap, { pointerEvents: 'none' }]}>
       <Animated.View style={[styles.primaryBloom, animatedStyle]}>
         <LinearGradient
           colors={[alpha(color, variant === 'coach' ? 0.38 : 0.35), alpha(color, 0)]}
