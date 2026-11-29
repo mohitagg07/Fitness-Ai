@@ -5,6 +5,7 @@ import {
   type PressableProps,
   type StyleProp,
   type ViewStyle,
+  Platform,
 } from 'react-native';
 import { MOTION } from '../../theme/motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
