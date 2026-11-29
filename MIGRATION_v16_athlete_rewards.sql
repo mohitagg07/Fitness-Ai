@@ -53,7 +53,7 @@ returns table (awarded boolean, total_points bigint, cap_reached boolean)
 language plpgsql
 security definer
 set search_path = public
-as $
+as $vyrn_reward$
 declare
     v_inserted_id uuid;
     v_total bigint;
@@ -136,7 +136,7 @@ begin
 
     return query select true, v_total, false;
 end;
-$;
+$vyrn_reward$;
 
 revoke all on function public.award_athlete_points(uuid, text, text, integer, jsonb, date)
     from public, anon, authenticated;
