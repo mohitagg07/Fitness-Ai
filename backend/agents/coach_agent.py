@@ -383,15 +383,73 @@ def retrieve_fitness_knowledge_node(state: WorkoutGraphState) -> WorkoutGraphSta
 
 # ─── Node 3.5: Recall Long-Term Memory ───────────────────────────────────────
 def recall_memory_node(state: WorkoutGraphState) -> WorkoutGraphState:
+    """Recall durable facts using the current request and its immediate context.
+
+    A short follow-up often depends on the previous user turn (for example,
+    "what about food?" after a question about a meal plan). Search each query
+    separately so older context does not dilute the latest request's ranking.
+    The store remains user-scoped and consent does not change here: manual
+    memories are always retrievable, while automatic extraction is separately
+    gated by the athlete's stored preference.
+    """
     if state.get("emergency"):
         state["long_term_memories"] = []
+        state["memory_retrieval"] = {"queries_used": 0, "facts_recalled": 0}
         return state
+
+    user_id = str(state.get("user_id") or "")
+    queries: list[str] = []
+    current = str(state.get("user_message") or "").strip()
+    if current:
+        queries.append(current[:600])
+
+    # Add up to two recent user turns, never assistant output. Keep this
+    # bounded to avoid increasing latency or flooding the prompt with history.
+    for turn in reversed(state.get("prior_messages") or []):
+        if len(queries) >= 3:
+            break
+        if not isinstance(turn, dict) or turn.get("role") != "user":
+            continue
+        content = str(turn.get("content") or "").strip()
+        if not content:
+            continue
+        normalised = " ".join(content.casefold().split())
+        if any(normalised == " ".join(query.casefold().split()) for query in queries):
+            continue
+        queries.append(content[:600])
+
+    memories: list[str] = []
+    seen: set[str] = set()
     try:
-        memories = recall(state["user_id"], state["user_message"], n_results=5)
-    except Exception as e:
-        logger.debug(f"recall_memory_node: failed: {e}")
+        for index, query in enumerate(queries):
+            # Give the current message the highest recall budget. Recent
+            # context only contributes additional facts not already selected.
+            candidates = recall(
+                user_id,
+                query,
+                n_results=6 if index == 0 else 3,
+            )
+            for fact in candidates:
+                clean = str(fact or "").strip()
+                key = " ".join(clean.casefold().split())
+                if not key or key in seen:
+                    continue
+                seen.add(key)
+                memories.append(clean)
+                if len(memories) >= 8:
+                    break
+            if len(memories) >= 8:
+                break
+    except Exception as exc:
+        logger.debug("recall_memory_node: failed (%s)", type(exc).__name__)
         memories = []
+
     state["long_term_memories"] = memories
+    state["memory_retrieval"] = {
+        "queries_used": len(queries),
+        "facts_recalled": len(memories),
+        "source": "saved_user_facts",
+    }
     return state
 
 
