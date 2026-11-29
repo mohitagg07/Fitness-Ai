@@ -1,3 +1,5 @@
+import '../global.css';
+
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -50,7 +52,6 @@ export default function RootLayout() {
           <Stack.Screen name="login" />
           <Stack.Screen name="register" />
           <Stack.Screen name="auth/callback" />
-          <Stack.Screen name="onboarding" />
           <Stack.Screen name="(tabs)" />
         </Stack>
       </ErrorBoundary>

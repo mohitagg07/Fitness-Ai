@@ -1,10 +1,12 @@
 module.exports = function (api) {
   api.cache(true);
   return {
-    presets: ['babel-preset-expo'],
-    // No need to list the Reanimated/Worklets plugin manually — babel-preset-expo
-    // detects react-native-worklets (Reanimated v4's new runtime dependency) and
-    // wires up the correct transform automatically.
+    presets: [
+      ['babel-preset-expo', { jsxImportSource: 'nativewind' }],
+      'nativewind/babel',
+    ],
+    // babel-preset-expo detects the Reanimated 4 / Worklets transform.
+    // Keep production-only console stripping as before.
     env: {
       production: {
         plugins: ['transform-remove-console'],
