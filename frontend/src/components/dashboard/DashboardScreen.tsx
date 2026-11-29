@@ -672,7 +672,7 @@ export default function DashboardScreen() {
         </View>
         <View style={styles.quickActions}>
           <QuickAction
-            icon="barbell-outline"
+            icon={summary?.recovery?.action === 'rest' ? 'pulse-outline' : 'barbell-outline'}
             title={summary?.recovery?.action === 'rest' ? 'Recovery' : 'Train'}
             subtitle={summary?.recovery?.action === 'rest' ? 'View today’s guidance' : 'Open your session'}
             accent={COLORS.primaryGreen}
