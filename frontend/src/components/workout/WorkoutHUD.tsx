@@ -1280,6 +1280,7 @@ function WorkoutHUD() {
         athlete_name: user?.full_name || profile?.full_name || null,
         session_title: sessionName,
         muscle_groups: savedMuscles.length ? savedMuscles : plannedMuscles,
+        reward_points_earned: Number(summary?.reward_points_earned) || 0,
       });
       setStreakData(computeMilestone(summary));
       setSummaryVisible(true);
