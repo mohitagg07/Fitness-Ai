@@ -9,7 +9,7 @@
 //   chat          → ChatBubble   (plain text + optional tips)
 // The LLM returns structured JSON; the frontend picks the card.
 
-import React, { Suspense, useState, useRef, useEffect, useCallback } from 'react';
+import React, { Suspense, useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   View, Text, TextInput, Linking,
   StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator,
@@ -45,19 +45,60 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 // Semantic color per topic (🟡 workout, 🔵 AI/logging, 🟢 recovery,
 // 🟣 coach/health) instead of every icon defaulting to green — green
 // should mean "recovery is good," not "this is a button."
+type StarterKey =
+  | 'workout'
+  | 'time'
+  | 'strength'
+  | 'fat_loss'
+  | 'technique'
+  | 'nutrition'
+  | 'hydration'
+  | 'recovery'
+  | 'pain'
+  | 'progress'
+  | 'consistency';
+
 const SUGGESTIONS = [
-  { icon: 'barbell-outline', title: "Build today's workout", description: 'Use my goal, schedule, equipment and training history.', prompt: "What's my workout today?", color: COLORS.gold },
-  { icon: 'time-outline', title: 'Fit training into my day', description: 'Adjust a session to my available time and equipment.', prompt: 'I only have 30 minutes today. Build a focused workout for me.', color: COLORS.strain },
-  { icon: 'body-outline', title: 'Muscle gain & strength', description: 'Understand weekly training volume and progression.', prompt: 'Help me build muscle and improve strength. What should I focus on?', color: COLORS.recoveryHigh },
-  { icon: 'walk-outline', title: 'Fat loss & activity', description: 'Plan sustainable training and activity habits.', prompt: 'Help me improve body composition using my actual progress data.', color: COLORS.coachPurple },
-  { icon: 'fitness-outline', title: 'Exercise technique', description: 'Get cues for a specific movement or sticking point.', prompt: 'Help me understand the technique for my next exercise.', color: COLORS.strainGlow },
-  { icon: 'nutrition-outline', title: 'Nutrition & protein', description: 'Use my logged meals and dietary preferences.', prompt: 'Review my protein and nutrition progress today.', color: COLORS.protein },
-  { icon: 'water-outline', title: 'Hydration habits', description: 'Review water logging and build practical check-ins.', prompt: 'Help me build a hydration routine that fits my day.', color: COLORS.water },
-  { icon: 'moon-outline', title: 'Sleep & recovery', description: 'Review sleep, fatigue and recovery signals.', prompt: 'How can I improve my sleep and recovery routine?', color: COLORS.recoveryMed },
-  { icon: 'shield-checkmark-outline', title: 'Pain & safe training', description: 'Understand what to pause and when to seek assessment.', prompt: 'I have discomfort during training. Help me understand what information matters and what I should stop doing.', color: COLORS.recoveryLow },
-  { icon: 'trending-up-outline', title: 'Progress & plateaus', description: 'Compare real logged sessions and spot trends.', prompt: 'Review my recent progress and help me understand whether I am plateauing.', color: COLORS.gold },
-  { icon: 'calendar-outline', title: 'Consistency & habits', description: 'Use my schedule and patterns to make a realistic plan.', prompt: 'Help me build a realistic weekly fitness routine around my schedule.', color: COLORS.primaryGreen },
-];
+  { key: 'workout', icon: 'barbell-outline', title: "Build today's workout", description: 'Use my goal, schedule, equipment and training history.', prompt: "What's my workout today?", color: COLORS.gold },
+  { key: 'time', icon: 'time-outline', title: 'Fit training into my day', description: 'Adjust a session to my available time and equipment.', prompt: 'I only have 30 minutes today. Build a focused workout for me.', color: COLORS.strain },
+  { key: 'strength', icon: 'body-outline', title: 'Muscle gain & strength', description: 'Understand weekly training volume and progression.', prompt: 'Help me build muscle and improve strength. What should I focus on?', color: COLORS.recoveryHigh },
+  { key: 'fat_loss', icon: 'walk-outline', title: 'Fat loss & activity', description: 'Plan sustainable training and activity habits.', prompt: 'Help me improve body composition using my actual progress data.', color: COLORS.coachPurple },
+  { key: 'technique', icon: 'fitness-outline', title: 'Exercise technique', description: 'Get cues for a specific movement or sticking point.', prompt: 'Help me understand the technique for my next exercise.', color: COLORS.strainGlow },
+  { key: 'nutrition', icon: 'nutrition-outline', title: 'Nutrition & protein', description: 'Use my logged meals and dietary preferences.', prompt: 'Review my protein and nutrition progress today.', color: COLORS.protein },
+  { key: 'hydration', icon: 'water-outline', title: 'Hydration habits', description: 'Review water logging and build practical check-ins.', prompt: 'Help me build a hydration routine that fits my day.', color: COLORS.water },
+  { key: 'recovery', icon: 'moon-outline', title: 'Sleep & recovery', description: 'Review sleep, fatigue and recovery signals.', prompt: 'How can I improve my sleep and recovery routine?', color: COLORS.recoveryMed },
+  { key: 'pain', icon: 'shield-checkmark-outline', title: 'Pain & safe training', description: 'Understand what to pause and when to seek assessment.', prompt: 'I have discomfort during training. Help me understand what information matters and what I should stop doing.', color: COLORS.recoveryLow },
+  { key: 'progress', icon: 'trending-up-outline', title: 'Progress & plateaus', description: 'Compare real logged sessions and spot trends.', prompt: 'Review my recent progress and help me understand whether I am plateauing.', color: COLORS.gold },
+  { key: 'consistency', icon: 'calendar-outline', title: 'Consistency & habits', description: 'Use my schedule and patterns to make a realistic plan.', prompt: 'Help me build a realistic weekly fitness routine around my schedule.', color: COLORS.primaryGreen },
+] as const;
+
+function selectStarterSuggestions(missionSummary: any, profile: any, activeSession: any) {
+  const recoveryAction = String(missionSummary?.recovery?.action || '').toLowerCase();
+  const workoutType = String(missionSummary?.workout_today?.type || '').toLowerCase();
+  const goal = String(profile?.goal || '').toLowerCase();
+  const goalKey: StarterKey = /cut|fat|weight.?loss|lose.?weight/.test(goal) ? 'fat_loss' : 'strength';
+
+  let order: StarterKey[];
+  if (recoveryAction === 'pain_review') {
+    order = ['pain', 'recovery', 'technique', 'workout', 'nutrition', 'consistency'];
+  } else if (activeSession) {
+    order = ['technique', 'workout', 'recovery', 'nutrition', 'progress', 'hydration'];
+  } else if (recoveryAction === 'rest' || workoutType === 'rest') {
+    order = ['recovery', 'hydration', 'nutrition', 'consistency', 'progress', 'workout'];
+  } else if (workoutType) {
+    order = ['workout', 'technique', 'time', goalKey, 'nutrition', 'progress'];
+  } else {
+    order = ['workout', 'time', 'consistency', goalKey, 'nutrition', 'technique'];
+  }
+
+  const byKey = new Map<StarterKey, (typeof SUGGESTIONS)[number]>(
+    SUGGESTIONS.map((suggestion) => [suggestion.key, suggestion])
+  );
+  return order
+    .map((key) => byKey.get(key))
+    .filter((suggestion): suggestion is (typeof SUGGESTIONS)[number] => Boolean(suggestion))
+    .slice(0, 6);
+}
 
 // ─── Exercise thumbnail visual ─────────────────────────────────────────────
 // The coach has no licensed exercise photography to show, and reproducing
@@ -996,6 +1037,10 @@ export default function CoachScreen() {
   // populates the cache for both, and the other reads it instantly with
   // no request at all when still fresh (staleTime: 60s).
   const { data: missionSummary } = useMissionSummary();
+  const starterSuggestions = useMemo(
+    () => selectStarterSuggestions(missionSummary, profile, activeSession),
+    [missionSummary, profile, activeSession]
+  );
   useEffect(() => {
     if (!missionSummary) return;
     setBrief({
@@ -1417,13 +1462,13 @@ export default function CoachScreen() {
               <Text style={S.suggestionsHeadingLabel}>QUICK START</Text>
               <Text style={S.suggestionsSubheading}>Useful starting points</Text>
             </View>
-            <View style={S.suggestionsCount}><Text style={S.suggestionsCountText}>6 STARTERS</Text></View>
+            <View style={S.suggestionsCount}><Text style={S.suggestionsCountText}>{starterSuggestions.length} STARTERS</Text></View>
           </View>
           <View style={S.suggestions}>
-            {SUGGESTIONS.slice(0, 6).map((suggestion, index) => {
-              const accent = index % 2 === 0 ? COLORS.primaryGreen : COLORS.primaryBlue;
+            {starterSuggestions.map((suggestion, index) => {
+              const accent = suggestion.color;
               return (
-                <Reveal key={`suggestion-${index}`} delay={index * 24} distance={7} style={S.suggestionReveal}>
+                <Reveal key={suggestion.key} delay={index * 24} distance={7} style={S.suggestionReveal}>
                   <PressableScale
                     style={S.suggestion}
                     onPress={() => sendMessage(suggestion.prompt)}
