@@ -345,6 +345,22 @@ function PrevSetGhost({ log }: { log: SetLog | null }) {
 }
 
 // ─── Main HUD ────────────────────────────────────────────────────────────────
+function formatPlanPrepareError(error: any): string {
+  const detail = error?.response?.data?.detail;
+  if (error?.response?.status === 409 && typeof detail === 'string') {
+    if (/active plan changed while this proposal was being prepared/i.test(detail)) {
+      return 'Your training plan changed at the same time as this proposal. Refresh Train and prepare the session again.';
+    }
+    if (/active training plan has no valid approved version/i.test(detail)) {
+      return 'Your current training plan is missing a valid approved version. Open Coach and ask for a fresh plan proposal before starting this session.';
+    }
+  }
+  if (Array.isArray(detail)) {
+    return detail.map((item: any) => item?.msg || item?.message).filter(Boolean).join('\n');
+  }
+  return typeof detail === 'string' ? detail : error?.message || 'The workout plan could not be saved. Please try again.';
+}
+
 function WorkoutHUD() {
   const responsive = useResponsiveLayout();
   const { data: missionSummary } = useMissionSummary();
@@ -741,7 +757,23 @@ function WorkoutHUD() {
       },
     };
 
-    const created = await trainingPlanApi.createDraft(draftPayload);
+    let created: any;
+    try {
+      created = await trainingPlanApi.createDraft(draftPayload);
+    } catch (draftError: any) {
+      const detail = draftError?.response?.data?.detail;
+      const stalePlanConflict = draftError?.response?.status === 409
+        && typeof detail === 'string'
+        && /active plan changed while this proposal was being prepared/i.test(detail);
+
+      // The API's compare-and-swap can reject a proposal if another request
+      // approves a newer plan between the active-plan read and the save.
+      // Refresh the authoritative version and retry once; never retry other
+      // 409s or silently overwrite a newer program.
+      if (!stalePlanConflict) throw draftError;
+      await trainingPlanApi.getActive();
+      created = await trainingPlanApi.createDraft(draftPayload);
+    }
     const planId = String(created.data?.plan?.id || '');
     const versionId = String(created.data?.version?.id || '');
     if (!planId || !versionId) throw new Error('The server did not return a saved draft version.');
@@ -790,7 +822,7 @@ function WorkoutHUD() {
         setPendingCoachWorkout(null);
         Alert.alert(
           'Could not prepare workout',
-          error?.response?.data?.detail || error?.message || 'The coach plan could not be saved. Please try again.',
+          formatPlanPrepareError(error),
         );
       })
       .finally(() => setIsBuildingPlan(false));
@@ -818,10 +850,7 @@ function WorkoutHUD() {
       }
       await prepareCoachWorkoutDraft(decision);
     } catch (error: any) {
-      const detail = error?.response?.data?.detail;
-      const message = Array.isArray(detail)
-        ? detail.map((item: any) => item?.msg || item?.message).filter(Boolean).join('\n')
-        : typeof detail === 'string' ? detail : error?.message;
+      const message = formatPlanPrepareError(error);
       Alert.alert(
         'Could not prepare workout',
         message || 'Could not save the workout draft. Check your connection and try again.',
@@ -897,10 +926,7 @@ function WorkoutHUD() {
       setPlanPreviewVisible(false);
       setDraftPlan(null);
     } catch (error: any) {
-      const detail = error?.response?.data?.detail;
-      const message = Array.isArray(detail)
-        ? detail.map((item: any) => item?.msg || item?.message).filter(Boolean).join('\n')
-        : typeof detail === 'string' ? detail : error?.message;
+      const message = formatPlanPrepareError(error);
       Alert.alert('Could not start workout', message || 'Your approved plan is saved. Check your connection and retry; the same session request will be reused.');
     } finally {
       setIsApprovingPlan(false);
