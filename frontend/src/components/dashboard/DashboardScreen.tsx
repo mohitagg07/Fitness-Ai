@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '../../store';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
-import { useMissionSummary, useRefreshDashboard } from '../../hooks/useDashboardQueries';
+import { useMissionSummary, useRefreshDashboard, useWeeklyStats } from '../../hooks/useDashboardQueries';
 import { describeApiError, notificationsApi, recoveryApi } from '../../utils/api';
 import { COLORS, alpha, recoveryColor } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
@@ -27,6 +27,8 @@ import PressableScale from '../ui/PressableScale';
 import RecoveryCheckInModal, { RecoveryCheckInValues } from './RecoveryCheckInModal';
 import ProgramEvolutionCard from './ProgramEvolutionCard';
 import RewardsSummaryCard from '../rewards/RewardsSummaryCard';
+import ConsistencyScoreCard from './ConsistencyScoreCard';
+import MomentumCard from './MomentumCard';
 import Reveal from '../shared/Reveal';
 import { resolveFocusVisual } from './focusVisuals';
 
@@ -87,6 +89,8 @@ interface DashboardSummary {
     protein_remaining_g?: number;
     water_remaining_ml?: number;
   };
+  workout_streak?: number;
+  protein_streak?: number;
   motivation_message?: string;
   proactive_brief?: {
     coach_message?: string;
@@ -157,6 +161,9 @@ export default function DashboardScreen() {
     isRefetching: boolean;
   };
   const refreshDashboard = useRefreshDashboard();
+  const { data: weeklyStats } = useWeeklyStats() as {
+    data?: { sessions_completed?: number };
+  };
   const [recoveryCheckInVisible, setRecoveryCheckInVisible] = useState(false);
   const [savingRecoveryCheckIn, setSavingRecoveryCheckIn] = useState(false);
   const [existingRecoveryCheckIn, setExistingRecoveryCheckIn] = useState<RecoveryCheckInValues | null>(null);
@@ -695,6 +702,16 @@ export default function DashboardScreen() {
         </View>
 
         <RewardsSummaryCard />
+        <ConsistencyScoreCard />
+        {summary ? (
+          <MomentumCard
+            workoutStreak={Number(summary.workout_streak) || 0}
+            proteinStreak={Number(summary.protein_streak) || 0}
+            weeklySessions={typeof weeklyStats?.sessions_completed === 'number'
+              ? weeklyStats.sessions_completed
+              : null}
+          />
+        ) : null}
 
         <View style={styles.coachNote}>
           <View style={styles.coachNoteHeader}>
