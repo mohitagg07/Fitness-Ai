@@ -33,6 +33,7 @@ interface ButtonProps {
   iconPosition?: 'left' | 'right';
   disabled?: boolean;
   loading?: boolean;
+  accessibilityHint?: string;
   fullWidth?: boolean;
   accentColor?: string; // overrides the green fill/border for primary/secondary/ghost
   style?: StyleProp<ViewStyle>;
@@ -60,12 +61,14 @@ function Button({
   iconPosition = 'left',
   disabled,
   loading,
+  accessibilityHint,
   fullWidth,
   accentColor = COLORS.primaryGreen,
   style,
 }: ButtonProps) {
   const s = SIZE_MAP[size];
-  const isDisabled = disabled || loading;
+  // A control without an action must never look or announce as enabled.
+  const isDisabled = Boolean(disabled || loading || !onPress);
   const textColor =
     variant === 'primary' ? COLORS.background
     : variant === 'danger' ? COLORS.text
@@ -109,7 +112,8 @@ function Button({
         disabled={isDisabled}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled: isDisabled }}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
         style={[styles.base, shape, ELEVATION.glow(accentColor) as any, style]}
       >
         <LinearGradient
@@ -162,6 +166,10 @@ function Button({
     <PressableScale
       onPress={onPress}
       disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
       style={[styles.base, shape, { backgroundColor: alpha(accentColor, 0.09) }, style]}
     >
       {content}
