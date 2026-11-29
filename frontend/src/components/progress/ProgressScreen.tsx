@@ -468,7 +468,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
           </View>
           <Text style={styles.headerSub}>{isStandaloneNutrition ? 'Nutrition' : 'Progress'}</Text>
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 12) + 44 }}>
+        <ScrollView style={styles.flexFill} contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 12) + 44 }}>
           <SkeletonCard height={110} /><SkeletonCard height={80} /><SkeletonCard height={160} />
         </ScrollView>
       </View>
@@ -568,7 +568,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
               title="Body & strength"
               description="Weight history, training consistency and personal records."
               accent={COLORS.primaryGreen}
-              imageUri="https://images.unsplash.com/photo-1741156229623-da94e6d7977d?auto=format&fit=crop&w=1200&q=80"
+              imageUri="https://images.unsplash.com/photo-1639653817478-5f93a0e6b711?auto=format&fit=crop&w=1200&q=82"
               onPress={() => selectTab('body')}
               wide
             />
@@ -578,7 +578,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                 title="Recovery"
                 description="Readiness and muscle recovery."
                 accent={COLORS.strain}
-                imageUri="https://cdn.shopify.com/s/files/1/1274/4537/articles/ChatGPT_Image_Oct_7_2025_03_22_59_PM.png?v=1759865026"
+                imageUri="https://images.unsplash.com/photo-1761839256547-0a1cd11b6dfb?auto=format&fit=crop&w=1200&q=82"
                 onPress={() => selectTab('recovery')}
               />
               <ProgressHubCard
@@ -586,7 +586,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                 title="Analytics"
                 description="Training trends and performance."
                 accent={COLORS.recoveryBlue}
-                imageUri="https://mymorelifefitness.com/img/cardio.png"
+                imageUri="https://images.unsplash.com/photo-1648995361141-30676a75fd27?auto=format&fit=crop&w=1200&q=82"
                 onPress={() => selectTab('analytics')}
               />
               <ProgressHubCard
@@ -594,7 +594,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                 title="Weekly review"
                 description="Sessions, consistency and weekly patterns."
                 accent={COLORS.coachPurple}
-                imageUri="https://images.unsplash.com/photo-1744060204728-f68e434a3edf?auto=format&fit=crop&w=1000&q=80"
+                imageUri="https://images.unsplash.com/photo-1644412448740-40e5b6ded2dc?auto=format&fit=crop&w=1200&q=82"
                 onPress={() => selectTab('review')}
               />
             </View>
@@ -659,7 +659,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
           {activeTab === 'nutrition' && (
             <>
               <View style={styles.nutritionCover}>
-                <Image source={{ uri: 'https://proteinmeals.co/images/hero-meal-prep.jpg' }} style={StyleSheet.absoluteFillObject} contentFit="cover" transition={220} cachePolicy="memory-disk" />
+                <Image source={{ uri: 'https://images.unsplash.com/photo-1762631383378-115f2d4cbe07?auto=format&fit=crop&w=1400&q=85' }} style={StyleSheet.absoluteFillObject} contentFit="cover" transition={220} cachePolicy="memory-disk" />
                 <LinearGradient
                   colors={['rgba(4,8,10,0.02)', 'rgba(4,8,10,0.38)', 'rgba(4,8,10,0.88)']}
                   locations={[0, 0.45, 1]}
