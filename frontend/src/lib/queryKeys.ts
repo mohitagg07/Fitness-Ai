@@ -73,6 +73,10 @@ export const qk = {
     mealPlan: (isTrainingDay: boolean) => [...qk.nutrition.all, 'meal-plan', isTrainingDay] as const,
     groceryList: () => [...qk.nutrition.all, 'grocery-list'] as const,
   },
+  rewards: {
+    all: ['rewards'] as const,
+    summary: () => [...qk.rewards.all, 'summary'] as const,
+  },
   decisions: {
     all: ['decisions'] as const,
     list: (limit: number) => [...qk.decisions.all, limit] as const,
