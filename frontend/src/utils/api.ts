@@ -381,6 +381,10 @@ export const reviewApi = {
 
 // Decision History — GET /api/decisions (real persisted ai_decisions rows),
 // POST /api/decisions/save (idempotent per-day), accuracy stat, outcome marking.
+export const rewardsApi = {
+  getSummary: () => api.get('/rewards/summary'),
+};
+
 export const decisionsApi = {
   list: (limit = 20) => api.get('/decisions/', { params: { limit } }),
   saveToday: () => api.post('/decisions/save', {}, {
