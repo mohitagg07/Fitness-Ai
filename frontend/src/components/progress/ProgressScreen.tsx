@@ -440,7 +440,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
   ];
 
   const selectTab = (tab: Tab) => {
-    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (Platform.OS !== 'web' && !reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setActiveTab(tab);
     const index = tabs.findIndex((item) => item.key === tab);
     const estimatedTabWidth = responsive.isTablet ? 128 : 112;
