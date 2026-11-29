@@ -115,7 +115,7 @@ function MacroRing({ pct, color, label, value }: { pct: number; color: string; l
           <Circle cx={size / 2} cy={size / 2} r={radius} stroke={COLORS.border} strokeWidth={stroke} fill="none" />
           <AnimatedCircle cx={size / 2} cy={size / 2} r={radius} stroke={color} strokeWidth={stroke} fill="none"
             strokeDasharray={circumference + ' ' + circumference} strokeDashoffset={offset as any}
-            strokeLinecap="round" rotation={-90} origin={size / 2 + ',' + size / 2} />
+            strokeLinecap="round" rotation={-90} originX={size / 2} originY={size / 2} />
         </Svg>
       </View>
       <Text style={{ color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 12, fontWeight: '700' }}>{value}</Text>
