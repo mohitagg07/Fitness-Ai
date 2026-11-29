@@ -884,13 +884,14 @@ async def complete_session(
     # increase points, so this system rewards adherence rather than volume.
     reward_events = []
     has_saved_plan = bool(session.get("planned_workout_snapshot"))
+    training_session_date = str(session.get("session_date") or date.today())
     training_reward = (
         award_points_best_effort(
             user_id,
-            f"training-day:{date.today().isoformat()}",
+            f"training-day:{training_session_date}",
             "training_day",
             40,
-            {"session_id": session_id, "planned_workout": True},
+            {"session_id": session_id, "planned_workout": True, "session_date": training_session_date},
         )
         if working_logs and has_saved_plan else {"awarded": False}
     )
