@@ -172,6 +172,7 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
           </View>
         ) : (
           <ScrollView
+            style={styles.flexFill}
             contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, 12) + 28 }]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
@@ -326,6 +327,7 @@ function MemoryRow({ icon, label, value, last, valueColor }: {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
+  flexFill: { flex: 1, minHeight: 0 },
   header: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 13, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   headerTitleWrap: { flex: 1, gap: 2 },
   title: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20, lineHeight: 25 },

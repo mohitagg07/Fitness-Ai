@@ -79,7 +79,7 @@ function TabBarIcon({
           color={iconColor}
         />
       </Animated.View>
-
+      {focused ? <Text style={styles.tabLabel} numberOfLines={1}>{tab.title}</Text> : null}
     </View>
   );
 }
@@ -283,7 +283,7 @@ export default function TabsLayout() {
         },
         tabBarActiveTintColor: COLORS.tabActive,
         tabBarInactiveTintColor: COLORS.tabInactive,
-        tabBarShowLabel: true,
+        tabBarShowLabel: false,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
           fontSize: 9,
@@ -336,7 +336,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabContent: { minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tabContent: { minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 1 },
+  tabLabel: { maxWidth: '100%', color: COLORS.tabActive, fontFamily: FONTS.semibold, fontSize: 9, lineHeight: 12, textAlign: 'center' },
   icon: {
     width: 34,
     height: 25,

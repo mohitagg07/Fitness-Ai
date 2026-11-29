@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -67,6 +67,7 @@ function WorkoutPlanPreview({
   onCooldownNotesChange,
 }: Props) {
   const [newExerciseName, setNewExerciseName] = useState('');
+  const insets = useSafeAreaInsets();
 
   const patchExercise = (index: number, patch: Partial<WorkoutExerciseDraft>) => {
     onChange(exercises.map((item, itemIndex) =>
@@ -100,7 +101,7 @@ function WorkoutPlanPreview({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) + SPACING.lg }]}>
           <View style={styles.grabber} />
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
@@ -408,7 +409,6 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderLight,
     paddingTop: SPACING.sm,
     paddingHorizontal: SPACING.lg,
-    paddingBottom: Platform.OS === 'ios' ? 30 : SPACING.lg,
   },
   grabber: {
     width: 38,
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
   summaryText: { flex: 1, gap: 4 },
   planName: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 14 },
   planMeta: { ...EYEBROW, color: COLORS.textMuted, fontSize: 10, letterSpacing: 0.7 },
-  scroll: { flexGrow: 0, flexShrink: 1 },
+  scroll: { flex: 1, minHeight: 0 },
   list: { paddingBottom: SPACING.md, gap: SPACING.md },
   sessionNotesCard: { padding: SPACING.md, borderRadius: RADIUS.card, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, gap: 7 },
   sessionNotesTitle: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 9, letterSpacing: 1.1 },

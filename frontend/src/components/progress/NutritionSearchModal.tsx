@@ -469,7 +469,12 @@ export default function NutritionSearchModal({
           </>
         ) : (
           /* ── Selected food: gram entry + live preview ── */
-          <View style={styles.detailWrap}>
+          <ScrollView
+            style={styles.detailScroll}
+            contentContainerStyle={styles.detailWrap}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
             <TouchableOpacity style={styles.backRow} onPress={() => setSelected(null)}>
               <Ionicons name="chevron-back" size={18} color={COLORS.textSecondary} />
               <Text style={styles.backText}>Back to results</Text>
@@ -519,7 +524,7 @@ export default function NutritionSearchModal({
                 </>
               )}
             </TouchableOpacity>
-          </View>
+          </ScrollView>
         )}
       </KeyboardAvoidingView>
     </Modal>
@@ -604,7 +609,8 @@ const styles = StyleSheet.create({
   resultName: { color: COLORS.text, fontSize: 15, fontWeight: '700' },
   resultBrand: { color: COLORS.textMuted, fontSize: 12, marginTop: 1 },
   resultMacros: { color: COLORS.textSecondary, fontSize: 12, marginTop: 4 },
-  detailWrap: { flex: 1, padding: 20 },
+  detailScroll: { flex: 1, minHeight: 0 },
+  detailWrap: { flexGrow: 1, padding: 20 },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 20 },
   backText: { color: COLORS.textSecondary, fontSize: 13 },
   detailName: { color: COLORS.text, fontSize: 22, fontWeight: '800' },
