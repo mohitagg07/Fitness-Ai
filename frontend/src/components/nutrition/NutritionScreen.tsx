@@ -196,6 +196,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [foodModalVisible, setFoodModalVisible] = useState(initialOpenFood);
+  const [loggingWater, setLoggingWater] = useState(false);
 
   const loadData = useCallback(async () => {
     setErrorMessage(null);
@@ -247,6 +248,20 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
     void queryClient.invalidateQueries({ queryKey: qk.nutrition.all });
     void loadData();
   }, [loadData, queryClient]);
+
+  const logWater = useCallback(async () => {
+    if (loggingWater) return;
+    setLoggingWater(true);
+    setErrorMessage(null);
+    try {
+      await progressApi.logNutrition({ meal_name: 'Water', water_ml: 250 });
+      onFoodLogged();
+    } catch (error) {
+      setErrorMessage(describeApiError(error).message);
+    } finally {
+      setLoggingWater(false);
+    }
+  }, [loggingWater, onFoodLogged]);
 
   const consumed = todayData?.consumed || {};
   const targets = todayData?.targets || {};
@@ -375,6 +390,16 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
                       {positiveTarget(targets.water_ml) === null ? ' · target not set' : ' / ' + formatNumber(Number(targets.water_ml)) + ' ml'}
                     </Text>
                   </View>
+                  <PressableScale
+                    style={[styles.waterAddButton, loggingWater && { opacity: 0.55 }]}
+                    onPress={() => { void logWater(); }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Log 250 millilitres of water"
+                    accessibilityState={{ disabled: loggingWater }}
+                  >
+                    <Ionicons name="add" size={14} color={COLORS.background} />
+                    <Text style={styles.waterAddText}>{loggingWater ? 'Saving…' : '250 ml'}</Text>
+                  </PressableScale>
                 </View>
               </Card>
               {!targetIsPersonalized && (
@@ -473,6 +498,12 @@ const styles = StyleSheet.create({
   waterLine: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 13 },
   waterIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.backgroundTop },
   waterCopy: { flex: 1, gap: 2 },
+  waterAddButton: {
+    minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 3, paddingHorizontal: 10, borderRadius: 10,
+    backgroundColor: COLORS.primaryGreen,
+  },
+  waterAddText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 10 },
   waterTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
   waterValue: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11 },
   estimateNotice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: COLORS.recoveryMed + '40', backgroundColor: COLORS.recoveryMed + '0D' },
