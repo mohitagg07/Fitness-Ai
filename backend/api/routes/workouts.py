@@ -883,12 +883,15 @@ async def complete_session(
     # The training-day key intentionally limits workout points to one per
     # server calendar day, so multiple sessions cannot encourage overtraining.
     reward_events = []
-    training_reward = award_points_best_effort(
-        user_id,
-        f"training-day:{date.today().isoformat()}",
-        "training_day",
-        40,
-        {"session_id": session_id},
+    training_reward = (
+        award_points_best_effort(
+            user_id,
+            f"training-day:{date.today().isoformat()}",
+            "training_day",
+            40,
+            {"session_id": session_id},
+        )
+        if working_logs else {"awarded": False}
     )
     if training_reward.get("awarded"):
         reward_events.append({
