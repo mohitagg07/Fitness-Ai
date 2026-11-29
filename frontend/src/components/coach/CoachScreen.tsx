@@ -1270,7 +1270,7 @@ export default function CoachScreen() {
     const duration = durationMatch ? Math.max(5, Math.min(300, Number(durationMatch[0]))) : undefined;
     setSavingCoachDraft(true);
     try {
-      const response = await trainingPlanApi.createDraft({
+      const draftPayload = {
         name: 'VYRN Coach Plan',
         goal: profile?.goal || undefined,
         phase: 'Coach proposal',
@@ -1289,7 +1289,28 @@ export default function CoachScreen() {
           ...(duration ? { estimated_duration_minutes: duration } : {}),
           exercises,
         },
-      });
+      };
+
+      let response: any;
+      try {
+        response = await trainingPlanApi.createDraft(draftPayload);
+      } catch (draftError: any) {
+        const detail = draftError?.response?.data?.detail;
+        const stalePlanConflict = draftError?.response?.status === 409
+          && typeof detail === 'string'
+          && /active plan changed while this proposal was being prepared/i.test(detail);
+
+        // The backend uses compare-and-swap to protect the active plan. If
+        // another approval wins between the read and save, refresh the active
+        // version and retry once. Never retry unrelated 409 responses.
+        if (!stalePlanConflict) throw draftError;
+        try {
+          await trainingPlanApi.getActive();
+        } catch {
+          throw draftError;
+        }
+        response = await trainingPlanApi.createDraft(draftPayload);
+      }
       const planId = response.data?.plan?.id;
       const versionId = response.data?.version?.id;
       if (!planId || !versionId) {
@@ -1319,7 +1340,15 @@ export default function CoachScreen() {
         ],
       );
     } catch (error: any) {
-      Alert.alert('Could not save draft', describeApiError(error).message);
+      const message = describeApiError(error).message;
+      if (error?.response?.status === 409) {
+        Alert.alert(
+          'Training plan conflict',
+          `${message}\n\nVYRN did not overwrite your approved plan. Refresh the Training screen before trying again.`,
+        );
+      } else {
+        Alert.alert('Could not save draft', message);
+      }
     } finally {
       setSavingCoachDraft(false);
     }
