@@ -1,0 +1,275 @@
+# VYRN Product Redesign & Agile Delivery Plan
+
+**Status:** Active delivery plan  
+**Baseline branch:** main  
+**Baseline commit:** 7a879a44da17887ffd337c5bc3c62e9fad67424b  
+**Baseline validation:** [VYRN Mobile CI run 46285966950](https://github.com/mohitagg07/Fitness-Ai/actions/runs/46285966950) — Expo and backend validation passed.
+
+## 1. Product goal
+
+Deliver VYRN as a premium, trustworthy training-performance product. The approved visual concept is the art-direction reference; the implementation must be grounded in real athlete data, robust interactions and the existing backend.
+
+The app must not resemble a generic AI dashboard or a chatbot with fitness cards. Its interface should feel intentionally art-directed, calm, athletic and precise. Every prominent element must answer one of three questions:
+
+1. What matters to this athlete now?
+2. What can the athlete do next?
+3. What evidence explains the recommendation or result?
+
+## 2. Non-negotiable product principles
+
+- Preserve working authentication, onboarding, workout planning and logging, coach streaming, nutrition operations, profile editing, memory consent, query persistence, API contracts and backend safety checks.
+- Never present mock values, stock metrics, fabricated history, invented PRs or speculative recommendations as real athlete data.
+- Use editorial photography only where it supports context. It must not displace measurable performance information.
+- Use a restrained graphite / acid-lime identity with cyan as a limited semantic accent. Avoid decorative gradients, glow, badges, cards and glass effects repeated without purpose.
+- Each screen must have populated, loading, empty, error, offline and (where appropriate) permission-denied states.
+- Consequential plan, nutrition or profile changes must be reviewable and require confirmation where appropriate.
+- Use deterministic calculations for scores, thresholds and safety constraints. Use the LLM to interpret and communicate grounded context, not invent facts or make safety-critical decisions.
+- Keep small-screen ergonomics, accessibility, reduced-motion preference, keyboard handling and safe-area behavior in acceptance criteria.
+
+## 3. Current technical baseline and constraints
+
+The repository is an Expo SDK 54 / React Native 0.81.5 / React 19 / TypeScript application with Expo Router. Existing infrastructure includes TanStack Query persistence, Reanimated 4.1, Gesture Handler, Expo Haptics, Expo Image, React Native SVG, Inter and Space Grotesk, FastAPI, Supabase and LangGraph.
+
+Do not replace these foundations without evidence that a change is necessary.
+
+### Styling decision
+
+Run a bounded NativeWind compatibility spike before adopting Tailwind classes in production screens. Target the stable NativeWind v4 line with Tailwind CSS 3; do not adopt the NativeWind v5 release candidate as the production baseline. Preserve the custom Metro resolver behavior for TanStack Query and prove that Android, iOS and web bundles still work before merging the setup. If integration creates a second styling system without measurable benefit, retain the existing StyleSheet tokens and use NativeWind only for new, well-defined components—or do not adopt it.
+
+### Animation and interaction decision
+
+Reuse Reanimated, Gesture Handler and Expo Haptics already in the app. Add no animation library unless an actual capability gap is demonstrated. Respect reduced-motion settings and never block an essential action behind an animation.
+
+### Charts and photography decision
+
+First audit current SVG charts and API data. Evaluate a new chart package only against actual performance requirements and the exact Expo / React Native compatibility matrix. Do not introduce a Skia dependency solely for visual novelty. Use expo-image and approved editorial assets with explicit loading, fallback and accessibility behavior.
+
+## 4. Experience specifications
+
+### Home — daily mission
+
+**Job:** Give the athlete a clear, personalized next action.
+
+Required content:
+- Greeting and local date.
+- Today's mission from the actual schedule and training context.
+- Readiness / recovery summary with its source and explanation.
+- One primary training action.
+- One concise coach insight, not a duplicate of the entire Coach screen.
+- Nutrition progress and one useful performance snapshot.
+- Contextual quick actions.
+
+Acceptance:
+- No generic hardcoded session or repeated stock hero photograph.
+- Missing profile, missing program, rest day, no recovery data, offline and failed mission states are designed.
+- Primary CTA routes to the actual planned workout and carries only validated session context.
+
+### Train — three distinct phases
+
+**Before training — Plan**
+- Session intent, exercise order, prescribed sets, reps, load and rest.
+- Previous-session performance where available.
+- Readiness-based changes with visible reasons and a review step.
+- Start, edit and replace actions with appropriate validation.
+
+**During training — Workout HUD**
+- One active exercise with an obvious current set.
+- Fast weight / rep entry, completed-set state and last-set comparison.
+- RPE, rest timer, next-exercise preview and session progress.
+- Pause, skip, replace, undo/correct and finish paths.
+- Haptics only for meaningful completed actions.
+
+**After training — Session report**
+- Planned vs completed work, volume, sets and duration where known.
+- Validated PRs and comparison with previous comparable sessions.
+- Athlete feedback / RPE.
+- Recovery and next-session guidance.
+
+Acceptance:
+- Preserve atomic set logging, idempotency, plan-version conflict handling, rest timer, exercise replacement, session recovery and completion safeguards.
+- A failed request must never silently mark a set or workout as complete.
+- The HUD is usable one-handed and during active training.
+
+### VYRN Coach — agentic, evidence-led assistance
+
+Required behavior:
+- Context-aware briefing based on profile, program, recent workouts, nutrition, recovery and consented memory.
+- Specialist capabilities (training, nutrition, recovery, progress and memory) exposed only when they actually run.
+- Recommendation explanation, evidence, missing context and uncertainty.
+- Proposed changes separated from executed changes.
+- Confirmation before consequential mutations.
+- Execution status, verified result and a feedback path.
+- Persistent memory with consent, review, correction and deletion.
+
+Agent interaction contract:
+
+**Observe → Decide → Propose → Confirm → Act → Verify → Learn**
+
+Acceptance:
+- No fake agent activity, unsupported claims or invented confidence.
+- Tools are scoped to the authenticated user and validated by the backend.
+- A plan mutation is idempotent / version-aware and is verified after execution.
+- Memory behavior and consent are described accurately in product copy.
+
+### Nutrition — independent product area
+
+Required content:
+- User-specific daily calorie and macro targets and remaining amounts.
+- Meal timeline and food details.
+- Food search / manual entry / quantity editing using existing API capabilities.
+- Water tracking where supported.
+- History and adherence trends.
+- Contextual coach suggestions.
+
+Acceptance:
+- Nutrition no longer renders ProgressScreen as a hidden-tab variant.
+- Nutrition owns its loading/error/refetch behavior and asks only for the data it needs.
+- Targets originate from configured profile / plan data; no arbitrary default target is silently presented as authoritative.
+- Existing food logging and navigation hand-offs remain functional.
+
+### Progress — athlete performance centre
+
+Required content:
+- Strength trends by exercise.
+- Training volume and frequency across selectable periods.
+- PRs and verified milestones.
+- Consistency and adherence.
+- Bodyweight/body measurements only when actually recorded.
+- Recovery context and trend relationships, clearly labelled as correlations rather than causes.
+
+Acceptance:
+- Real performance data leads the hierarchy; photography is secondary and optional.
+- Chart axes, units, periods, empty states and comparisons are explicit.
+- Calculations use consistent targets and defensible denominators. Missing targets are not silently replaced with made-up values.
+
+### Profile and onboarding — personalization source of truth
+
+Required content:
+- Goals, experience, measurements and preferred units.
+- Weekly schedule, available equipment and training constraints.
+- Injuries / limitations and movement preferences.
+- Nutrition preferences, dietary constraints and goals.
+- Coach style, memory consent and privacy controls.
+
+Acceptance:
+- Useful first-run prompts explain why fields improve personalization.
+- Profile changes update dependent cached views correctly.
+- Sensitive fields and memory permissions are explicit, editable and deletable.
+
+## 5. Shared design system
+
+Create and document a small, purposeful component vocabulary before large-scale screen styling:
+
+- Screen layout / safe-area / scroll container.
+- App header and section heading.
+- Surface variants for hero, standard content, inset and outlined information.
+- Primary, secondary, quiet and destructive actions.
+- Metric display with unit and context.
+- Exercise row, meal row and history row.
+- Chart container, legend and empty-data state.
+- Coach recommendation with evidence and action.
+- Bottom sheet / confirmation dialog.
+- Loading skeleton, offline banner, error and empty states.
+
+Tokens are the source of truth for color, typography, spacing, radii, borders and motion. Component variants must be intentional; avoid introducing one-off values to imitate the mockup.
+
+## 6. Agile delivery sequence
+
+Use one-week sprints as the initial cadence, with a review and reprioritization at the end of each sprint. This is a rolling backlog: scope can change after real-device feedback, but acceptance criteria and preservation requirements remain stable.
+
+### Sprint 0 — Baseline and discovery (completed)
+- Repository and route inventory.
+- Review design tokens, navigation, core components and existing backend capabilities.
+- Confirm successful Expo and backend CI baseline.
+- Record architecture constraints and delivery acceptance criteria.
+
+### Sprint 1 — Design foundation and first vertical slice
+- NativeWind compatibility spike; document adopt / do-not-adopt decision.
+- Define and implement missing shared UI primitives on top of existing tokens.
+- Create screen-state conventions and interaction checklist.
+- Begin independent Nutrition route extraction without breaking current food logging.
+- Correct verified data-display inconsistencies uncovered during implementation.
+
+Sprint goal: establish a repeatable quality bar and deliver the first fully independent, functional redesigned section.
+
+### Sprint 2 — Home and personalization
+- Make Home's primary mission contextual and data-backed.
+- Remove static athlete/workout hero imagery where it implies false personalization.
+- Ensure Profile and onboarding completion states are clear.
+- Reduce duplicated information between Home and Coach.
+
+Sprint goal: every athlete sees an accurate daily next action.
+
+### Sprint 3 — Train journey
+- Refine Before / During / After as distinct states.
+- Improve one-handed logging and error recovery.
+- Validate plan version, set logging, rest timer and session completion on Android and iOS.
+
+Sprint goal: complete a workout reliably without navigation friction.
+
+### Sprint 4 — Coach and agentic execution
+- Contextualize initial prompts and recommendations.
+- Build evidence-first proposals and confirmation patterns.
+- Verify tool execution and outcome persistence.
+- Make consented memory reviewable and correctable.
+
+Sprint goal: coach recommendations result in safe, verifiable actions.
+
+### Sprint 5 — Progress and nutrition analytics
+- Complete Nutrition separation and historical views.
+- Improve strength, volume, consistency and body-metric charts.
+- Audit all targets, units, date windows and calculation fallbacks.
+
+Sprint goal: athletes can trust the numbers and understand their trends.
+
+### Sprint 6 — Production hardening and release candidate
+- Accessibility and reduced motion.
+- Offline / loading / retry / empty / error coverage.
+- Responsive QA on compact and large screens.
+- Android and iOS build verification.
+- Backend tests, type checks, Expo Doctor, bundle checks and release notes.
+
+Sprint goal: ship a stable, coherent release candidate.
+
+## 7. Definition of Ready
+
+A story is ready only when it has:
+- A clear user problem and user journey.
+- Screen references and content hierarchy.
+- Existing route/component/API/data ownership identified.
+- Acceptance criteria for behavior, visual states and accessibility.
+- A rollback / preservation note for any existing critical feature.
+- Test plan and required platform coverage.
+
+## 8. Definition of Done
+
+A story is done only when:
+- The actual screen is implemented in React Native, not just represented by a static mockup.
+- Every displayed metric is sourced and labelled correctly.
+- Every visible action is wired to a real flow and has success, error and disabled behavior.
+- Loading, empty, offline and populated states are reviewed.
+- Compact Android and iOS layouts and web preview are validated where supported.
+- TypeScript, Expo compatibility, Expo Doctor, platform bundles and relevant backend tests pass.
+- No unrelated feature or backend contract regresses.
+- The change is committed to main with a descriptive commit message and the validation run is checked.
+
+## 9. Release quality gates
+
+- [ ] TypeScript passes.
+- [ ] Expo package compatibility check passes.
+- [ ] Expo Doctor passes.
+- [ ] Android bundle passes.
+- [ ] iOS bundle passes.
+- [ ] Backend compile and tests pass.
+- [ ] Authenticated data access and Supabase RLS remain intact.
+- [ ] Existing workout safeguards remain intact.
+- [ ] Manual device walkthrough covers all critical journeys.
+- [ ] No fabricated numbers, dead controls or fake agent states remain.
+
+## 10. Delivery discipline
+
+- Work in small, reviewable vertical slices.
+- Commit to main as requested; before each write, verify the branch head and use expected-SHA protection.
+- Do not claim simulator/device validation when only source and CI were checked.
+- Do not add dependencies without a compatibility and maintenance reason.
+- After each sprint, report completed stories, CI result, remaining risks and the next sprint goal.
