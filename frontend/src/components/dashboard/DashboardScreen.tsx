@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Animated,
   Modal,
   RefreshControl,
   ScrollView,
@@ -11,14 +10,12 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '../../store';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useMissionSummary, useRefreshDashboard } from '../../hooks/useDashboardQueries';
 import { describeApiError, notificationsApi, recoveryApi } from '../../utils/api';
 import { COLORS, alpha, recoveryColor } from '../../theme/colors';
@@ -28,7 +25,6 @@ import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
 import RecoveryCheckInModal, { RecoveryCheckInValues } from './RecoveryCheckInModal';
 import ProgramEvolutionCard from './ProgramEvolutionCard';
-import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
 
 interface DashboardSummary {
   mission?: string;
@@ -118,31 +114,25 @@ function QuickAction({
   subtitle,
   accent,
   onPress,
-  wide = false,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
   subtitle: string;
   accent: string;
   onPress: () => void;
-  wide?: boolean;
 }) {
   return (
     <PressableScale
-      style={[styles.quickAction, wide && styles.quickActionWide]}
+      style={styles.quickAction}
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={`${title}. ${subtitle}`}
     >
-      <View style={[styles.quickIcon, { backgroundColor: alpha(accent, 0.13) }]}>
+      <View style={[styles.quickIcon, { backgroundColor: alpha(accent, 0.12) }]}>
         <Ionicons name={icon} size={20} color={accent} />
       </View>
-      <View style={[styles.quickCopy, wide && styles.quickCopyWide]}>
-        <Text style={styles.quickTitle} numberOfLines={1}>{title}</Text>
-        <Text style={styles.quickSubtitle} numberOfLines={2}>{subtitle}</Text>
-      </View>
-      <View style={[styles.quickArrow, wide && styles.quickArrowWide]}>
-        <Ionicons name="arrow-forward" size={15} color={COLORS.textSecondary} />
-      </View>
+      <Text style={styles.quickTitle} numberOfLines={1}>{title}</Text>
+      <Text style={styles.quickSubtitle} numberOfLines={1}>{subtitle}</Text>
     </PressableScale>
   );
 }
@@ -150,8 +140,7 @@ function QuickAction({
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const responsive = useResponsiveLayout();
-  const reduceMotion = useReducedMotion();
-  const heroMotion = useRef(new Animated.Value(0)).current;
+  const activeSession = useStore((state) => state.activeSession);
   const user = useStore((state) => state.user);
   const profile = useStore((state) => state.profile);
 
@@ -170,6 +159,7 @@ export default function DashboardScreen() {
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState<string | null>(null);
+  const [coachReasonVisible, setCoachReasonVisible] = useState(false);
 
   const loadNotifications = useCallback(async () => {
     setNotificationsLoading(true);
@@ -189,20 +179,6 @@ export default function DashboardScreen() {
   useEffect(() => {
     void loadNotifications();
   }, [loadNotifications]);
-
-  useEffect(() => {
-    heroMotion.stopAnimation();
-    if (reduceMotion) {
-      heroMotion.setValue(0);
-      return undefined;
-    }
-    const cinematicPan = Animated.loop(Animated.sequence([
-      Animated.timing(heroMotion, { toValue: 1, duration: 18000, useNativeDriver: true }),
-      Animated.timing(heroMotion, { toValue: 0, duration: 18000, useNativeDriver: true }),
-    ]));
-    cinematicPan.start();
-    return () => cinematicPan.stop();
-  }, [heroMotion, reduceMotion]);
 
   const openNotifications = () => {
     setNotificationsVisible(true);
@@ -328,20 +304,6 @@ export default function DashboardScreen() {
     );
   }
 
-  const readinessHeadline = summary?.recovery?.action === 'check_in'
-    ? 'Log recovery details'
-    : score === null
-      ? 'Building your baseline'
-      : score >= 67
-        ? 'Ready to train'
-        : score >= 34
-          ? 'Keep the intensity measured'
-          : 'Recovery comes first';
-
-  const readinessMessage = summary?.recovery?.message
-    || summary?.recovery?.action
-    || 'Log a few workouts and recovery check-ins to build your personal readiness picture.';
-
   return (
     <View style={styles.root}>
       <ScrollView
@@ -397,118 +359,96 @@ export default function DashboardScreen() {
           </View>
         </View>
 
-        <View
-          style={styles.heroCard}
-          accessible
-          accessibilityLabel="Today's training focus and recommended next action"
-        >
-          <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
-            <Animated.Image
-              source={HOME_HERO_IMAGE}
-              resizeMode="cover"
-              style={[
-                StyleSheet.absoluteFillObject,
-                styles.heroImage,
-                { transform: [
-                  { scale: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [1.015, 1.055] }) },
-                  { translateX: heroMotion.interpolate({ inputRange: [0, 1], outputRange: [-1, 2] }) },
-                ] },
-              ]}
-            />
+        <View style={styles.todayPlanCard}>
+          <View style={styles.todayPlanTopline}>
+            <View style={styles.todayPlanEyebrowRow}>
+              <View style={styles.todayPlanDot} />
+              <Text style={styles.todayPlanEyebrow}>TODAY'S PLAN</Text>
+            </View>
+            <Text style={[
+              styles.todayPlanStatus,
+              { color: summary?.recovery?.action === 'pain_review'
+                ? COLORS.recoveryLow
+                : summary?.recovery?.action === 'rest'
+                  ? COLORS.recoveryMed
+                  : score === null ? COLORS.textMuted : COLORS.primaryGreen },
+            ]}>
+              {summary?.recovery?.action === 'pain_review'
+                ? 'REVIEW NEEDED'
+                : summary?.recovery?.action === 'rest'
+                  ? 'REST DAY'
+                  : score === null ? 'BASELINE' : 'TRAINING DAY'}
+            </Text>
           </View>
-          <LinearGradient
-            colors={['rgba(5,9,13,0.94)', 'rgba(5,9,13,0.78)', 'rgba(5,9,13,0.18)']}
-            locations={[0, 0.62, 1]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={StyleSheet.absoluteFillObject}
-          />
-          <View style={styles.heroContent}>
-            <View style={styles.heroTopline}>
-              <View style={styles.heroEyebrow}>
-                <View style={styles.heroLiveDot} />
-                <Text style={styles.heroEyebrowText}>TODAY'S FOCUS</Text>
-              </View>
-              <Text style={styles.heroStatusText}>
-                {summary?.recovery?.action === 'pain_review'
-                  ? 'PAIN REVIEW'
+
+          <Text style={styles.todayPlanTitle}>
+            {summary?.recovery?.action === 'pain_review'
+              ? 'Review before training.'
+              : summary?.recovery?.action === 'rest'
+                ? 'Rest & recover.'
+                : summary?.recovery?.action === 'check_in'
+                  ? 'Check in before training.'
+                  : workoutTitle || 'Your next session.'}
+          </Text>
+          <Text style={styles.todayPlanDescription} numberOfLines={3}>
+            {summary?.proactive_brief?.todays_focus
+              || summary?.proactive_brief?.recommendation
+              || summary?.workout_today?.message
+              || summary?.recovery?.message
+              || 'Log a session and a recovery check-in to build a more useful daily recommendation.'}
+          </Text>
+
+          <View style={styles.todayPlanMetaRow}>
+            <View style={styles.todayPlanMeta}>
+              <Text style={styles.todayPlanMetaLabel}>TRAINING WINDOW</Text>
+              <Text style={styles.todayPlanMetaValue} numberOfLines={1}>
+                {summary?.training_time?.display_label || 'Not set'}
+              </Text>
+            </View>
+            <View style={styles.todayPlanMetaDivider} />
+            <View style={styles.todayPlanMeta}>
+              <Text style={styles.todayPlanMetaLabel}>READINESS</Text>
+              <Text style={[styles.todayPlanMetaValue, { color: scoreColor }]} numberOfLines={1}>
+                {score === null ? 'Not enough data' : `${Math.round(score)} / 100`}
+              </Text>
+            </View>
+          </View>
+
+          {summary?.workout_today?.rescheduled ? (
+            <View style={styles.todayPlanNotice}>
+              <Ionicons name="calendar-outline" size={13} color={COLORS.recoveryMed} />
+              <Text style={styles.todayPlanNoticeText}>
+                A schedule change is suggested. Review it before approving.
+              </Text>
+            </View>
+          ) : null}
+
+          <PressableScale
+            style={styles.todayPlanButton}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+              router.push(
+                summary?.recovery?.action === 'rest'
+                || summary?.recovery?.action === 'pain_review'
+                || summary?.recovery?.action === 'check_in'
+                  ? '/(tabs)/coach'
+                  : '/(tabs)/workout'
+              );
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Open today's recommended action"
+          >
+            <Text style={styles.todayPlanButtonText}>
+              {summary?.recovery?.action === 'pain_review'
+                ? 'Review safety guidance'
+                : summary?.recovery?.action === 'rest'
+                  ? 'View recovery guidance'
                   : summary?.recovery?.action === 'check_in'
-                    ? 'CHECK-IN'
-                    : score === null ? 'BASELINE' : score >= 67 ? 'READY' : score >= 34 ? 'MEASURED' : 'RECOVER'}
-              </Text>
-            </View>
-
-            <View style={styles.heroCopy}>
-              <Text style={styles.heroKicker}>YOUR TRAINING, TODAY</Text>
-              <Text style={styles.heroTitle} numberOfLines={2}>
-                {summary?.recovery?.action === 'pain_review'
-                  ? 'Review before you train.'
-                  : summary?.recovery?.action === 'rest'
-                    ? 'Rest & recover.'
-                    : workoutTitle || 'Build your next session.'}
-              </Text>
-              <Text style={styles.heroDescription} numberOfLines={2}>
-                {summary?.proactive_brief?.todays_focus
-                  || summary?.proactive_brief?.recommendation
-                  || summary?.workout_today?.message
-                  || 'A clear session, built around your training history and the time you have today.'}
-              </Text>
-              {summary?.workout_today?.rescheduled ? (
-                <View style={styles.heroScheduleNotice}>
-                  <Ionicons name="calendar-outline" size={12} color={COLORS.recoveryMed} />
-                  <Text style={styles.heroScheduleNoticeText} numberOfLines={1}>
-                    Schedule change suggested · approval required
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
-            <View style={styles.heroFooter}>
-              <View style={styles.heroMetaRow}>
-                <View style={styles.heroMeta}>
-                  <Ionicons name="time-outline" size={15} color={COLORS.primaryGreen} />
-                  <View style={styles.heroMetaCopy}>
-                    <Text style={styles.heroMetaLabel}>TRAINING WINDOW</Text>
-                    <Text style={styles.heroMetaValue} numberOfLines={1}>
-                      {summary?.training_time?.display_label || 'Not set'}
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.heroMetaDivider} />
-                <View style={styles.heroMeta}>
-                  <Ionicons name="pulse-outline" size={15} color={scoreColor} />
-                  <View style={styles.heroMetaCopy}>
-                    <Text style={styles.heroMetaLabel}>READINESS</Text>
-                    <Text style={styles.heroMetaValue} numberOfLines={1}>
-                      {score === null ? 'Not enough data' : `${Math.round(score)} / 100`}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-              <PressableScale
-                style={styles.heroButton}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-                  router.push(
-                    summary?.recovery?.action === 'rest' || summary?.recovery?.action === 'pain_review'
-                      ? '/(tabs)/coach'
-                      : '/(tabs)/workout'
-                  );
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Review today's training"
-              >
-                <Text style={styles.heroButtonText}>
-                  {summary?.recovery?.action === 'pain_review'
-                    ? 'Review Coach guidance'
-                    : summary?.recovery?.action === 'rest'
-                      ? 'Open recovery guidance'
-                      : workoutType ? 'Review session in Train' : 'Open Train'}
-                </Text>
-                <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
-              </PressableScale>
-            </View>
-          </View>
+                    ? 'Complete recovery check-in'
+                    : activeSession ? 'Continue your session' : workoutType ? 'Review today’s session' : 'Open Train'}
+            </Text>
+            <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
+          </PressableScale>
         </View>
 
         <View style={styles.sectionHeading}>
@@ -672,58 +612,78 @@ export default function DashboardScreen() {
         </View>
         <View style={styles.quickActions}>
           <QuickAction
-            icon={summary?.recovery?.action === 'rest' ? 'pulse-outline' : 'barbell-outline'}
-            title={summary?.recovery?.action === 'rest' ? 'Recovery' : 'Train'}
-            subtitle={summary?.recovery?.action === 'rest' ? 'View today’s guidance' : 'Open your session'}
+            icon="barbell-outline"
+            title={activeSession ? 'Continue' : 'Train'}
+            subtitle={activeSession ? 'Resume session' : 'Today’s plan'}
             accent={COLORS.primaryGreen}
-            onPress={() => router.push(
-              summary?.recovery?.action === 'rest' || summary?.recovery?.action === 'pain_review'
-                ? '/(tabs)/coach'
-                : '/(tabs)/workout'
-            )}
+            onPress={() => router.push('/(tabs)/workout')}
           />
           <QuickAction
             icon="nutrition-outline"
-            title="Food"
-            subtitle="Log a meal"
+            title="Log food"
+            subtitle="Add a meal"
             accent={COLORS.carbs}
             onPress={() => router.push({ pathname: '/(tabs)/nutrition', params: { openLog: '1' } } as any)}
           />
           <QuickAction
             icon="heart-outline"
             title="Check-in"
-            subtitle="Log recovery"
+            subtitle="Recovery"
             accent={COLORS.recoveryHigh}
-            wide
             onPress={() => setRecoveryCheckInVisible(true)}
           />
         </View>
 
-        <PressableScale
-          style={styles.coachPanel}
-          onPress={() => router.push('/(tabs)/coach')}
-          accessibilityRole="button"
-          accessibilityLabel="Open Vern Coach"
-        >
-          <View style={styles.coachPanelTop}>
-            <View style={styles.coachIcon}>
-              <Ionicons name="sparkles" size={17} color={COLORS.primaryGreen} />
+        <View style={styles.coachNote}>
+          <View style={styles.coachNoteHeader}>
+            <View style={styles.coachNoteHeading}>
+              <Text style={styles.coachNoteEyebrow}>COACH NOTE</Text>
+              <Text style={styles.coachNoteTitle}>A note from Vern</Text>
             </View>
-            <Text style={styles.coachLabel}>Vern Coach</Text>
-            <View style={styles.coachAction}>
-              <Text style={styles.coachActionText}>OPEN</Text>
-              <Ionicons name="arrow-forward" size={15} color={COLORS.primaryGreen} />
-            </View>
+            <PressableScale
+              style={styles.coachNoteOpen}
+              onPress={() => router.push('/(tabs)/coach')}
+              accessibilityRole="button"
+              accessibilityLabel="Open Vern Coach"
+            >
+              <Text style={styles.coachNoteOpenText}>Ask Vern</Text>
+              <Ionicons name="arrow-forward" size={14} color={COLORS.primaryGreen} />
+            </PressableScale>
           </View>
-          <Text style={styles.coachMessage} numberOfLines={3}>
-            {coachMessage || (score === null
-              ? 'Your training baseline is taking shape. Log a session and a recovery check-in to make my guidance more personal.'
-              : `${readinessHeadline}. Your current readiness is ${Math.round(score)} out of 100.`)}
+
+          <Text style={styles.coachNoteMessage}>
+            {coachMessage
+              || 'After your next logged session or recovery check-in, Vern can give you a more specific recommendation.'}
           </Text>
+
           {summary?.proactive_brief?.why_summary ? (
-            <Text style={styles.coachReason} numberOfLines={2}>{summary.proactive_brief.why_summary}</Text>
+            <>
+              <PressableScale
+                style={styles.coachReasonToggle}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => undefined);
+                  setCoachReasonVisible((current) => !current);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: coachReasonVisible }}
+              >
+                <Text style={styles.coachReasonToggleText}>
+                  {coachReasonVisible ? 'Hide reasoning' : 'Why this recommendation?'}
+                </Text>
+                <Ionicons
+                  name={coachReasonVisible ? 'chevron-up' : 'chevron-down'}
+                  size={14}
+                  color={COLORS.textSecondary}
+                />
+              </PressableScale>
+              {coachReasonVisible ? (
+                <View style={styles.coachReasonPanel}>
+                  <Text style={styles.coachReasonText}>{summary.proactive_brief.why_summary}</Text>
+                </View>
+              ) : null}
+            </>
           ) : null}
-        </PressableScale>
+        </View>
 
         <ProgramEvolutionCard />
       </ScrollView>
@@ -881,41 +841,35 @@ const styles = StyleSheet.create({
   },
   greeting: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 },
   greetingSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
-  heroCard: {
-    minHeight: 270,
-    borderRadius: 19,
-    overflow: 'hidden',
-    backgroundColor: '#101922',
-    marginBottom: 21,
+  todayPlanCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderLight,
+    padding: 17,
+    marginBottom: 22,
+    gap: 10,
   },
-  heroImage: { borderRadius: 19 },
-  heroContent: { flex: 1, justifyContent: 'space-between', minHeight: 270, padding: 16 },
-  heroTopline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 18 },
-  heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  heroLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
-  heroEyebrowText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 9, letterSpacing: 1.05 },
-  heroStatusText: { fontFamily: FONTS.bold, color: '#F6F7F1', fontSize: 8, letterSpacing: 0.75 },
-  heroCopy: { marginTop: 7, padding: 0, backgroundColor: 'transparent', maxWidth: '84%' },
-  heroKicker: { fontFamily: FONTS.bold, color: COLORS.primaryGreen, fontSize: 9, letterSpacing: 1.15, marginBottom: 5 },
-  heroTitle: { fontFamily: FONTS.numericBold, color: '#FFFFFF', fontSize: 25, lineHeight: 29, letterSpacing: -0.55, marginBottom: 5, maxWidth: '100%' },
-  heroDescription: { fontFamily: FONTS.medium, color: 'rgba(255,255,255,0.94)', fontSize: 11, lineHeight: 16, maxWidth: 270 },
-  heroScheduleNotice: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
-  heroScheduleNoticeText: { flex: 1, color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 8, lineHeight: 12 },
-  heroFooter: { gap: 8, paddingTop: 6 },
-  heroMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  heroMeta: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
-  heroMetaCopy: { flex: 1, minWidth: 0 },
-  heroMetaLabel: { color: 'rgba(255,255,255,0.76)', fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.55, marginBottom: 2 },
-  heroMetaValue: { color: '#FFFFFF', fontFamily: FONTS.numericSemibold, fontSize: 11, lineHeight: 14 },
-  heroMetaDivider: { width: 1, height: 25, backgroundColor: 'rgba(255,255,255,0.24)' },
-  heroButton: {
-    minHeight: 43, borderRadius: 12, paddingHorizontal: 13,
-    backgroundColor: COLORS.primaryGreen, overflow: 'hidden',
+  todayPlanTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  todayPlanEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  todayPlanDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
+  todayPlanEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.15 },
+  todayPlanStatus: { fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7 },
+  todayPlanTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 24, lineHeight: 29, letterSpacing: -0.5, marginTop: 2 },
+  todayPlanDescription: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
+  todayPlanMetaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, marginTop: 3 },
+  todayPlanMeta: { flex: 1, minWidth: 0, gap: 4 },
+  todayPlanMetaDivider: { width: 1, height: 30, backgroundColor: COLORS.border, marginHorizontal: 13 },
+  todayPlanMetaLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.75 },
+  todayPlanMetaValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 12, lineHeight: 16 },
+  todayPlanNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, paddingTop: 1 },
+  todayPlanNoticeText: { flex: 1, color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 15 },
+  todayPlanButton: {
+    minHeight: 46, borderRadius: 13, backgroundColor: COLORS.primaryGreen,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 14, marginTop: 2,
   },
-  heroButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.05 },
+  todayPlanButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 12, flex: 1 },
   notificationBackdrop: {
     flex: 1, justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.62)',
@@ -972,136 +926,26 @@ const styles = StyleSheet.create({
   snapshotValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 22 },
   snapshotLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.65 },
   snapshotDivider: { width: 1, height: 48, backgroundColor: COLORS.border },
-  coachReason: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15, marginTop: 9 },
-  lastSessionCard: { marginBottom: 22, padding: 15, borderRadius: 18, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, gap: 12 },
-  lastSessionTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  lastSessionIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.primaryGreen, 0.12), borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.2) },
-  lastSessionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1 },
-  lastSessionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 15, marginTop: 2, textTransform: 'capitalize' },
-  lastSessionDate: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, marginTop: 2 },
-  lastSessionOpen: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: alpha(COLORS.text, 0.05) },
-  lastSessionStats: { flexDirection: 'row', alignItems: 'center', paddingVertical: 3 },
-  lastSessionStat: { flex: 1, gap: 4 },
-  lastSessionValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 15 },
-  lastSessionLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.7 },
-  lastSessionStatDivider: { width: 1, height: 29, backgroundColor: COLORS.border, marginHorizontal: 10 },
-  lastSessionComparison: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 10 },
-  lastSessionComparisonText: { flex: 1, color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  lastSessionPain: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 9, backgroundColor: alpha(COLORS.recoveryLow, 0.08), borderRadius: 11 },
-  lastSessionPainText: { flex: 1, color: COLORS.recoveryLow, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 15 },
-  readinessPanel: {
-    borderRadius: 28,
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    padding: 19,
-    marginBottom: 27,
-    overflow: 'hidden',
+  coachNote: {
+    marginBottom: 22, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1,
+    borderColor: COLORS.border, gap: 9,
   },
-  readinessAura: {
-    position: 'absolute',
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    top: -112,
-    right: -74,
-    backgroundColor: alpha(COLORS.primaryGreen, 0.075),
-    borderWidth: 1,
-    borderColor: alpha(COLORS.primaryGreen, 0.12),
-  },
-  readinessTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  readinessLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  eyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.45 },
-  livePill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 },
-  liveDot: { width: 6, height: 6, borderRadius: 3 },
-  liveText: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.9 },
-  readinessBody: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 19 },
-  readinessCopy: { flex: 1, paddingRight: 2 },
-  readinessHeadline: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20, lineHeight: 25, letterSpacing: -0.35, marginBottom: 6 },
-  readinessDescription: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 16 },
-  readinessFootnote: { color: COLORS.textDim, fontFamily: FONTS.semibold, fontSize: 10, letterSpacing: 0.75, marginTop: 11 },
-  recoveryCheckInButton: {
-    minHeight: 44,
-    marginTop: -16,
-    marginBottom: 20,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: alpha(COLORS.primaryGreen, 0.3),
-    backgroundColor: alpha(COLORS.primaryGreen, 0.07),
-    paddingHorizontal: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  recoveryCheckInText: {
-    color: COLORS.primaryGreen,
-    fontFamily: FONTS.semibold,
-    fontSize: 11,
-    flex: 1,
-  },
-  dial: { width: 98, height: 98, alignItems: 'center', justifyContent: 'center' },
-  dialCenter: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  dialScore: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 31, letterSpacing: -0.8 },
-  dialOutOf: { color: COLORS.textMuted, fontFamily: FONTS.semibold, fontSize: 10, letterSpacing: 0.5, marginTop: -1 },
-  sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },
-  sectionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.35 },
-  sectionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.35, marginTop: 3 },
-  rescheduledLabel: { color: COLORS.warning, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8, marginBottom: 5 },
-  trainingPanel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-    padding: 16,
-    borderRadius: 23,
-    backgroundColor: COLORS.cardElevated,
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    marginBottom: 10,
-  },
-  trainingIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 17,
-    backgroundColor: alpha(COLORS.primaryGreen, 0.12),
-    borderWidth: 1,
-    borderColor: alpha(COLORS.primaryGreen, 0.2),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  trainingCopy: { flex: 1, minWidth: 0 },
-  trainingLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.15, marginBottom: 4 },
-  trainingName: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17, lineHeight: 22 },
-  trainingDetail: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15, marginTop: 4 },
-  primaryButton: {
-    minHeight: 54,
-    borderRadius: 18,
-    backgroundColor: COLORS.primaryGreen,
-    overflow: 'hidden',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    marginBottom: 25,
-  },
-  primaryButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 13, letterSpacing: 0.15 },
-  coachPanel: { borderRadius: 18, padding: 16, backgroundColor: '#102018', borderWidth: 1, borderColor: '#294634', borderLeftWidth: 3, borderLeftColor: COLORS.primaryGreen, marginBottom: 18 },
-  coachPanelTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  coachIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: '#1B3325', alignItems: 'center', justifyContent: 'center' },
-  coachLabel: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 15, flex: 1 },
-  coachAction: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  coachActionText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7 },
-  coachMessage: { color: COLORS.text, fontFamily: FONTS.medium, fontSize: 13, lineHeight: 20 },
-  quickActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 22 },
-  quickAction: { width: '48.5%', minHeight: 104, position: 'relative', borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, padding: 13, justifyContent: 'flex-start', gap: 9 },
-  quickIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  quickCopy: { flex: 1, minWidth: 0, gap: 3, paddingTop: 1 },
-  quickCopyWide: { paddingTop: 0 },
-  quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 13 },
-  quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
-  quickArrow: { position: 'absolute', right: 12, top: 12, width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
-  quickActionWide: { width: '100%', minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', padding: 13, gap: 12 },
-  quickArrowWide: { position: 'relative', right: 0, top: 0, marginLeft: 'auto' },
+  coachNoteHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  coachNoteHeading: { flex: 1, gap: 3 },
+  coachNoteEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.1 },
+  coachNoteTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17, lineHeight: 22 },
+  coachNoteOpen: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 10, backgroundColor: COLORS.cardElevated },
+  coachNoteOpenText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 11 },
+  coachNoteMessage: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 19 },
+  coachReasonToggle: { minHeight: 38, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingVertical: 7 },
+  coachReasonToggleText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10 },
+  coachReasonPanel: { borderLeftWidth: 2, borderLeftColor: COLORS.borderLight, paddingLeft: 11, paddingVertical: 2 },
+  coachReasonText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
+  quickActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 9, marginBottom: 22 },
+  quickAction: { flex: 1, minWidth: 0, minHeight: 100, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, padding: 11, gap: 8, justifyContent: 'flex-start' },
+  quickIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
+  quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 12 },
   errorScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background, paddingHorizontal: 28 },
   errorIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
   errorTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, textAlign: 'center', marginBottom: 8 },
