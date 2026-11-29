@@ -157,6 +157,7 @@ def award_points(
     event_type: str,
     points: int,
     metadata: dict[str, Any] | None = None,
+    reward_date: date | None = None,
 ) -> dict[str, Any]:
     """Atomically award points once for a unique, verified event."""
     result = get_supabase().rpc(
@@ -167,6 +168,7 @@ def award_points(
             "p_event_type": event_type,
             "p_points": points,
             "p_metadata": metadata or {},
+            "p_reward_date": str(reward_date or date.today()),
         },
     ).execute()
     row = result.data[0] if isinstance(result.data, list) and result.data else result.data
@@ -176,6 +178,7 @@ def award_points(
         "awarded": bool(row.get("awarded")),
         "total_points": int(row.get("total_points") or 0),
         "points": points if row.get("awarded") else 0,
+        "cap_reached": bool(row.get("cap_reached")),
     }
 
 
