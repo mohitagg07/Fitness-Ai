@@ -298,16 +298,6 @@ export default function ThreeMuscleScene({
     dragging: false,
   });
 
-  if (Platform.OS === 'web') {
-    return (
-      <View style={[styles.container, styles.webFallback]}>
-        <Text variant="caption" color={COLORS.textMuted} align="center">
-          Interactive 3D rendering is available in the mobile app. Use the front and back maps in this preview.
-        </Text>
-      </View>
-    );
-  }
-
   const panResponder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     // Only capture intentional horizontal drags. Vertical gestures remain
@@ -332,6 +322,16 @@ export default function ThreeMuscleScene({
     onPanResponderRelease: () => { controls.current.dragging = false; },
     onPanResponderTerminate: () => { controls.current.dragging = false; },
   }), []);
+
+  if (Platform.OS === 'web') {
+    return (
+      <View style={[styles.container, styles.webFallback]}>
+        <Text variant="caption" color={COLORS.textMuted} align="center">
+          Interactive 3D rendering is available in the mobile app. Use the front and back maps in this preview.
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
