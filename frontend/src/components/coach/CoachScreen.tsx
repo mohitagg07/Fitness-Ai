@@ -168,8 +168,8 @@ function AnimatedPictogram({ pose, color }: { pose: ExercisePose; color: string 
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(breathe, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(breathe, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(breathe, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(breathe, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }),
       ])
     );
     loop.start();
@@ -1506,8 +1506,7 @@ export default function CoachScreen() {
               colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFillObject}
-              pointerEvents="none"
+              style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]}
             />
           ) : null}
           <Ionicons
