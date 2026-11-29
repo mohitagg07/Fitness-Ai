@@ -1205,3 +1205,54 @@ def test_home_bodyweight_profile_uses_safe_default_without_question():
     result = _ensure_workout_setup_follow_up(state)
 
     assert result["required_follow_up"] is None
+
+def test_memory_recall_uses_current_and_recent_user_context(monkeypatch):
+    from agents import coach_agent
+
+    calls = []
+
+    def fake_recall(user_id, query, n_results=5):
+        calls.append((user_id, query, n_results))
+        return {
+            "what about food?": ["Diet preference: vegetarian"],
+            "I train after work at 7 PM.": [
+                "Training preference: evenings",
+                "Diet preference: vegetarian",
+            ],
+            "I prefer simple Indian meals.": ["Meal preference: simple Indian meals"],
+        }.get(query, [])
+
+    monkeypatch.setattr(coach_agent, "recall", fake_recall)
+    state = {
+        "user_id": "athlete-123",
+        "user_message": "what about food?",
+        "prior_messages": [
+            {"role": "user", "content": "I prefer simple Indian meals."},
+            {"role": "assistant", "content": "I can help with that."},
+            {"role": "user", "content": "I train after work at 7 PM."},
+            {"role": "user", "content": "what about food?"},
+        ],
+        "emergency": False,
+    }
+
+    result = coach_agent.recall_memory_node(state)
+
+    assert [call[1] for call in calls] == [
+        "what about food?",
+        "I train after work at 7 PM.",
+        "I prefer simple Indian meals.",
+    ]
+    assert all(call[0] == "athlete-123" for call in calls)
+    assert calls[0][2] == 6
+    assert calls[1][2] == 3
+    assert result["long_term_memories"] == [
+        "Diet preference: vegetarian",
+        "Training preference: evenings",
+        "Meal preference: simple Indian meals",
+    ]
+    assert result["memory_retrieval"] == {
+        "queries_used": 3,
+        "facts_recalled": 3,
+        "source": "saved_user_facts",
+    }
+
