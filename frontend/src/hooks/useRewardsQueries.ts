@@ -51,7 +51,7 @@ export function useRewardsSummary() {
   return useQuery<RewardsSummary>({
     queryKey: qk.rewards.summary(),
     queryFn: async () => (await rewardsApi.getSummary()).data as RewardsSummary,
-    staleTime: STALE.short,
+    staleTime: 0,
     retry: 1,
   });
 }
