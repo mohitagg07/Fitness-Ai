@@ -632,7 +632,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                   <TextInput style={styles.numInput} placeholder="e.g. 78.5" placeholderTextColor={COLORS.textMuted} value={weightInput} onChangeText={setWeightInput} keyboardType="decimal-pad" returnKeyType="done" onSubmitEditing={logWeight} accessibilityLabel="Body weight in kilograms" />
                   <Text style={styles.unitLabel}>kg</Text>
                   <PressableScale style={styles.logBtn} onPress={logWeight} accessibilityRole="button">
-                    <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} pointerEvents="none" />
+                    <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]} />
                     <Text style={styles.logBtnText}>LOG</Text>
                   </PressableScale>
                 </View>
@@ -705,7 +705,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                   <TextInput style={styles.numInput} placeholder="e.g. 75" placeholderTextColor={COLORS.textMuted} value={recoveryInput} onChangeText={setRecoveryInput} keyboardType="numeric" returnKeyType="done" onSubmitEditing={logRecovery} accessibilityLabel="Self-reported recovery score from 0 to 100" />
                   <Text style={styles.unitLabel}>/ 100</Text>
                   <PressableScale style={styles.logBtn} onPress={logRecovery} accessibilityRole="button">
-                      <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} pointerEvents="none" />
+                      <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]} />
                       <Text style={styles.logBtnText}>LOG</Text>
                     </PressableScale>
                 </View>
