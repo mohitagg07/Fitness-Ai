@@ -1,4 +1,4 @@
-// VYRN — Vern Coach Screen v3
+// VYRN — VYRN Coach Screen v3
 // Full 7-card response system:
 //   workout_plan  → WorkoutCard   (exercise table + rest + intensity)
 //   live_set      → LiveSetCard   (set analysis + next action + insight)
@@ -1000,7 +1000,12 @@ function weekdayKeyLocal(): string {
 export default function CoachScreen() {
   const responsive = useResponsiveLayout();
   const insets = useSafeAreaInsets();
-  const [input, setInput]   = useState('');
+  const [input, setInput] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  const speechModuleRef = useRef<any>(null);
+  const speechSubscriptionsRef = useRef<Array<{ remove: () => void }>>([]);
+  const speechBaseRef = useRef('');
   const [serverStatus, setServerStatus] = useState<'online' | 'offline' | 'unknown'>('unknown');
   const [memoryVisible, setMemoryVisible] = useState(false);
   const [isEnrichingResponse, setIsEnrichingResponse] = useState(false);
@@ -1324,13 +1329,102 @@ export default function CoachScreen() {
     const message = text || input.trim();
     if (!message || isStreaming || isEnrichingResponse) return;
 
+    if (isListening) {
+      try { speechModuleRef.current?.stop(); } catch { /* Recognition may already have ended. */ }
+    }
+    speechBaseRef.current = '';
     setInput('');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
     addChatMessage('user', message);
     pendingUserMessageRef.current = message;
 
     void sendStream(message);
-  }, [input, isStreaming, isEnrichingResponse, addChatMessage, sendStream]);
+  }, [input, isStreaming, isEnrichingResponse, isListening, addChatMessage, sendStream]);
+
+
+  const toggleVoiceInput = useCallback(async () => {
+    if (isListening) {
+      try {
+        speechModuleRef.current?.stop();
+      } catch {
+        setIsListening(false);
+      }
+      return;
+    }
+
+    setSpeechError(null);
+    try {
+      // Load on demand so an Expo Go session without the native module can
+      // still render the app; dictation activates in a custom development build.
+      const { ExpoSpeechRecognitionModule } = await import('expo-speech-recognition');
+      const speech = ExpoSpeechRecognitionModule;
+      speechModuleRef.current = speech;
+
+      if (!speech.isRecognitionAvailable()) {
+        setSpeechError('Voice input is unavailable in this browser or app build.');
+        return;
+      }
+
+      const permission = await speech.requestPermissionsAsync();
+      if (!permission.granted) {
+        setSpeechError('Allow microphone and speech recognition access to dictate a message.');
+        return;
+      }
+
+      if (speechSubscriptionsRef.current.length === 0) {
+        speechSubscriptionsRef.current = [
+          speech.addListener('start', () => {
+            setIsListening(true);
+            setSpeechError(null);
+          }),
+          speech.addListener('end', () => setIsListening(false)),
+          speech.addListener('result', (event) => {
+            const transcript = event.results?.[0]?.transcript?.trim();
+            if (!transcript) return;
+            const prefix = speechBaseRef.current;
+            const separator = prefix && !/\\s$/.test(prefix) ? ' ' : '';
+            setInput(`${prefix}${separator}${transcript}`);
+          }),
+          speech.addListener('error', (event) => {
+            setIsListening(false);
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+              setSpeechError('Microphone or speech recognition permission was denied.');
+            } else if (event.error === 'no-speech') {
+              setSpeechError('No speech detected. Tap the microphone and try again.');
+            } else {
+              setSpeechError('Voice input stopped. Please try again.');
+            }
+          }),
+        ];
+      }
+
+      speechBaseRef.current = input.trim()
+        ? `${input.trim()} `
+        : '';
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+      speech.start({
+        lang: 'en-IN',
+        interimResults: true,
+        maxAlternatives: 1,
+        continuous: false,
+        addsPunctuation: true,
+        contextualStrings: ['VYRN', 'workout', 'protein', 'recovery', 'training'],
+      });
+    } catch {
+      setIsListening(false);
+      setSpeechError('Voice input needs the VYRN development build. Rebuild the app after installing the latest version.');
+    }
+  }, [input, isListening]);
+
+  useEffect(() => () => {
+    speechSubscriptionsRef.current.forEach((subscription) => subscription.remove());
+    speechSubscriptionsRef.current = [];
+    try {
+      speechModuleRef.current?.abort();
+    } catch {
+      // The native recognizer may already be inactive during unmount.
+    }
+  }, []);
 
   useEffect(() => {
     if (chatHistory.length > 0) {
@@ -1344,7 +1438,7 @@ export default function CoachScreen() {
       {item.role === 'assistant' && (
         <View style={S.roleLabelRow}>
           <Ionicons name="flash" size={10} color={COLORS.recoveryHigh} />
-          <Text style={S.roleLabel}>VERN</Text>
+          <Text style={S.roleLabel}>VYRN</Text>
         </View>
       )}
       {item.role === 'assistant'
@@ -1375,7 +1469,7 @@ export default function CoachScreen() {
         <View style={S.headerTopRow}>
           <Logo size="md" />
           <View style={S.headerTitleCol}>
-            <Text style={S.headerTitle}>Vern Coach</Text>
+            <Text style={S.headerTitle}>VYRN Coach</Text>
             <Text style={S.headerSub}>Training · technique · recovery</Text>
           </View>
           <View style={S.headerIcons}>
@@ -1489,7 +1583,7 @@ export default function CoachScreen() {
       {chatHistory.length === 0 ? (
         <ScrollView style={S.emptyScroll} contentContainerStyle={S.emptyContent} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
           <Reveal distance={12} duration={520} style={S.emptyHero}>
-            <Text style={S.emptyEyebrow}>ASK VERN COACH</Text>
+            <Text style={S.emptyEyebrow}>ASK VYRN COACH</Text>
             <Text style={S.emptyTitle}>{coachWelcome.title}</Text>
             <Text style={S.emptySubtitle}>{coachWelcome.subtitle}</Text>
           </Reveal>
@@ -1562,7 +1656,7 @@ export default function CoachScreen() {
               style={S.input}
               value={input}
               onChangeText={setInput}
-              placeholder="Ask about a workout, movement or recovery..."
+              placeholder="Ask VYRN about training or recovery..."
               placeholderTextColor={COLORS.textSecondary}
               multiline
               maxLength={2000}
@@ -1573,7 +1667,29 @@ export default function CoachScreen() {
               underlineColorAndroid="transparent"
             />
           </View>
+          {isListening ? (
+            <View style={S.voiceStatus}>
+              <View style={S.voiceStatusDot} />
+              <Text style={S.voiceStatusText}>Listening · speak now</Text>
+            </View>
+          ) : speechError ? (
+            <Text style={S.voiceErrorText}>{speechError}</Text>
+          ) : null}
         </View>
+        <PressableScale
+          style={[S.voiceBtn, isListening && S.voiceBtnActive]}
+          onPress={() => void toggleVoiceInput()}
+          disabled={isStreaming || isEnrichingResponse}
+          accessibilityRole="button"
+          accessibilityLabel={isListening ? 'Stop voice input' : 'Start voice input'}
+          accessibilityHint="Transcribes your speech into the message field. Review it before sending."
+        >
+          <Ionicons
+            name={isListening ? 'stop' : 'mic-outline'}
+            size={19}
+            color={isListening ? COLORS.primaryGreen : COLORS.text}
+          />
+        </PressableScale>
         <PressableScale
           style={[S.sendBtn, (!input.trim() || isStreaming || isEnrichingResponse) && S.sendBtnOff]}
           onPress={() => sendMessage()}
@@ -1834,6 +1950,20 @@ const S = StyleSheet.create({
     flex: 1, backgroundColor: 'transparent', borderRadius: 0,
     paddingHorizontal: 0, paddingVertical: 10, color: COLORS.text,
     fontFamily: FONTS.regular, fontSize: 14, maxHeight: 110,
+  },
+  voiceStatus: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, paddingBottom: 7 },
+  voiceStatusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
+  voiceStatusText: { color: COLORS.primaryGreen, fontFamily: FONTS.medium, fontSize: 10 },
+  voiceErrorText: { color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 9, lineHeight: 13, paddingHorizontal: 12, paddingBottom: 7 },
+  voiceBtn: {
+    width: 44, height: 46, borderRadius: 15,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: COLORS.cardElevated,
+    borderWidth: 1, borderColor: COLORS.border,
+  },
+  voiceBtnActive: {
+    backgroundColor: alpha(COLORS.primaryGreen, 0.12),
+    borderColor: alpha(COLORS.primaryGreen, 0.45),
   },
   sendBtn: {
     width: 46, height: 46, borderRadius: 15,
