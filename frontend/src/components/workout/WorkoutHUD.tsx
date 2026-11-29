@@ -1241,7 +1241,7 @@ function WorkoutHUD() {
           || activeSession.workout_type
           || activeSession.name
           || 'Training session'
-      ).replace(/[_-]+/g, ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+      ).replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
       setSummaryData({
         ...fallbackSummary,
         athlete_name: user?.full_name || profile?.full_name || null,
