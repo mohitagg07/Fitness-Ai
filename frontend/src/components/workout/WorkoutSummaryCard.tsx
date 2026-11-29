@@ -145,7 +145,7 @@ function RecoveryRing({ pct }: { pct: number }) {
           strokeDashoffset={dashOffset}
           strokeLinecap="round"
           rotation={-90}
-          origin={`${size / 2}, ${size / 2}`}
+          originX={size / 2} originY={size / 2}
         />
       </Svg>
       <Text variant="caption" weight="bold" numeric color={color} style={recStyles.pct}>{Math.round(clamped)}%</Text>
@@ -309,13 +309,13 @@ function WorkoutSummaryCard({ visible, data, onClose }: Props) {
     badgeRotate.setValue(-1);
     mount.setValue(0);
 
-    Animated.spring(scaleIn, { toValue: 1, useNativeDriver: true, friction: 7, tension: 70 }).start();
+    Animated.spring(scaleIn, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 7, tension: 70 }).start();
     Animated.sequence([
       Animated.delay(120),
       Animated.parallel([
-        Animated.spring(badgeScale, { toValue: 1, useNativeDriver: true, friction: 5, tension: 60 }),
-        Animated.spring(badgeRotate, { toValue: 0, useNativeDriver: true, friction: 6, tension: 50 }),
-        Animated.timing(mount, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.spring(badgeScale, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 5, tension: 60 }),
+        Animated.spring(badgeRotate, { toValue: 0, useNativeDriver: Platform.OS !== 'web', friction: 6, tension: 50 }),
+        Animated.timing(mount, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
       ]),
     ]).start();
 
