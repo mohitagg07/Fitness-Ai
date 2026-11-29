@@ -28,8 +28,8 @@ LEVELS = [
 REWARD_RULES = [
     {
         "event_type": "training_day",
-        "title": "Complete a training day",
-        "detail": "First completed workout of the day; additional sessions do not add more daily workout points.",
+        "title": "Complete a planned workout",
+        "detail": "First completed, saved-plan workout of the day. Extra sessions do not add more workout points.",
         "points": 40,
     },
     {
@@ -49,12 +49,6 @@ REWARD_RULES = [
         "title": "Reach your water target",
         "detail": "Awarded once after recorded water logs reach the day's calculated target.",
         "points": 10,
-    },
-    {
-        "event_type": "personal_record",
-        "title": "Set a new personal record",
-        "detail": "Awarded only after the new record is successfully saved.",
-        "points": 25,
     },
 ]
 
@@ -287,7 +281,6 @@ def get_rewards_summary(user_id: str) -> dict[str, Any]:
         "recovery_checkin": ("Recovery check-in", "Daily recovery details saved"),
         "protein_target": ("Protein target reached", "Recorded food logs met the daily target"),
         "hydration_target": ("Water target reached", "Recorded water logs met the daily target"),
-        "personal_record": ("Personal record saved", "A new PR was persisted"),
     }
     recent_activity = []
     for row in recent_rows:
@@ -304,13 +297,21 @@ def get_rewards_summary(user_id: str) -> dict[str, Any]:
 
     achievements = []
     for definition in ACHIEVEMENTS:
-        count_result = (
-            sb.table("athlete_points_ledger")
-            .select("id", count="exact", head=True)
-            .eq("user_id", user_id)
-            .eq("event_type", definition["event_type"])
-            .execute()
-        )
+        if definition["event_type"] == "personal_record":
+            count_result = (
+                sb.table("personal_records")
+                .select("exercise_name", count="exact", head=True)
+                .eq("user_id", user_id)
+                .execute()
+            )
+        else:
+            count_result = (
+                sb.table("athlete_points_ledger")
+                .select("id", count="exact", head=True)
+                .eq("user_id", user_id)
+                .eq("event_type", definition["event_type"])
+                .execute()
+            )
         current = int(count_result.count or 0)
         target = int(definition["target"])
         achievements.append({
@@ -326,5 +327,6 @@ def get_rewards_summary(user_id: str) -> dict[str, Any]:
         "recent_activity": recent_activity,
         "achievements": achievements,
         "earning_rules": REWARD_RULES,
+        "daily_reward_cap_points": 75,
         "disclaimer": "Points recognize verified habits. They are not a health score, and missed days never remove points.",
     }
