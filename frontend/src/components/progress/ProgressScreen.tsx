@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import Svg, { Line, Path, Circle, Text as SvgT } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { progressApi, nutritionApi, profileApi, describeApiError } from '../../utils/api';
 import { COLORS, recoveryColor, alpha } from '../../theme/colors';
@@ -90,7 +91,7 @@ const P = StyleSheet.create({
 });
 
 function MacroRing({ pct, color, label, value }: { pct: number; color: string; label: string; value: string }) {
-  const size = 72, stroke = 7;
+  const size = 60, stroke = 6;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const safePct = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
@@ -108,7 +109,7 @@ function MacroRing({ pct, color, label, value }: { pct: number; color: string; l
   }, [animatedPct, safePct, reduceMotion]);
   const offset = animatedPct.interpolate({ inputRange: [0, 100], outputRange: [circumference, 0] });
   return (
-    <View style={{ alignItems: 'center', gap: 4 }}>
+    <View style={{ width: '48%', alignItems: 'center', gap: 4 }}>
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
           <Circle cx={size / 2} cy={size / 2} r={radius} stroke={COLORS.border} strokeWidth={stroke} fill="none" />
@@ -130,7 +131,7 @@ function TodayMacros({ todayData }: { todayData: any }) {
   return (
     <View style={styles.macrosCard}>
       <Text style={styles.sectionLabel}>TODAY'S NUTRITION</Text>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+      <View style={styles.macroGrid}>
         <MacroRing pct={percent(consumed.calories || 0, targets.calories || 0)} color={COLORS.calories} label="CALORIES" value={String(Math.round(consumed.calories || 0))} />
         <MacroRing pct={percent(consumed.protein_g || 0, targets.protein_g || 0)} color={COLORS.recoveryHigh} label="PROTEIN" value={Math.round(consumed.protein_g || 0) + 'g'} />
         <MacroRing pct={percent(consumed.carbs_g || 0, targets.carbs_g || 0)} color={COLORS.strain} label="CARBS" value={Math.round(consumed.carbs_g || 0) + 'g'} />
@@ -275,6 +276,7 @@ function ProgressHubCard({
   title,
   description,
   accent,
+  imageUri,
   onPress,
   wide = false,
 }: {
@@ -282,6 +284,7 @@ function ProgressHubCard({
   title: string;
   description: string;
   accent: string;
+  imageUri: string;
   onPress: () => void;
   wide?: boolean;
 }) {
@@ -292,14 +295,24 @@ function ProgressHubCard({
       accessibilityRole="button"
       accessibilityLabel={title + '. ' + description}
     >
-      <View style={[styles.hubIcon, { backgroundColor: alpha(accent, 0.12), borderColor: alpha(accent, 0.24) }]}>
-        <Ionicons name={icon} size={20} color={accent} />
+      <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFillObject} contentFit="cover" transition={220} cachePolicy="memory-disk" />
+      <LinearGradient
+        colors={['rgba(4,8,10,0.02)', 'rgba(4,8,10,0.42)', 'rgba(4,8,10,0.90)']}
+        locations={[0, 0.48, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]}
+      />
+      <View style={styles.hubCardTop}>
+        <View style={[styles.hubIcon, { backgroundColor: 'rgba(4,8,10,0.42)', borderColor: 'rgba(255,255,255,0.22)' }]}>
+          <Ionicons name={icon} size={19} color={accent} />
+        </View>
+        <View style={styles.hubArrow}><Ionicons name="arrow-up-right" size={17} color="#FFFFFF" /></View>
       </View>
       <View style={styles.hubCopy}>
         <Text style={styles.hubTitle}>{title}</Text>
-        <Text style={styles.hubDescription}>{description}</Text>
+        <Text style={styles.hubDescription} numberOfLines={2}>{description}</Text>
       </View>
-      <Ionicons name="arrow-forward" size={16} color={COLORS.textMuted} />
     </PressableScale>
   );
 }
@@ -538,7 +551,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
       )}
 
       {activeTab === 'overview' ? (
-        <Reveal key="overview" distance={7}>
+        <Reveal key="overview" distance={7} style={styles.flexFill}>
           <ScrollView
             style={styles.hubScroll}
             contentContainerStyle={[styles.hubContent, { width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: Math.max(insets.bottom, 12) + 44 }]}
@@ -555,6 +568,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
               title="Body & strength"
               description="Weight history, training consistency and personal records."
               accent={COLORS.primaryGreen}
+              imageUri="https://images.unsplash.com/photo-1741156229623-da94e6d7977d?auto=format&fit=crop&w=1200&q=80"
               onPress={() => selectTab('body')}
               wide
             />
@@ -564,6 +578,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                 title="Recovery"
                 description="Readiness and muscle recovery."
                 accent={COLORS.strain}
+                imageUri="https://cdn.shopify.com/s/files/1/1274/4537/articles/ChatGPT_Image_Oct_7_2025_03_22_59_PM.png?v=1759865026"
                 onPress={() => selectTab('recovery')}
               />
               <ProgressHubCard
@@ -571,6 +586,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                 title="Analytics"
                 description="Training trends and performance."
                 accent={COLORS.recoveryBlue}
+                imageUri="https://mymorelifefitness.com/img/cardio.png"
                 onPress={() => selectTab('analytics')}
               />
               <ProgressHubCard
@@ -578,15 +594,17 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
                 title="Weekly review"
                 description="Sessions, consistency and weekly patterns."
                 accent={COLORS.coachPurple}
+                imageUri="https://images.unsplash.com/photo-1744060204728-f68e434a3edf?auto=format&fit=crop&w=1000&q=80"
                 onPress={() => selectTab('review')}
               />
             </View>
           </ScrollView>
         </Reveal>
       ) : activeTab === 'review' ? (
-        <Reveal key={activeTab} distance={7}><WeeklyReviewScreen /></Reveal>
+        <Reveal key={activeTab} distance={7} style={styles.flexFill}><WeeklyReviewScreen /></Reveal>
       ) : activeTab === 'analytics' ? (
-        <Reveal key={activeTab} distance={7}><ScrollView
+        <Reveal key={activeTab} distance={7} style={styles.flexFill}><ScrollView
+          style={styles.flexFill}
           contentContainerStyle={[styles.scroll, { width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: Math.max(insets.bottom, 12) + 44 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primaryGreen} />}
         >
@@ -601,7 +619,8 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
           />
         </ScrollView></Reveal>
       ) : (
-        <Reveal key={activeTab} distance={7}><ScrollView
+        <Reveal key={activeTab} distance={7} style={styles.flexFill}><ScrollView
+          style={styles.flexFill}
           contentContainerStyle={[styles.scroll, { width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center', paddingBottom: Math.max(insets.bottom, 12) + 44 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primaryGreen} />}
         >
@@ -639,11 +658,29 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
 
           {activeTab === 'nutrition' && (
             <>
-              <PressableScale style={styles.logFoodBtn} onPress={() => setLogFoodVisible(true)}>
-                <LinearGradient colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} pointerEvents="none" />
-                <Ionicons name="add-circle" size={18} color={COLORS.background} />
-                <Text style={styles.logFoodBtnText}>ADD FOOD</Text>
-              </PressableScale>
+              <View style={styles.nutritionCover}>
+                <Image source={{ uri: 'https://proteinmeals.co/images/hero-meal-prep.jpg' }} style={StyleSheet.absoluteFillObject} contentFit="cover" transition={220} cachePolicy="memory-disk" />
+                <LinearGradient
+                  colors={['rgba(4,8,10,0.02)', 'rgba(4,8,10,0.38)', 'rgba(4,8,10,0.88)']}
+                  locations={[0, 0.45, 1]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]}
+                />
+                <View style={styles.nutritionCoverContent}>
+                  <Text style={styles.nutritionCoverEyebrow}>TODAY'S INTAKE</Text>
+                  <Text style={styles.nutritionCoverTitle}>
+                    {Math.round(todayData?.consumed?.calories || 0).toLocaleString()} <Text style={styles.nutritionCoverUnit}>kcal</Text>
+                  </Text>
+                  <Text style={styles.nutritionCoverDescription}>
+                    {todayData ? 'Your food log, portions and macro balance.' : 'Start with what you ate. Refine the details as you go.'}
+                  </Text>
+                  <PressableScale style={styles.nutritionCoverAction} onPress={() => setLogFoodVisible(true)} accessibilityRole="button">
+                    <Ionicons name="add" size={17} color={COLORS.background} />
+                    <Text style={styles.nutritionCoverActionText}>Log a meal</Text>
+                  </PressableScale>
+                </View>
+              </View>
               <TodayMacros todayData={todayData} />
               <TodayMeals meals={todayData?.meals_today || []} />
               <CaloriesChart history={nutrition} targetCal={targetCal} />
@@ -699,22 +736,25 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
+  flexFill: { flex: 1, minHeight: 0 },
   progressNavRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 4 },
   overviewBack: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 12, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
   overviewBackText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10 },
-  hubScroll: { flex: 1 },
+  hubScroll: { flex: 1, minHeight: 0 },
   hubContent: { paddingHorizontal: 18, paddingTop: 17, paddingBottom: 36, gap: 12 },
   hubIntro: { gap: 5, marginBottom: 7 },
   hubEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.25 },
   hubHeading: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 25, lineHeight: 31, letterSpacing: -0.6 },
   hubSubheading: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18, maxWidth: 360 },
-  hubGrid: { flexDirection: 'column', gap: 10, marginTop: 1 },
-  hubCard: { width: '100%', minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, marginBottom: 0 },
-  hubCardWide: { width: '100%', minHeight: 78, backgroundColor: COLORS.cardElevated },
-  hubIcon: { width: 38, height: 38, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  hubCopy: { flex: 1, minWidth: 0, gap: 4 },
-  hubTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 13, lineHeight: 17 },
-  hubDescription: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
+  hubGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 1 },
+  hubCard: { width: '48%', minHeight: 156, borderRadius: 17, overflow: 'hidden', position: 'relative', padding: 13, justifyContent: 'space-between', backgroundColor: COLORS.cardElevated },
+  hubCardWide: { width: '100%', minHeight: 190, padding: 16 },
+  hubCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  hubIcon: { width: 36, height: 36, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  hubArrow: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(4,8,10,0.42)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
+  hubCopy: { minWidth: 0, gap: 4 },
+  hubTitle: { color: '#FFFFFF', fontFamily: FONTS.numericSemibold, fontSize: 15, lineHeight: 19 },
+  hubDescription: { color: 'rgba(255,255,255,0.84)', fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
   header: { paddingHorizontal: 20, paddingBottom: 19, borderBottomWidth: 1, borderBottomColor: COLORS.border, gap: 7 },
   headerTopRow: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 7 },
   headerEyebrow: { fontFamily: FONTS.bold,  color: COLORS.primaryGreen, fontSize: 10, fontWeight: '800', letterSpacing: 1.75 },
@@ -745,7 +785,8 @@ const styles = StyleSheet.create({
   unitLabel: { fontFamily: FONTS.semibold,  color: COLORS.textMuted, fontSize: 14, fontWeight: '600' },
   logBtn: { backgroundColor: COLORS.cardElevated, borderRadius: 16, paddingHorizontal: 19, paddingVertical: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   logBtnText: { fontFamily: FONTS.bold,  color: COLORS.background, fontSize: 13, fontWeight: '800', letterSpacing: 1 },
-  macrosCard: { backgroundColor: COLORS.card, borderRadius: 25, padding: 19, borderWidth: 1, borderColor: COLORS.borderLight, marginBottom: 17 },
+  macrosCard: { backgroundColor: COLORS.card, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: COLORS.border, marginBottom: 17 },
+  macroGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 13, paddingHorizontal: 2 },
   remainingRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 10 },
   remainingLabel: { fontFamily: FONTS.semibold,  color: COLORS.textMuted, fontSize: 11, fontWeight: '600' },
   remainingVal: { fontFamily: FONTS.regular,  color: COLORS.textSecondary, fontSize: 11 },
@@ -765,8 +806,14 @@ const styles = StyleSheet.create({
   statVal: { fontFamily: FONTS.numericSemibold,  color: COLORS.primaryGreen, fontSize: 18, fontWeight: '800' },
   statLabel: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 1, marginTop: 2 },
   chartCard: { backgroundColor: COLORS.card, borderRadius: 19, padding: 17, borderWidth: 1, borderColor: COLORS.border, marginBottom: 16 },
-  logFoodBtn: { backgroundColor: COLORS.cardElevated, borderRadius: 15, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16, overflow: 'hidden' },
-  logFoodBtnText: { fontFamily: FONTS.bold,  color: COLORS.background, fontSize: 14, fontWeight: '800', letterSpacing: 0.5 },
+  nutritionCover: { minHeight: 190, borderRadius: 18, overflow: 'hidden', position: 'relative', marginBottom: 17, backgroundColor: COLORS.cardElevated },
+  nutritionCoverContent: { flex: 1, minHeight: 190, padding: 16, justifyContent: 'flex-end', alignItems: 'flex-start' },
+  nutritionCoverEyebrow: { color: 'rgba(255,255,255,0.88)', fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.2, marginBottom: 6 },
+  nutritionCoverTitle: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 29, lineHeight: 34 },
+  nutritionCoverUnit: { color: 'rgba(255,255,255,0.92)', fontFamily: FONTS.semibold, fontSize: 15 },
+  nutritionCoverDescription: { color: 'rgba(255,255,255,0.86)', fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15, marginTop: 3, marginBottom: 12 },
+  nutritionCoverAction: { minHeight: 38, paddingHorizontal: 12, borderRadius: 11, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  nutritionCoverActionText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11 },
   streaksRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   streakCard: { flex: 1, backgroundColor: COLORS.card, borderRadius: 22, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: COLORS.border },
   streakVal: { fontFamily: FONTS.numericSemibold,  color: COLORS.text, fontSize: 22, fontWeight: '800', marginTop: 4 },
