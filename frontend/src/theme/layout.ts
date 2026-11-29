@@ -15,24 +15,12 @@ export const LAYOUT = {
 };
 
 export const ELEVATION = {
-  none: {
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  low: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 3,
-  },
-  glow: (color: string) => ({
-    shadowColor: color,
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 4,
-  }),
+  // VYRN uses borders and surface contrast instead of drop shadows.
+  // Keeping these tokens intentionally flat also avoids legacy shadow props
+  // on React Native Web and keeps native cards visually consistent.
+  none: {},
+  low: { elevation: 0 },
+  glow: (_color: string) => ({}),
 };
 
 export const ICON_SIZE = {
