@@ -851,11 +851,18 @@ function WorkoutHUD() {
       await prepareCoachWorkoutDraft(decision);
     } catch (error: any) {
       const message = formatPlanPrepareError(error);
-      Alert.alert(
-        'Could not prepare workout',
-        message || 'Could not save the workout draft. Check your connection and try again.',
-        [{ text: 'OK' }, { text: 'Open Coach', onPress: () => router.push('/(tabs)/coach') }],
-      );
+      const visibleMessage = message || 'Could not save the workout draft. Check your connection and try again.';
+      if (Platform.OS === 'web') {
+        // React Native Web does not render Alert.alert button arrays. Use its
+        // supported title/message form so the API's 409 detail is not hidden.
+        Alert.alert('Could not prepare workout', visibleMessage);
+      } else {
+        Alert.alert(
+          'Could not prepare workout',
+          visibleMessage,
+          [{ text: 'OK' }, { text: 'Open Coach', onPress: () => router.push('/(tabs)/coach') }],
+        );
+      }
     } finally {
       setIsBuildingPlan(false);
     }
