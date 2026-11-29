@@ -22,6 +22,7 @@ from schemas.models import SetLog
 from core.security import get_current_user
 from db.supabase_client import get_supabase, upsert_agent_state, get_full_user_context
 from services.pr_validator import validate_logged_weight, find_new_personal_records
+from services.rewards import award_points_best_effort
 from typing import Optional, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -878,6 +879,46 @@ async def complete_session(
     except Exception:
         pass
 
+    # ── Award points only after the workout and any PRs have been persisted.
+    # The training-day key intentionally limits workout points to one per
+    # server calendar day, so multiple sessions cannot encourage overtraining.
+    reward_events = []
+    training_reward = award_points_best_effort(
+        user_id,
+        f"training-day:{date.today().isoformat()}",
+        "training_day",
+        40,
+        {"session_id": session_id},
+    )
+    if training_reward.get("awarded"):
+        reward_events.append({
+            "event_type": "training_day",
+            "title": "Training day completed",
+            "points": 40,
+        })
+
+    # A PR is rewarded only after the existing PR upsert succeeded above.
+    for index, pr in enumerate(new_prs):
+        pr_reward = award_points_best_effort(
+            user_id,
+            f"personal-record:{session_id}:{index}:{pr.get('reps')}",
+            "personal_record",
+            25,
+            {
+                "session_id": session_id,
+                "exercise_name": pr.get("exercise_name"),
+                "weight_kg": pr.get("weight_kg"),
+                "reps": pr.get("reps"),
+            },
+        )
+        if pr_reward.get("awarded"):
+            reward_events.append({
+                "event_type": "personal_record",
+                "title": "Personal record saved",
+                "exercise_name": pr.get("exercise_name"),
+                "points": 25,
+            })
+
     # ── Coach message: short, deterministic, grounded in this session's
     # own numbers — no LLM call on this path (latency-sensitive, and a
     # failed LLM call shouldn't ever block the completion summary). Mirrors
@@ -1085,6 +1126,8 @@ async def complete_session(
         "coach_message": coach_message,
         "workout_streak": workout_streak,
         "protein_streak": protein_streak,
+        "reward_events": reward_events,
+        "reward_points_earned": sum(int(item.get("points") or 0) for item in reward_events),
     }
 
     response_payload = {
