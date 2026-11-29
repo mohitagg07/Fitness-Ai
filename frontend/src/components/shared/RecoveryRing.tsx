@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { COLORS, recoveryColor, recoveryLabel, alpha } from '../../theme/colors';
+import { COLORS, recoveryColor, alpha } from '../../theme/colors';
 import { HEADLINE, SCORE_DISPLAY } from '../../theme/typography';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -56,7 +56,6 @@ export default function RecoveryRing({
           styles.glow,
           {
             width: size, height: size, borderRadius: size / 2,
-            shadowColor: color,
           },
         ]}
       >
@@ -78,7 +77,7 @@ export default function RecoveryRing({
             strokeDashoffset={strokeDashoffset}
             fill="none"
             rotation="-90"
-            origin={`${size / 2}, ${size / 2}`}
+            originX={size / 2} originY={size / 2}
           />
         </Svg>
       </View>
@@ -96,13 +95,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
-  glow: {
-    position: 'absolute',
-    shadowOpacity: 0.5,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 12,
-  },
+  glow: { position: 'absolute' },
   centerContent: { alignItems: 'center', justifyContent: 'center' },
   score: {
     ...SCORE_DISPLAY,
