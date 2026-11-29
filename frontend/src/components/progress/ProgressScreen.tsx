@@ -307,7 +307,7 @@ function ProgressHubCard({
         <View style={[styles.hubIcon, { backgroundColor: 'rgba(4,8,10,0.42)', borderColor: 'rgba(255,255,255,0.22)' }]}>
           <Ionicons name={icon} size={19} color={accent} />
         </View>
-        <View style={styles.hubArrow}><Ionicons name="arrow-up-right" size={17} color="#FFFFFF" /></View>
+        <View style={styles.hubArrow}><Ionicons name="arrow-forward" size={17} color="#FFFFFF" /></View>
       </View>
       <View style={styles.hubCopy}>
         <Text style={styles.hubTitle}>{title}</Text>
