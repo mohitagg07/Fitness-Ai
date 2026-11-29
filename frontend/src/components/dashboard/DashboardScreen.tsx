@@ -389,6 +389,13 @@ export default function DashboardScreen() {
         </View>
 
         <View style={styles.todayPlanCard}>
+          {isPending && !summary ? (
+            <View style={styles.todayPlanLoading} accessibilityRole="progressbar" accessibilityLabel="Loading today's training focus">
+              <ActivityIndicator size="small" color={COLORS.primaryGreen} />
+              <Text style={styles.todayPlanLoadingText}>Preparing your daily focus…</Text>
+            </View>
+          ) : (
+            <>
           <View style={styles.todayPlanVisual}>
             {focusVisual.imageUri && !focusImageFailed ? (
               <Image
@@ -490,6 +497,8 @@ export default function DashboardScreen() {
             </Text>
             <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
           </PressableScale>
+            </>
+          )}
         </View>
 
         <View style={styles.sectionHeading}>
@@ -884,6 +893,8 @@ const styles = StyleSheet.create({
   },
   greeting: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2 },
   greetingSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
+  todayPlanLoading: { minHeight: 150, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, paddingVertical: 28 },
+  todayPlanLoadingText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11 },
   todayPlanCard: {
     backgroundColor: 'transparent',
     borderRadius: 0,
