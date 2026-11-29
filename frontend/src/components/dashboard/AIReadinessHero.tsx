@@ -87,7 +87,7 @@ function AIReadinessHero({ workoutType, workoutStreak }: Props) {
       toValue: 1,
       duration: 420,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [loading, failed, decision]);
 
@@ -239,11 +239,6 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderLight,
     padding: SPACING.lg,
     minHeight: 0,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.32,
-    shadowRadius: 24,
-    elevation: 10,
   },
   loadingCard: { alignItems: 'center', justifyContent: 'center', minHeight: 200 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: SPACING.md },
