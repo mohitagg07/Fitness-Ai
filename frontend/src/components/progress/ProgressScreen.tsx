@@ -400,6 +400,26 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
 
   const loadData = useCallback(async () => {
     setErrorMsg(null);
+
+    // The primary Nutrition destination should not fetch body metrics or PRs.
+    // Keep the shared visual components during this extraction step, but scope
+    // the network work to the active product area.
+    if (isStandaloneNutrition) {
+      const nutritionResults = await Promise.allSettled([
+        progressApi.getNutritionHistory(7),
+        nutritionApi.getToday(),
+      ]);
+      const failures: any[] = [];
+      if (nutritionResults[0].status === 'fulfilled') setNutrition(nutritionResults[0].value.data || []);
+      else failures.push(nutritionResults[0].reason);
+      if (nutritionResults[1].status === 'fulfilled') setTodayData(nutritionResults[1].value.data || null);
+      else failures.push(nutritionResults[1].reason);
+
+      if (failures.length === 2) setErrorMsg(describeApiError(failures[0]).message);
+      else if (failures.length > 0) setErrorMsg('Some Nutrition data could not refresh. Your available data is still shown; pull down to retry.');
+      return;
+    }
+
     const results = await Promise.allSettled([
       progressApi.getMetrics(30),
       progressApi.getNutritionHistory(7),
@@ -418,7 +438,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
 
     if (failures.length === 4) setErrorMsg(describeApiError(failures[0]).message);
     else if (failures.length > 0) setErrorMsg('Some Progress data could not refresh. Your available data is still shown; pull down to retry.');
-  }, []);
+  }, [isStandaloneNutrition]);
 
   useEffect(() => {
     let mounted = true;
@@ -444,7 +464,9 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
     try {
       await Promise.allSettled([
         loadData(),
-        queryClient.invalidateQueries({ queryKey: qk.analytics.all }),
+        queryClient.invalidateQueries({
+          queryKey: isStandaloneNutrition ? qk.nutrition.all : qk.analytics.all,
+        }),
       ]);
     } finally {
       setRefreshing(false);
