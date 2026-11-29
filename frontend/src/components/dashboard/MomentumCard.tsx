@@ -8,7 +8,6 @@ import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { analyticsApi } from '../../utils/api';
-import { useRewardsSummary } from '../../hooks/useRewardsQueries';
 import { COLORS, alpha } from '../../theme/colors';
 import { SPACING, RADIUS } from '../../theme/spacing';
 import Text from '../ui/Text';
@@ -37,7 +36,6 @@ function heatColor(cell: HeatCell) {
 
 function MomentumCard({ workoutStreak, proteinStreak, weeklySessions }: Props) {
   const [heatmap, setHeatmap] = useState<HeatCell[][] | null>(null);
-  const { data: rewards } = useRewardsSummary();
 
   useEffect(() => {
     let cancelled = false;
@@ -53,7 +51,6 @@ function MomentumCard({ workoutStreak, proteinStreak, weeklySessions }: Props) {
   }, []);
 
   const milestone = [7, 14, 30, 60, 100].find((day) => day > workoutStreak) ?? null;
-  const weeklyPct = weeklySessions !== null ? Math.min(100, (weeklySessions / 7) * 100) : 0;
 
   return (
     <View style={styles.card}>
@@ -74,39 +71,11 @@ function MomentumCard({ workoutStreak, proteinStreak, weeklySessions }: Props) {
       </View>
 
       {weeklySessions !== null && (
-        <View style={styles.milestoneBlock}>
-          <View style={styles.milestoneRow}>
-            <Text variant="caption" color={COLORS.textMuted}>COMPLETED THIS WEEK</Text>
-            <Text variant="caption" weight="bold" numeric color={COLORS.text}>{weeklySessions}</Text>
-          </View>
-          <ProgressBar progress={weeklyPct} color={COLORS.primaryGreen} />
+        <View style={styles.milestoneRow}>
+          <Text variant="caption" color={COLORS.textMuted}>SESSIONS COMPLETED THIS WEEK</Text>
+          <Text variant="caption" weight="bold" numeric color={COLORS.text}>{weeklySessions}</Text>
         </View>
       )}
-
-      {rewards ? (
-        <View style={styles.rewardBlock}>
-          <View style={styles.rewardHeader}>
-            <View style={styles.rewardIcon}>
-              <Ionicons name="ribbon-outline" size={16} color={COLORS.primaryGreen} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text variant="caption" color={COLORS.textMuted}>VERIFIED VYRN REWARDS</Text>
-              <Text variant="body" weight="semibold" color={COLORS.text}>
-                Level {rewards.level} · {rewards.level_title}
-              </Text>
-            </View>
-            <Text variant="body" weight="bold" numeric color={COLORS.primaryGreen}>
-              {rewards.total_points.toLocaleString()} pts
-            </Text>
-          </View>
-          <ProgressBar progress={rewards.level_progress_pct} color={COLORS.primaryGreen} />
-          <Text variant="caption" color={COLORS.textMuted}>
-            {rewards.next_level_title
-              ? `${rewards.points_to_next_level.toLocaleString()} points to ${rewards.next_level_title}`
-              : 'Highest published level reached'}
-          </Text>
-        </View>
-      ) : null}
 
       {heatmap && (
         <View style={styles.heatmapBlock}>
@@ -156,19 +125,6 @@ const styles = StyleSheet.create({
   streakTopRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   milestoneBlock: { marginBottom: SPACING.md },
   milestoneRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  rewardBlock: {
-    marginTop: SPACING.sm, marginBottom: SPACING.md,
-    padding: SPACING.md, borderRadius: RADIUS.button,
-    backgroundColor: alpha(COLORS.primaryGreen, 0.055),
-    borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.18),
-    gap: SPACING.sm,
-  },
-  rewardHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  rewardIcon: {
-    width: 32, height: 32, borderRadius: 10,
-    backgroundColor: alpha(COLORS.primaryGreen, 0.10),
-    alignItems: 'center', justifyContent: 'center',
-  },
   heatmapBlock: { marginTop: SPACING.sm },
   heatmapGrid: { flexDirection: 'row', gap: 3 },
   heatmapCol: { gap: 3 },
