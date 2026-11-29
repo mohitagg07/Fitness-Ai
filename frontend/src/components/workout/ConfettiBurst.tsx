@@ -44,14 +44,14 @@ function ConfettiBurst({ active }: { active: boolean }) {
         toValue: 1,
         duration: 1600 + Math.random() * 500,
         delay: p.delay,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
     );
     Animated.stagger(15, animations).start();
   }, [active]);
   if (!active) return null;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
       {particles.map((p, i) => {
         const translateY = anims[i].interpolate({ inputRange: [0, 1], outputRange: [-20, 420] });
         const translateX = anims[i].interpolate({ inputRange: [0, 1], outputRange: [0, p.driftX] });
