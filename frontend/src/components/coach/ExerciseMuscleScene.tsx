@@ -169,6 +169,13 @@ export default function ExerciseMuscleScene({
   size?: number;
 }) {
   const reduceMotion = useReducedMotion();
+  if (Platform.OS === 'web') {
+    return (
+      <View style={{ width: size, height: size, overflow: 'hidden' }}>
+        <FigureFallback size={size} />
+      </View>
+    );
+  }
   return (
     <View style={{ width: size, height: size, overflow: 'hidden' }}>
       <SceneBoundary fallback={<FigureFallback size={size} />}>
