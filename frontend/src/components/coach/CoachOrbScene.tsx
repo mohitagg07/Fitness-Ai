@@ -176,7 +176,7 @@ export default function CoachOrbScene({ size = 118, style }: SceneProps) {
   const reduceMotion = useReducedMotion();
   const [ready, setReady] = useState(false);
 
-  if (reduceMotion) {
+  if (reduceMotion || Platform.OS === 'web') {
     return (
       <View style={[styles.container, { width: size, height: size }, style]}>
         <StaticOrbFallback size={size} />
