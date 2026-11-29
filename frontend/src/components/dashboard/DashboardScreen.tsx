@@ -26,6 +26,7 @@ import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
 import RecoveryCheckInModal, { RecoveryCheckInValues } from './RecoveryCheckInModal';
 import ProgramEvolutionCard from './ProgramEvolutionCard';
+import { resolveFocusVisual } from './focusVisuals';
 
 interface DashboardSummary {
   mission?: string;
@@ -163,6 +164,7 @@ export default function DashboardScreen() {
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState<string | null>(null);
   const [coachReasonVisible, setCoachReasonVisible] = useState(false);
+  const [focusImageFailed, setFocusImageFailed] = useState(false);
 
   const loadNotifications = useCallback(async () => {
     setNotificationsLoading(true);
@@ -285,6 +287,30 @@ export default function DashboardScreen() {
   const workoutTitle = workoutType
     ? workoutType.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
     : null;
+  const recoveryAction = summary?.recovery?.action;
+  const focusVisual = resolveFocusVisual(workoutType, recoveryAction);
+  const focusStatus = recoveryAction === 'pain_review'
+    ? 'REVIEW'
+    : recoveryAction === 'rest'
+      ? 'RECOVER'
+      : recoveryAction === 'check_in'
+        ? 'CHECK-IN'
+        : workoutTitle
+          ? 'TRAIN'
+          : activeSession
+            ? 'IN SESSION'
+            : 'PLAN';
+  const focusTitle = recoveryAction === 'pain_review'
+    ? 'Review before training.'
+    : recoveryAction === 'rest'
+      ? 'Rest & recover.'
+      : recoveryAction === 'check_in'
+        ? 'Check in first.'
+        : workoutTitle || (activeSession ? 'Continue your session.' : 'Plan your next session.');
+
+  useEffect(() => {
+    setFocusImageFailed(false);
+  }, [focusVisual.imageUri]);
 
   const onRefresh = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
@@ -357,20 +383,30 @@ export default function DashboardScreen() {
             <Text style={styles.heroGreetingMetaText}>{dateLabel}</Text>
             <View style={styles.heroGreetingSeparator} />
             <Text style={styles.heroGreetingMetaText}>
-              {summary?.recovery?.action === 'rest' ? 'Recovery day' : workoutTitle || 'Training day'}
+              {recoveryAction === 'rest' ? 'Recovery day' : workoutTitle || (activeSession ? 'Session in progress' : 'Plan your next session')}
             </Text>
           </View>
         </View>
 
         <View style={styles.todayPlanCard}>
           <View style={styles.todayPlanVisual}>
-            <Image
-              source={{ uri: 'https://images.unsplash.com/photo-1646072507379-c6c9dca7de0c?auto=format&fit=crop&w=900&q=80' }}
-              style={styles.todayPlanPhoto}
-              contentFit="cover"
-              transition={220}
-              cachePolicy="memory-disk"
-            />
+            {focusVisual.imageUri && !focusImageFailed ? (
+              <Image
+                key={focusVisual.imageUri}
+                source={{ uri: focusVisual.imageUri }}
+                style={styles.todayPlanPhoto}
+                contentFit="cover"
+                transition={220}
+                cachePolicy="memory-disk"
+                accessibilityLabel={focusVisual.imageAlt}
+                onError={() => setFocusImageFailed(true)}
+              />
+            ) : (
+              <View style={[styles.todayPlanPhotoFallback, { borderColor: alpha(focusVisual.accent, 0.3), backgroundColor: alpha(focusVisual.accent, 0.10) }]}>
+                <Ionicons name={focusVisual.icon} size={28} color={focusVisual.accent} />
+                <Text style={styles.todayPlanPhotoFallbackLabel}>{focusVisual.label}</Text>
+              </View>
+            )}
             <View style={styles.todayPlanVisualCopy}>
               <View style={styles.todayPlanTopline}>
                 <View style={styles.todayPlanEyebrowRow}>
@@ -379,27 +415,17 @@ export default function DashboardScreen() {
                 </View>
                 <Text style={[
                   styles.todayPlanStatus,
-                  { color: summary?.recovery?.action === 'pain_review'
+                  { color: recoveryAction === 'pain_review'
                     ? COLORS.recoveryLow
-                    : summary?.recovery?.action === 'rest'
+                    : recoveryAction === 'rest' || recoveryAction === 'check_in'
                       ? COLORS.recoveryMed
-                      : score === null ? COLORS.textMuted : COLORS.primaryGreen },
+                      : workoutTitle ? COLORS.primaryGreen : COLORS.textMuted },
                 ]}>
-                  {summary?.recovery?.action === 'pain_review'
-                    ? 'REVIEW'
-                    : summary?.recovery?.action === 'rest'
-                      ? 'RECOVER'
-                      : score === null ? 'BASELINE' : 'TRAIN'}
+                  {focusStatus}
                 </Text>
               </View>
               <Text style={styles.todayPlanTitle}>
-                {summary?.recovery?.action === 'pain_review'
-                  ? 'Review before training.'
-                  : summary?.recovery?.action === 'rest'
-                    ? 'Rest & recover.'
-                    : summary?.recovery?.action === 'check_in'
-                      ? 'Check in first.'
-                      : workoutTitle || 'Your next session.'}
+                {focusTitle}
               </Text>
             </View>
           </View>
@@ -408,7 +434,9 @@ export default function DashboardScreen() {
               || summary?.proactive_brief?.recommendation
               || summary?.workout_today?.message
               || summary?.recovery?.message
-              || 'Log a session and a recovery check-in to build a more useful daily recommendation.'}
+              || (workoutTitle
+                ? 'Open Train to review the session details before you begin.'
+                : 'No session is scheduled for today. Open Train to review your plan or choose your next workout.')}
           </Text>
 
           <View style={styles.todayPlanMetaRow}>
@@ -869,6 +897,8 @@ const styles = StyleSheet.create({
   },
   todayPlanVisual: { flexDirection: 'row', alignItems: 'stretch', gap: 13, minHeight: 132, marginBottom: 3 },
   todayPlanPhoto: { width: 104, height: 132, borderRadius: 10, backgroundColor: COLORS.cardElevated },
+  todayPlanPhotoFallback: { width: 104, height: 132, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 8 },
+  todayPlanPhotoFallbackLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.9, textAlign: 'center' },
   todayPlanVisualCopy: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 10 },
   todayPlanTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
   todayPlanEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
