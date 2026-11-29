@@ -246,6 +246,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
 
   const onFoodLogged = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: qk.nutrition.all });
+    void queryClient.invalidateQueries({ queryKey: qk.rewards.all });
     void loadData();
   }, [loadData, queryClient]);
 
