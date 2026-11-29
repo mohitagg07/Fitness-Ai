@@ -1,12 +1,10 @@
 import { useEffect } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import ProgressScreen from '../../src/components/progress/ProgressScreen';
+import NutritionScreen from '../../src/components/nutrition/NutritionScreen';
 
 /**
  * Dedicated Nutrition destination.
- *
- * Reuses the existing nutrition tracker and API cache. The openLog parameter
- * lets Coach and Home hand the athlete directly into meal entry.
+ * The openLog parameter lets Coach and Home open meal entry directly.
  */
 export default function NutritionTab() {
   const params = useLocalSearchParams<{ openLog?: string }>();
@@ -17,10 +15,5 @@ export default function NutritionTab() {
     }
   }, [params.openLog]);
 
-  return (
-    <ProgressScreen
-      initialTab="nutrition"
-      initialOpenFood={params.openLog === '1'}
-    />
-  );
+  return <NutritionScreen initialOpenFood={params.openLog === '1'} />;
 }
