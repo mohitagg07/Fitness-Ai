@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { Tabs, router } from 'expo-router';
 import Constants from 'expo-constants';
-import { Platform, View, ActivityIndicator, StyleSheet, Animated, InteractionManager } from 'react-native';
+import { Platform, View, Text, ActivityIndicator, StyleSheet, Animated, InteractionManager } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -71,13 +71,20 @@ function TabBarIcon({
     : color;
 
   return (
-    <Animated.View style={[emphasisStyle, { transform: [{ scale }] }]}>
-      <Ionicons
-        name={focused ? tab.activeIcon : tab.icon}
-        size={tab.emphasis ? 19 : 21}
-        color={iconColor}
-      />
-    </Animated.View>
+    <View style={styles.tabContent}>
+      <Animated.View style={[emphasisStyle, { transform: [{ scale }] }]}>
+        <Ionicons
+          name={focused ? tab.activeIcon : tab.icon}
+          size={tab.emphasis ? 19 : 21}
+          color={iconColor}
+        />
+      </Animated.View>
+      {focused ? (
+        <Text style={[styles.tabSelectedLabel, { color }]} numberOfLines={1}>
+          {tab.title}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -285,7 +292,7 @@ export default function TabsLayout() {
         },
         tabBarActiveTintColor: COLORS.tabActive,
         tabBarInactiveTintColor: COLORS.tabInactive,
-        tabBarShowLabel: true,
+        tabBarShowLabel: false,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
           fontSize: 10,
@@ -300,7 +307,7 @@ export default function TabsLayout() {
           paddingHorizontal: 0,
           justifyContent: 'center',
         },
-        tabBarIconStyle: { marginTop: 0, marginBottom: 1 },
+        tabBarIconStyle: { marginTop: 0, marginBottom: 0 },
         tabBarHideOnKeyboard: true,
       }}
     >
@@ -338,15 +345,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tabContent: { minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tabSelectedLabel: { fontFamily: FONTS.semibold, fontSize: 9, lineHeight: 11, letterSpacing: 0, maxWidth: '100%' },
   icon: {
     width: 34,
-    height: 27,
+    height: 25,
     alignItems: 'center',
     justifyContent: 'center',
   },
   coachIcon: {
     width: 36,
-    height: 32,
+    height: 28,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -356,7 +365,7 @@ const styles = StyleSheet.create({
   },
   coachActiveIcon: {
     width: 36,
-    height: 32,
+    height: 28,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
