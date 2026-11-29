@@ -132,7 +132,7 @@ function toDateKey(date: Date): string {
   return year + '-' + month + '-' + day;
 }
 
-function aggregateNutritionLogs(logs: any[]) {
+function aggregateNutritionLogs(logs: any[], anchorDate?: string) {
   const totals = new Map<string, { date: string; calories: number; protein_g: number; mealCount: number }>();
   for (const log of logs) {
     const date = String(log.log_date || '').slice(0, 10);
@@ -144,11 +144,16 @@ function aggregateNutritionLogs(logs: any[]) {
     totals.set(date, current);
   }
 
+  const parsedAnchor = /^\d{4}-\d{2}-\d{2}$/.test(String(anchorDate || ''))
+    ? String(anchorDate).split('-').map(Number)
+    : null;
+  const anchor = parsedAnchor
+    ? new Date(parsedAnchor[0], parsedAnchor[1] - 1, parsedAnchor[2], 12)
+    : new Date();
   const days = [];
-  const today = new Date();
   for (let offset = 6; offset >= 0; offset -= 1) {
-    const date = new Date(today);
-    date.setDate(today.getDate() - offset);
+    const date = new Date(anchor);
+    date.setDate(anchor.getDate() - offset);
     const key = toDateKey(date);
     days.push(totals.get(key) || { date: key, calories: 0, protein_g: 0, mealCount: 0 });
   }
@@ -261,7 +266,8 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
   const remainingProtein = proteinTarget === null
     ? null
     : Math.max(0, numberOrZero(remaining.protein_g ?? (proteinTarget - numberOrZero(consumed.protein_g))));
-  const dailyHistory = useMemo(() => aggregateNutritionLogs(history), [history]);
+  const dailyHistory = useMemo(() => aggregateNutritionLogs(history, todayData?.date), [history, todayData?.date]);
+  const targetIsPersonalized = todayData?.nutrition_target_source === 'profile';
   const proteinLoggedDays = dailyHistory.filter((day) => day.protein_g > 0).length;
 
   return (
@@ -332,7 +338,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
               <View style={styles.heroDivider} />
               <View style={styles.heroFooter}>
                 <View style={styles.heroMetric}>
-                  <Text style={styles.heroMetricLabel}>DAILY TARGET</Text>
+                  <Text style={styles.heroMetricLabel}>{targetIsPersonalized ? 'PERSONAL TARGET' : 'ESTIMATED TARGET'}</Text>
                   <Text style={styles.heroMetricValue}>{calorieTarget === null ? 'Not set' : formatNumber(calorieTarget) + ' kcal'}</Text>
                 </View>
                 <View style={styles.heroMetric}>
@@ -379,6 +385,21 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
                   </View>
                 </View>
               </View>
+              {!targetIsPersonalized && (
+                <PressableScale
+                  style={styles.estimateNotice}
+                  onPress={() => router.push('/(tabs)/profile')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Update profile details to personalize nutrition targets"
+                >
+                  <Ionicons name="information-circle-outline" size={17} color={COLORS.recoveryMed} />
+                  <View style={styles.estimateNoticeCopy}>
+                    <Text style={styles.estimateNoticeTitle}>These are estimated starting targets</Text>
+                    <Text style={styles.estimateNoticeText}>Complete your body details in Profile to make your nutrition targets more personal.</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={15} color={COLORS.textMuted} />
+                </PressableScale>
+              )}
               <View style={styles.remainingStrip}>
                 <View style={styles.remainingItem}>
                   <Text style={styles.remainingLabel}>Protein remaining</Text>
@@ -485,6 +506,10 @@ const styles = StyleSheet.create({
   waterCopy: { flex: 1, gap: 2 },
   waterTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
   waterValue: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11 },
+  estimateNotice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: COLORS.recoveryMed + '40', backgroundColor: COLORS.recoveryMed + '0D' },
+  estimateNoticeCopy: { flex: 1, gap: 3 },
+  estimateNoticeTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11 },
+  estimateNoticeText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
   remainingStrip: { flexDirection: 'row', gap: 12, paddingHorizontal: 3 },
   remainingItem: { flex: 1, gap: 4 },
   remainingRule: { width: 1, backgroundColor: COLORS.border },
