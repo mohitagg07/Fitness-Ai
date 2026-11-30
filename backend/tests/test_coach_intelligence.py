@@ -289,12 +289,12 @@ def test_seven_day_audit_routes_to_required_read_only_sources():
         "Run a 7-day athlete review. Check my recent completed workouts, "
         "recovery check-ins and today's logged nutrition. Compare the data, "
         "identify one bottleneck, then give me the three highest-value actions "
-        "for the next week. Use only returned data and do not change my plan "
-        "or log anything."
+        "for the next week. Use only returned data and keep this read-only."
     )
 
     result = classify_coach_intent(prompt)
 
+    assert result["primary_intent"] == "weekly_summary"
     assert {
         "get_recent_workouts",
         "get_recovery_checkins",
