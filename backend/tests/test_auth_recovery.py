@@ -91,3 +91,42 @@ def test_password_update_rotates_recovery_token_after_success(monkeypatch) -> No
         "email": "athlete@example.com",
     }
     assert result == {"updated": True, "access_token": "normal-access-token"}
+
+def test_password_reset_flow_allows_time_for_email_delivery(monkeypatch) -> None:
+    from api.routes import auth as auth_routes
+
+    captured: dict = {}
+
+    def reset_password_for_email(email: str, options: dict):
+        captured["email"] = email
+        captured["options"] = options
+        return None
+
+    fake_supabase = SimpleNamespace(
+        auth=SimpleNamespace(reset_password_for_email=reset_password_for_email)
+    )
+    monkeypatch.setattr(auth_routes, "_check_supabase_env", lambda: fake_supabase)
+    monkeypatch.setattr(
+        auth_routes,
+        "_settings",
+        SimpleNamespace(auth_email_redirect_url="vyrn://auth/callback"),
+    )
+    auth_routes._OAUTH_FLOWS.clear()
+
+    result = asyncio.run(
+        auth_routes.request_password_reset(
+            auth_routes.PasswordResetRequest(email="athlete@example.com")
+        )
+    )
+
+    try:
+        flow = auth_routes._OAUTH_FLOWS[result["flow_id"]]
+        assert result["expires_in"] == 900
+        assert flow["expires_at"] - flow["created_at"] == pytest.approx(900, abs=0.01)
+        assert flow["purpose"] == "password_reset"
+        assert captured["email"] == "athlete@example.com"
+        assert "auth_flow_type=recovery" in captured["options"]["redirect_to"]
+        assert auth_routes._OAUTH_FLOW_TTL_SECONDS == 300
+    finally:
+        auth_routes._OAUTH_FLOWS.pop(result["flow_id"], None)
+
