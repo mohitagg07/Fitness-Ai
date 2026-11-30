@@ -304,8 +304,8 @@ export default function ProfileScreen() {
             </PressableScale>
 
             <View style={styles.identityCopy}>
-              <Text style={styles.name} numberOfLines={1}>{user?.full_name || profile?.full_name || 'Athlete'}</Text>
-              <Text style={styles.email} numberOfLines={1}>{user?.email}</Text>
+              <Text style={styles.name} numberOfLines={2}>{user?.full_name || profile?.full_name || 'Athlete'}</Text>
+              <Text style={styles.email} numberOfLines={2}>{user?.email}</Text>
               {profile?.goal ? (
                 <View style={[styles.goalBadge, { backgroundColor: alpha(COLORS.primaryBlue, 0.09) }]}>
                   <Text style={[styles.goalText, { color: COLORS.primaryBlue }]}>
