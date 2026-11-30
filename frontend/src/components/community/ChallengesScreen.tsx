@@ -250,7 +250,7 @@ export default function ChallengesScreen() {
               {featured ? (
                 <PressableScale
                   style={styles.heroAction}
-                  disabled={isBusy('challenge', featured.key)}
+                  disabled={isBusy('challenge', featured.key) || featured.joined}
                   onPress={() => handleJoin('challenge', featured.key)}
                 >
                   {isBusy('challenge', featured.key) ? (
@@ -258,7 +258,7 @@ export default function ChallengesScreen() {
                   ) : (
                     <>
                       <Text style={styles.heroActionText}>
-                        {featured.joined ? 'View challenge progress' : 'Join the 30-day challenge'}
+                        {featured.joined ? 'You’re in · progress below' : 'Join the 30-day challenge'}
                       </Text>
                       <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
                     </>
