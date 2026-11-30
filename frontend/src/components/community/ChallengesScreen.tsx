@@ -107,7 +107,7 @@ function ChallengeCard({
             <Text style={styles.progressPercent}>{item.progress_pct}%</Text>
           </View>
           <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: item.progress_pct + '%' }]} />
+            <View style={[styles.progressFill, { width: (item.progress_pct + '%') as any }]} />
           </View>
           <Text style={styles.progressMeta}>
             Joined {formatDate(item.joined_at)}{item.ends_on ? ' · Ends ' + formatDate(item.ends_on) : ''}
