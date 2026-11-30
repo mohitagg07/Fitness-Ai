@@ -209,7 +209,7 @@ function TodayMeals({ meals }: { meals: any[] }) {
       ) : entries.slice(0, 8).map((meal, index) => (
         <View key={meal.id || index} style={styles.mealRow}>
           <View style={styles.mealCopy}>
-            <Text style={styles.mealName} numberOfLines={1}>{meal.meal_name || 'Meal'}</Text>
+            <Text style={styles.mealName}>{meal.meal_name || 'Meal'}</Text>
             <Text style={styles.mealMeta}>{Math.round(meal.protein_g || 0)}g protein · {Math.round(meal.carbs_g || 0)}g carbs · {Math.round(meal.fat_g || 0)}g fat</Text>
           </View>
           <Text style={styles.mealCalories}>{Math.round(meal.calories || 0)} kcal</Text>
@@ -588,43 +588,75 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
       </View>
 
       {!isStandaloneNutrition && activeTab !== 'overview' && (
-        <View style={styles.progressNavRow}>
-          <PressableScale
-            style={styles.overviewBack}
-            onPress={() => setActiveTab('overview')}
-            accessibilityRole="button"
-            accessibilityLabel="Back to progress overview"
-          >
-            <Ionicons name="grid-outline" size={15} color={COLORS.textSecondary} />
-            <Text style={styles.overviewBackText}>Overview</Text>
-          </PressableScale>
-          <ScrollView
-            ref={tabBarRef}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={[styles.tabBarScroll, { flex: 1 }]}
-            contentContainerStyle={[styles.tabBar, responsive.isTablet && styles.tabBarWide]}
-            keyboardShouldPersistTaps="handled"
-            accessibilityRole="tablist"
-          >
-            {tabs.map((tab) => {
-              const selected = activeTab === tab.key;
-              return (
-                <PressableScale
-                  key={tab.key}
-                  style={[styles.tab, responsive.isTablet && styles.tabWide, selected && styles.tabActive]}
-                  onPress={() => selectTab(tab.key)}
-                  accessibilityRole="tab"
-                  accessibilityLabel={tab.label + ' progress category'}
-                  accessibilityState={{ selected }}
-                >
-                  <Ionicons name={tab.icon} size={14} color={selected ? COLORS.primaryGreen : COLORS.textMuted} />
-                  <Text style={[styles.tabText, selected && styles.tabTextActive]}>{tab.label}</Text>
-                </PressableScale>
-              );
-            })}
-          </ScrollView>
-        </View>
+        responsive.isCompact ? (
+          <View style={styles.compactProgressNav}>
+            <PressableScale
+              style={[styles.overviewBack, styles.compactOverviewBack]}
+              onPress={() => setActiveTab('overview')}
+              accessibilityRole="button"
+              accessibilityLabel="Back to progress overview"
+            >
+              <Ionicons name="grid-outline" size={15} color={COLORS.textSecondary} />
+              <Text style={styles.overviewBackText}>All progress sections</Text>
+            </PressableScale>
+            <View style={styles.compactTabGrid} accessibilityRole="tablist">
+              {tabs.map((tab) => {
+                const selected = activeTab === tab.key;
+                return (
+                  <PressableScale
+                    key={tab.key}
+                    style={[styles.tab, styles.compactTab, selected && styles.tabActive]}
+                    onPress={() => selectTab(tab.key)}
+                    accessibilityRole="tab"
+                    accessibilityLabel={tab.label + ' progress category'}
+                    accessibilityState={{ selected }}
+                  >
+                    <Ionicons name={tab.icon} size={15} color={selected ? COLORS.primaryGreen : COLORS.textMuted} />
+                    <Text style={[styles.tabText, selected && styles.tabTextActive]}>{tab.label}</Text>
+                  </PressableScale>
+                );
+              })}
+            </View>
+          </View>
+        ) : (
+          <View style={styles.progressNavRow}>
+            <PressableScale
+              style={styles.overviewBack}
+              onPress={() => setActiveTab('overview')}
+              accessibilityRole="button"
+              accessibilityLabel="Back to progress overview"
+            >
+              <Ionicons name="grid-outline" size={15} color={COLORS.textSecondary} />
+              <Text style={styles.overviewBackText}>Overview</Text>
+            </PressableScale>
+            <ScrollView
+              ref={tabBarRef}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={[styles.tabBarScroll, { flex: 1 }]}
+              contentContainerStyle={[styles.tabBar, responsive.isTablet && styles.tabBarWide]}
+              keyboardShouldPersistTaps="handled"
+              accessibilityRole="tablist"
+            >
+              {tabs.map((tab) => {
+                const selected = activeTab === tab.key;
+                return (
+                  <PressableScale
+                    key={tab.key}
+                    style={[styles.tab, responsive.isTablet && styles.tabWide, selected && styles.tabActive]}
+                    onPress={() => selectTab(tab.key)}
+                    accessibilityRole="tab"
+                    accessibilityLabel={tab.label + ' progress category'}
+                    accessibilityState={{ selected }}
+                  >
+                    <Ionicons name={tab.icon} size={14} color={selected ? COLORS.primaryGreen : COLORS.textMuted} />
+                    <Text style={[styles.tabText, selected && styles.tabTextActive]}>{tab.label}</Text>
+                  </PressableScale>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )
       )}
 
       {!!errorMsg && (
@@ -834,6 +866,19 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   flexFill: { flex: 1, minHeight: 0 },
+  compactProgressNav: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 8, gap: 8 },
+  compactOverviewBack: { alignSelf: 'flex-start', minHeight: 40, paddingHorizontal: 12 },
+  compactTabGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  compactTab: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    minHeight: 46,
+    paddingHorizontal: 12,
+    justifyContent: 'flex-start',
+    borderRadius: 13,
+  },
   progressNavRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 4 },
   overviewBack: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 12, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
   overviewBackText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10 },
