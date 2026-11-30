@@ -420,7 +420,9 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
   }, [initialOpenFood]);
 
   useEffect(() => {
-    if (routeParams.tab === 'nutrition') setActiveTab('nutrition');
+    if (routeParams.tab === 'nutrition' || routeParams.tab === 'recovery') {
+      setActiveTab(routeParams.tab);
+    }
   }, [routeParams.tab]);
 
   const loadData = useCallback(async () => {
