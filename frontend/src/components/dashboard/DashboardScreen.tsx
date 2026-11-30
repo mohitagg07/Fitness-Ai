@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -425,12 +426,12 @@ export default function DashboardScreen() {
               </View>
             ) : (
               <>
-            <View style={styles.todayPlanVisual}>
+            <View style={styles.todayPlanHero}>
               {focusVisual.imageUri && !focusImageFailed ? (
                 <Image
                   key={focusVisual.imageUri}
                   source={{ uri: focusVisual.imageUri }}
-                  style={styles.todayPlanPhoto}
+                  style={styles.todayPlanHeroImage}
                   contentFit="cover"
                   transition={220}
                   cachePolicy="memory-disk"
@@ -438,12 +439,26 @@ export default function DashboardScreen() {
                   onError={() => setFocusImageFailed(true)}
                 />
               ) : (
-                <View style={[styles.todayPlanPhotoFallback, { borderColor: alpha(focusVisual.accent, 0.3), backgroundColor: alpha(focusVisual.accent, 0.10) }]}>
-                  <Ionicons name={focusVisual.icon} size={28} color={focusVisual.accent} />
+                <View style={[
+                  styles.todayPlanHeroFallback,
+                  {
+                    borderColor: alpha(focusVisual.accent, 0.3),
+                    backgroundColor: alpha(focusVisual.accent, 0.10),
+                  },
+                ]}>
+                  <Ionicons name={focusVisual.icon} size={34} color={focusVisual.accent} />
                   <Text style={styles.todayPlanPhotoFallbackLabel}>{focusVisual.label}</Text>
                 </View>
               )}
-              <View style={styles.todayPlanVisualCopy}>
+              <LinearGradient
+                colors={['rgba(6,11,13,0.04)', 'rgba(6,11,13,0.92)']}
+                locations={[0.12, 1]}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFillObject}
+                pointerEvents="none"
+              />
+              <View style={styles.todayPlanHeroContent}>
                 <View style={styles.todayPlanTopline}>
                   <View style={styles.todayPlanEyebrowRow}>
                     <View style={styles.todayPlanDot} />
@@ -451,18 +466,18 @@ export default function DashboardScreen() {
                   </View>
                   <Text style={[
                     styles.todayPlanStatus,
-                    { color: recoveryAction === 'pain_review'
-                      ? COLORS.recoveryLow
-                      : recoveryAction === 'rest' || recoveryAction === 'check_in'
-                        ? COLORS.recoveryMed
-                        : workoutTitle ? COLORS.primaryGreen : COLORS.textMuted },
+                    {
+                      color: recoveryAction === 'pain_review'
+                        ? COLORS.recoveryLow
+                        : recoveryAction === 'rest' || recoveryAction === 'check_in'
+                          ? COLORS.recoveryMed
+                          : workoutTitle ? COLORS.primaryGreen : COLORS.text,
+                    },
                   ]}>
                     {focusStatus}
                   </Text>
                 </View>
-                <Text style={styles.todayPlanTitle}>
-                  {focusTitle}
-                </Text>
+                <Text style={styles.todayPlanTitle}>{focusTitle}</Text>
               </View>
             </View>
             <Text style={styles.todayPlanDescription} numberOfLines={3}>
@@ -969,7 +984,7 @@ const styles = StyleSheet.create({
     fontSize: 30, lineHeight: 35, letterSpacing: -0.7,
   },
   heroGreetingMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 5 },
-  heroGreetingMetaText: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 14 },
+  heroGreetingMetaText: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 11, lineHeight: 14 },
   heroGreetingSeparator: { width: 3, height: 3, borderRadius: 2, backgroundColor: COLORS.actionGradientEnd, marginHorizontal: 2 },
   pageHeading: { marginBottom: 17, gap: 5 },
   brandName: {
@@ -992,39 +1007,70 @@ const styles = StyleSheet.create({
   todayPlanLoadingText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11 },
   todayPlanCard: {
     backgroundColor: COLORS.card,
-    borderRadius: 22,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 14,
-    paddingTop: 15,
-    paddingBottom: 14,
-    marginBottom: 22,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 16,
+    marginBottom: 24,
+    gap: 14,
     shadowColor: '#000000',
     shadowOpacity: 0.16,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 7 },
     elevation: 3,
   },
-  todayPlanVisual: { flexDirection: 'row', alignItems: 'stretch', gap: 12, minHeight: 120, marginBottom: 1 },
-  todayPlanPhoto: { width: 96, height: 120, borderRadius: 15, backgroundColor: COLORS.cardElevated },
-  todayPlanPhotoFallback: { width: 96, height: 120, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 9, paddingHorizontal: 8 },
-  todayPlanPhotoFallbackLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.9, textAlign: 'center' },
-  todayPlanVisualCopy: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 8 },
+  todayPlanHero: {
+    position: 'relative',
+    height: 184,
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: COLORS.backgroundTop,
+    borderWidth: 1,
+    borderColor: COLORS.borderLight,
+  },
+  todayPlanHeroImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: '100%',
+    height: '100%',
+  },
+  todayPlanHeroFallback: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+  },
+  todayPlanPhotoFallbackLabel: {
+    color: COLORS.textSecondary,
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    letterSpacing: 0.7,
+    textAlign: 'center',
+  },
+  todayPlanHeroContent: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    gap: 9,
+  },
   todayPlanTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
   todayPlanEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   todayPlanDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
-  todayPlanEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.15 },
-  todayPlanStatus: { fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.7 },
-  todayPlanTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 21, lineHeight: 26, letterSpacing: -0.55 },
-  todayPlanDescription: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
+  todayPlanEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.15 },
+  todayPlanStatus: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.7 },
+  todayPlanTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.6 },
+  todayPlanDescription: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 19 },
   todayPlanMetaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, paddingHorizontal: 12, borderRadius: 14, backgroundColor: COLORS.backgroundTop, marginTop: 3, gap: 10 },
   todayPlanMeta: { flex: 1, minWidth: 0, gap: 4 },
   todayPlanMetaDivider: { width: 1, height: 28, backgroundColor: COLORS.border, marginHorizontal: 0 },
-  todayPlanMetaLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.75 },
+  todayPlanMetaLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.75 },
   todayPlanMetaValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 12, lineHeight: 16 },
   todayPlanNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, paddingTop: 1 },
-  todayPlanNoticeText: { flex: 1, color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 15 },
+  todayPlanNoticeText: { flex: 1, color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 11, lineHeight: 15 },
   todayPlanButton: {
     minHeight: 48, borderRadius: 15, backgroundColor: COLORS.primaryGreen,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -1051,9 +1097,9 @@ const styles = StyleSheet.create({
     paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: COLORS.border,
   },
   notificationSheetTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20 },
-  notificationSheetSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, marginTop: 3 },
+  notificationSheetSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, marginTop: 3 },
   markAllButton: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 10, backgroundColor: alpha(COLORS.actionGradientStart, 0.10) },
-  markAllText: { color: COLORS.actionGradientStart, fontFamily: FONTS.semibold, fontSize: 10 },
+  markAllText: { color: COLORS.actionGradientStart, fontFamily: FONTS.semibold, fontSize: 11 },
   notificationClose: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: COLORS.cardElevated },
   notificationState: { flex: 1, minHeight: 190, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 20 },
   notificationStateText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17, textAlign: 'center' },
@@ -1073,59 +1119,59 @@ const styles = StyleSheet.create({
   notificationItemDotRead: { backgroundColor: COLORS.borderLight },
   notificationItemCopy: { flex: 1, gap: 4 },
   notificationItemTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
-  notificationItemBody: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  notificationItemTime: { color: COLORS.textDim, fontFamily: FONTS.medium, fontSize: 9, marginTop: 2 },
+  notificationItemBody: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
+  notificationItemTime: { color: COLORS.textDim, fontFamily: FONTS.medium, fontSize: 10, marginTop: 2 },
   snapshotCaption: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 3 },
   snapshotLiveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
-  snapshotCaptionText: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.8 },
+  snapshotCaptionText: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8 },
   snapshotPanel: { flexDirection: 'row', alignItems: 'stretch', minHeight: 0, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, marginBottom: 22, gap: 8 },
   estimatedTargetsNotice: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: -7, marginBottom: 20, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, backgroundColor: alpha(COLORS.recoveryMed, 0.07), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.18) },
-  estimatedTargetsText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  estimatedTargetsAction: { color: COLORS.recoveryMed, fontFamily: FONTS.semibold, fontSize: 10, marginTop: 4 },
+  estimatedTargetsText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
+  estimatedTargetsAction: { color: COLORS.recoveryMed, fontFamily: FONTS.semibold, fontSize: 11, marginTop: 4 },
   snapshotCell: { flex: 1, minWidth: 0, minHeight: 94, alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 11, paddingHorizontal: 3, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
   snapshotIcon: { width: 29, height: 27, borderRadius: 9, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', marginBottom: 1 },
   snapshotValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17, lineHeight: 21, textAlign: 'center' },
-  snapshotActionLabel: { color: COLORS.water, fontFamily: FONTS.bold, fontSize: 7, letterSpacing: 0.8, marginTop: 1 },
+  snapshotActionLabel: { color: COLORS.water, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8, marginTop: 1 },
   challengePreview: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 76, padding: 13, borderRadius: 16, marginBottom: 19, backgroundColor: COLORS.card, borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.22) },
   challengePreviewIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: alpha(COLORS.primaryGreen, 0.09), borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.18), alignItems: 'center', justifyContent: 'center' },
   challengePreviewCopy: { flex: 1, minWidth: 0, gap: 3 },
-  challengePreviewEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1 },
+  challengePreviewEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1 },
   challengePreviewTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 13, lineHeight: 17 },
-  challengePreviewMeta: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 13 },
-  snapshotLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.45, textAlign: 'center' },
+  challengePreviewMeta: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13 },
+  snapshotLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.45, textAlign: 'center' },
   snapshotDivider: { width: 0, height: 0 },
   sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },
-  sectionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.35 },
+  sectionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.35 },
   sectionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.35, marginTop: 3 },
   lastSessionCard: { marginBottom: 22, paddingHorizontal: 15, paddingVertical: 15, borderRadius: 18, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, gap: 12 },
   lastSessionTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   lastSessionIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.backgroundTop, borderWidth: 1, borderColor: COLORS.border },
-  lastSessionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1 },
+  lastSessionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1 },
   lastSessionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 15, marginTop: 2, textTransform: 'capitalize' },
-  lastSessionDate: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, marginTop: 2 },
+  lastSessionDate: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, marginTop: 2 },
   lastSessionOpen: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: COLORS.backgroundTop, borderWidth: 1, borderColor: COLORS.border },
   lastSessionStats: { flexDirection: 'row', alignItems: 'center', paddingVertical: 3 },
   lastSessionStat: { flex: 1, gap: 4 },
   lastSessionValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 15 },
-  lastSessionLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.7 },
+  lastSessionLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.7 },
   lastSessionStatDivider: { width: 1, height: 29, backgroundColor: COLORS.border, marginHorizontal: 10 },
   lastSessionComparison: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 10 },
-  lastSessionComparisonText: { flex: 1, color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
+  lastSessionComparisonText: { flex: 1, color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
   lastSessionPain: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 9, backgroundColor: alpha(COLORS.recoveryLow, 0.08), borderRadius: 11 },
-  lastSessionPainText: { flex: 1, color: COLORS.recoveryLow, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 15 },
+  lastSessionPainText: { flex: 1, color: COLORS.recoveryLow, fontFamily: FONTS.medium, fontSize: 11, lineHeight: 15 },
   coachNote: {
     marginBottom: 22, padding: 15, borderWidth: 1, borderRadius: 18,
     borderColor: COLORS.border, backgroundColor: COLORS.card, gap: 9,
   },
   coachNoteHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   coachNoteHeading: { flex: 1, gap: 3 },
-  coachNoteEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.1 },
+  coachNoteEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1 },
   coachNoteTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17, lineHeight: 22 },
   coachNoteOpen: { minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 10, backgroundColor: COLORS.cardElevated },
   coachNoteOpenText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 11 },
   coachNoteMessage: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 19 },
   coachReasonToggle: { minHeight: 38, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingVertical: 7 },
-  coachReasonToggleText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10 },
+  coachReasonToggleText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 11 },
   coachReasonPanel: { borderLeftWidth: 2, borderLeftColor: COLORS.borderLight, paddingLeft: 11, paddingVertical: 2 },
   coachReasonText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
   quickActions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 22, paddingVertical: 0, gap: 8 },
@@ -1133,7 +1179,7 @@ const styles = StyleSheet.create({
   quickActionDivider: { borderRightWidth: 0 },
   quickIcon: { width: 29, height: 28, borderRadius: 9, backgroundColor: COLORS.backgroundTop, alignItems: 'center', justifyContent: 'center' },
   quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11, lineHeight: 14, flexShrink: 1, textAlign: 'center' },
-  quickSubtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13, flexShrink: 1, textAlign: 'center' },
+  quickSubtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 13, flexShrink: 1, textAlign: 'center' },
   errorScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background, paddingHorizontal: 28 },
   errorIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
   errorTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, textAlign: 'center', marginBottom: 8 },
