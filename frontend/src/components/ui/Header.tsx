@@ -112,9 +112,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: LAYOUT.headerHeight,
   },
-  left: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  left: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   right: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  eyebrow: { color: COLORS.textSecondary, fontFamily: 'Inter_600SemiBold', fontSize: 10, letterSpacing: 1.3 },
+  eyebrow: { flexShrink: 1, minWidth: 0, color: COLORS.textSecondary, fontFamily: 'Inter_600SemiBold', fontSize: 10, letterSpacing: 1.1 },
   backBtn: {
     width: 32, height: 32, borderRadius: 10,
     alignItems: 'center', justifyContent: 'center',
