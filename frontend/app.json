@@ -41,7 +41,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "This app needs photo access for form check uploads."
+          "photosPermission": "This app needs photo access for form check uploads.",
+          "cameraPermission": "VYRN uses your camera to assess recorded exercise movement."
         }
       ],
       "expo-font",
