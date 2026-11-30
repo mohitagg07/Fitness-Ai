@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
-import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
 import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
 import Button from '../ui/Button';
@@ -16,6 +15,7 @@ import Reveal from '../shared/Reveal';
 const SLIDES = [
   {
     eyebrow: 'VYRN · PERFORMANCE SYSTEM',
+    image: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=1600&q=85',
     title: 'Train smarter.\nRecover better.',
     accent: 'Build consistency.',
     body: 'A personal fitness system that learns from your training, nutrition and recovery — without losing sight of real life.',
@@ -23,6 +23,7 @@ const SLIDES = [
   },
   {
     eyebrow: 'ONE CONNECTED WORKSPACE',
+    image: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1600&q=85',
     title: 'Everything in\none place.',
     accent: 'One clear plan.',
     body: 'Your workout plan, food diary, body progress, recovery check-ins and coach conversations work from the same athlete profile.',
@@ -30,6 +31,7 @@ const SLIDES = [
   },
   {
     eyebrow: 'YOUR PERSONAL AI FITNESS PARTNER',
+    image: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=1600&q=85',
     title: 'Progress that\nunderstands you.',
     accent: 'Powered by your data.',
     body: 'VYRN Coach uses your approved plan and logged history through one connected AI workflow. You stay in control of every change.',
@@ -46,10 +48,16 @@ export default function WelcomeScreen() {
 
   return (
     <View style={styles.root}>
-      <ImageBackground source={HOME_HERO_IMAGE} resizeMode="cover" style={StyleSheet.absoluteFillObject}>
+      <ImageBackground source={{ uri: current.image }} resizeMode="cover" style={StyleSheet.absoluteFillObject}>
         <LinearGradient
-          colors={['rgba(4,11,13,0.15)', 'rgba(4,11,13,0.52)', '#060B0D']}
-          locations={[0, 0.43, 0.98]}
+          colors={['rgba(4,11,13,0.08)', 'rgba(4,11,13,0.48)', '#060B0D']}
+          locations={[0, 0.42, 0.98]}
+          style={StyleSheet.absoluteFillObject}
+        />
+        <LinearGradient
+          colors={['rgba(0,207,240,0.18)', 'rgba(0,207,240,0.00)', 'rgba(168,255,0,0.13)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFillObject}
         />
       </ImageBackground>

@@ -35,6 +35,7 @@ import WorkoutHistoryModal from './WorkoutHistoryModal';
 import MilestoneCelebration from './MilestoneCelebration';
 import MoodPickerModal, { WorkoutFeedback } from './MoodPickerModal';
 import PressableScale from '../ui/PressableScale';
+import SectionTabs from '../ui/SectionTabs';
 import Reveal from '../shared/Reveal';
 import ProfileAvatar from '../shared/ProfileAvatar';
 import Logo from '../shared/Logo';
@@ -383,6 +384,7 @@ function WorkoutHUD() {
     setPendingCoachWorkout: s.setPendingCoachWorkout,
   }));
 
+  const [preSessionTab, setPreSessionTab] = useState<'program' | 'workouts' | 'library'>('program');
   const [exercises, setExercises]       = useState<ExerciseCard[]>([]);
   const [warmupNotes, setWarmupNotes] = useState('');
   const [cooldownNotes, setCooldownNotes] = useState('');
@@ -1451,8 +1453,18 @@ function WorkoutHUD() {
               {recommendedNote || 'Start from scratch or ask Coach to build a plan around your goal.'}
             </Text>
           </View>
+          <SectionTabs
+            value={preSessionTab}
+            onChange={(key) => setPreSessionTab(key as 'program' | 'workouts' | 'library')}
+            options={[
+              { key: 'program', label: 'Program', icon: 'calendar-outline' },
+              { key: 'workouts', label: 'Workouts', icon: 'barbell-outline' },
+              { key: 'library', label: 'Library', icon: 'grid-outline' },
+            ]}
+          />
+          {preSessionTab === 'program' ? (
           <View style={S.trainActions}>
-            <Text style={S.actionSectionLabel}>CHOOSE HOW TO START</Text>
+            <Text style={S.actionSectionLabel}>TODAY'S APPROVED DIRECTION</Text>
             <PressableScale style={S.startBtn} onPress={askCoachForWorkout} disabled={isRestoringSession || isBuildingPlan || isApprovingPlan} accessibilityRole="button" accessibilityLabel="Review today's workout before starting">
               <LinearGradient
                 colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
@@ -1503,6 +1515,70 @@ function WorkoutHUD() {
               <Ionicons name="arrow-forward" size={16} color={COLORS.textMuted} />
             </PressableScale>
           </View>
+          ) : preSessionTab === 'workouts' ? (
+            <View style={S.preSessionPanel}>
+              <Text style={S.panelEyebrow}>YOUR TRAINING HISTORY</Text>
+              <Text style={S.panelTitle}>Pick up where you left off.</Text>
+              <Text style={S.panelDescription}>Review completed sessions, working sets and past training before starting another workout.</Text>
+              <PressableScale style={S.libraryAction} onPress={() => setHistoryVisible(true)} accessibilityRole="button">
+                <View style={[S.libraryActionIcon, { backgroundColor: alpha(COLORS.primaryBlue, 0.12) }]}>
+                  <Ionicons name="time-outline" size={18} color={COLORS.primaryBlue} />
+                </View>
+                <View style={S.actionCopy}>
+                  <Text style={S.coachBtnText}>Open workout history</Text>
+                  <Text style={S.coachHelper}>Your previously completed sessions</Text>
+                </View>
+                <Ionicons name="arrow-forward" size={16} color={COLORS.textMuted} />
+              </PressableScale>
+              <PressableScale style={S.libraryAction} onPress={askCoachForWorkout} disabled={isRestoringSession || isBuildingPlan || isApprovingPlan} accessibilityRole="button">
+                <View style={[S.libraryActionIcon, { backgroundColor: alpha(COLORS.actionGradientEnd, 0.12) }]}>
+                  <Ionicons name="sparkles-outline" size={18} color={COLORS.actionGradientEnd} />
+                </View>
+                <View style={S.actionCopy}>
+                  <Text style={S.coachBtnText}>Prepare today's workout</Text>
+                  <Text style={S.coachHelper}>Review and approve before the session starts</Text>
+                </View>
+                <Ionicons name="arrow-forward" size={16} color={COLORS.textMuted} />
+              </PressableScale>
+            </View>
+          ) : (
+            <View style={S.preSessionPanel}>
+              <Text style={S.panelEyebrow}>MOVEMENT LIBRARY</Text>
+              <Text style={S.panelTitle}>Choose what you want to work on.</Text>
+              <Text style={S.panelDescription}>Explore movement guidance or ask Coach to build a session around a training focus.</Text>
+              {[
+                { title: 'Strength', detail: 'Progressive resistance training', icon: 'barbell-outline', tint: COLORS.gold, prompt: 'Build a strength-focused session using my approved plan, training history and available equipment.' },
+                { title: 'Cardio', detail: 'Conditioning and aerobic work', icon: 'heart-outline', tint: COLORS.recoveryLow, prompt: 'Build a cardio and conditioning session that fits my current fitness and recovery data.' },
+                { title: 'Mobility', detail: 'Range of motion and movement quality', icon: 'body-outline', tint: COLORS.primaryBlue, prompt: 'Build a mobility-focused session around my movement needs and recovery status.' },
+              ].map((item) => (
+                <PressableScale
+                  key={item.title}
+                  style={S.libraryAction}
+                  onPress={() => router.push({ pathname: '/(tabs)/coach', params: { prompt: item.prompt } } as any)}
+                  accessibilityRole="button"
+                >
+                  <View style={[S.libraryActionIcon, { backgroundColor: alpha(item.tint, 0.12) }]}>
+                    <Ionicons name={item.icon as any} size={18} color={item.tint} />
+                  </View>
+                  <View style={S.actionCopy}>
+                    <Text style={S.coachBtnText}>{item.title}</Text>
+                    <Text style={S.coachHelper}>{item.detail}</Text>
+                  </View>
+                  <Ionicons name="arrow-forward" size={16} color={COLORS.textMuted} />
+                </PressableScale>
+              ))}
+              <PressableScale style={S.libraryAction} onPress={() => router.push('/(tabs)/formanalysis' as any)} accessibilityRole="button">
+                <View style={[S.libraryActionIcon, { backgroundColor: alpha(COLORS.coachPurple, 0.12) }]}>
+                  <Ionicons name="scan-outline" size={18} color={COLORS.coachPurple} />
+                </View>
+                <View style={S.actionCopy}>
+                  <Text style={S.coachBtnText}>3D form & movement studio</Text>
+                  <Text style={S.coachHelper}>Muscle map, movement phases and technique checkpoints</Text>
+                </View>
+                <Ionicons name="arrow-forward" size={16} color={COLORS.textMuted} />
+              </PressableScale>
+            </View>
+          )}
           <PressableScale style={S.historyBtn} onPress={() => setHistoryVisible(true)} accessibilityRole="button">
             <Ionicons name="time-outline" size={16} color={COLORS.textSecondary} />
             <Text style={S.historyBtnText}>View past workouts</Text>
@@ -2050,7 +2126,13 @@ const S = StyleSheet.create({
   trainEyebrow: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 11, marginBottom: SPACING.sm },
   gymTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 34, lineHeight: 40, letterSpacing: -0.9, textAlign: 'left' },
   gymDesc: { ...BODY, color: COLORS.textSecondary, fontSize: 13, textAlign: 'left', lineHeight: 20, marginTop: SPACING.sm, maxWidth: 360 },
-  recommendationCard: { backgroundColor: COLORS.card, borderRadius: RADIUS.card, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.lg, marginBottom: SPACING.xl },
+  recommendationCard: { backgroundColor: COLORS.card, borderRadius: RADIUS.card, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.lg, marginBottom: SPACING.lg },
+  preSessionPanel: { marginTop: SPACING.md, padding: SPACING.lg, borderRadius: RADIUS.card, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, gap: SPACING.md },
+  panelEyebrow: { ...EYEBROW, color: COLORS.primaryBlue, fontSize: 10, letterSpacing: 1.15 },
+  panelTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 21, lineHeight: 27 },
+  panelDescription: { ...BODY, color: COLORS.textSecondary, fontSize: 12, lineHeight: 18 },
+  libraryAction: { minHeight: 66, padding: SPACING.md, borderRadius: RADIUS.button, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  libraryActionIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   recommendationTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.md },
   recommendationLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 11 },
   recommendationTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 21, lineHeight: 27 },

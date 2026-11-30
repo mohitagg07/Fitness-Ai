@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -26,6 +26,7 @@ import SectionHeading from '../ui/SectionHeading';
 import PressableScale from '../ui/PressableScale';
 import ProfileAvatar from '../shared/ProfileAvatar';
 import AmbientGlow from '../shared/AmbientGlow';
+import SectionTabs from '../ui/SectionTabs';
 import NutritionSearchModal from '../progress/NutritionSearchModal';
 
 type MacroKey = 'protein_g' | 'carbs_g' | 'fat_g';
@@ -199,6 +200,11 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [foodModalVisible, setFoodModalVisible] = useState(initialOpenFood);
   const [loggingWater, setLoggingWater] = useState(false);
+  const [activeSection, setActiveSection] = useState<'today' | 'plan' | 'meals'>('today');
+  const [mealPlan, setMealPlan] = useState<any>(null);
+  const [mealPlanLoading, setMealPlanLoading] = useState(false);
+  const [mealPlanLoaded, setMealPlanLoaded] = useState(false);
+  const [mealPlanError, setMealPlanError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setErrorMessage(null);
@@ -249,8 +255,31 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
   const onFoodLogged = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: qk.nutrition.all });
     void queryClient.invalidateQueries({ queryKey: qk.rewards.all });
+    setMealPlanLoaded(false);
+    setMealPlan(null);
     void loadData();
   }, [loadData, queryClient]);
+
+  const loadMealPlan = useCallback(async () => {
+    setMealPlanLoading(true);
+    setMealPlanError(null);
+    try {
+      const response = await nutritionApi.getMealPlan();
+      setMealPlan(response.data || null);
+      setMealPlanLoaded(true);
+    } catch (error) {
+      setMealPlanError(describeApiError(error).message);
+      setMealPlanLoaded(true);
+    } finally {
+      setMealPlanLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeSection === 'plan' && !mealPlanLoaded && !mealPlanLoading) {
+      void loadMealPlan();
+    }
+  }, [activeSection, mealPlanLoaded, mealPlanLoading, loadMealPlan]);
 
   const logWater = useCallback(async () => {
     if (loggingWater) return;
@@ -305,8 +334,17 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
       >
         <PageHeading
           eyebrow="NUTRITION"
-          title="Eat with intention."
-          description="Your intake, portions and daily targets in one place."
+          title="Eat well. Feel ready."
+          description="A simple view of daily fuel, meal ideas and your food diary."
+        />
+        <SectionTabs
+          value={activeSection}
+          onChange={(key) => setActiveSection(key as 'today' | 'plan' | 'meals')}
+          options={[
+            { key: 'today', label: 'Today', icon: 'sunny-outline' },
+            { key: 'plan', label: 'Plan', icon: 'sparkles-outline' },
+            { key: 'meals', label: 'Meals', icon: 'restaurant-outline' },
+          ]}
         />
 
         {errorMessage ? (
@@ -324,7 +362,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
             <ActivityIndicator size="small" color={COLORS.primaryGreen} />
             <Text style={styles.loadingText}>Loading your nutrition...</Text>
           </View>
-        ) : !todayData ? (
+        ) : !todayData && activeSection === 'today' ? (
           <View style={styles.unavailableState}>
             <Ionicons name="cloud-offline-outline" size={24} color={COLORS.textMuted} />
             <Text style={styles.emptyTitle}>Today's intake is unavailable</Text>
@@ -333,6 +371,8 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
           </View>
         ) : (
           <>
+            {activeSection === 'today' ? (
+              <>
             <Card variant="elevated" elevation="hero" padding="lg" style={styles.intakeHero}>
               <View className="flex-row items-center justify-between">
                 <Text style={styles.heroLabel}>CALORIES LOGGED TODAY</Text>
@@ -433,13 +473,87 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
               </View>
             </View>
 
-            <View style={styles.section}>
-              <SectionHeading title="Today's diary" detail={meals.length + (meals.length === 1 ? ' entry' : ' entries')} />
-              <Card variant="flat" padding="md">
-                <MealsList meals={meals} />
-              </Card>
-            </View>
+              </>
+            ) : null}
 
+            {activeSection === 'meals' ? (
+              <View style={styles.section}>
+                <SectionHeading title="Today's diary" detail={meals.length + (meals.length === 1 ? ' entry' : ' entries')} />
+                <Card variant="flat" padding="md">
+                  <View style={styles.actionRow}>
+                    <Button label="Log a meal" icon="add" onPress={() => setFoodModalVisible(true)} fullWidth size="lg" />
+                  </View>
+                  <MealsList meals={meals} />
+                </Card>
+              </View>
+            ) : null}
+
+            {activeSection === 'plan' ? (
+              <View style={styles.section}>
+                <View style={styles.planHeading}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <SectionHeading title="Your meal ideas" detail="Suggestions based on your remaining macro targets" />
+                  </View>
+                  <PressableScale
+                    style={styles.planRefresh}
+                    onPress={() => { setMealPlanLoaded(false); void loadMealPlan(); }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Refresh meal plan"
+                  >
+                    <Ionicons name="refresh" size={15} color={COLORS.primaryBlue} />
+                  </PressableScale>
+                </View>
+                {mealPlanLoading ? (
+                  <View style={styles.loadingState}>
+                    <ActivityIndicator size="small" color={COLORS.primaryBlue} />
+                    <Text style={styles.loadingText}>Preparing meal ideas from your remaining targets…</Text>
+                  </View>
+                ) : mealPlanError ? (
+                  <Card variant="flat" padding="md">
+                    <Text style={styles.emptyTitle}>Meal ideas are unavailable</Text>
+                    <Text style={styles.emptyText}>{mealPlanError}</Text>
+                    <Button label="Try again" variant="secondary" size="md" onPress={() => { setMealPlanLoaded(false); void loadMealPlan(); }} />
+                  </Card>
+                ) : Array.isArray(mealPlan?.plans) && mealPlan.plans.length > 0 ? (
+                  <>
+                    {mealPlan.plans.map((plan: any, index: number) => (
+                      <Card key={plan.meal || index} variant="flat" padding="md" style={styles.planMealCard}>
+                        <View style={styles.planMealHeader}>
+                          <View style={[styles.mealIcon, { backgroundColor: alpha(index === 0 ? COLORS.calories : index === 1 ? COLORS.protein : COLORS.sleep, 0.12) }]}>
+                            <Ionicons name={index === 0 ? 'sunny-outline' : index === 1 ? 'restaurant-outline' : 'moon-outline'} size={16} color={index === 0 ? COLORS.calories : index === 1 ? COLORS.protein : COLORS.sleep} />
+                          </View>
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text style={styles.planMealTitle}>{plan.meal}</Text>
+                            <Text style={styles.mealMeta}>Approx. {plan.approx_protein_g || 0}g protein · {plan.approx_carbs_g || 0}g carbs</Text>
+                          </View>
+                        </View>
+                        {(plan.items || []).map((item: any, itemIndex: number) => (
+                          <View key={item.food + String(itemIndex)} style={styles.planMealItem}>
+                            <Text style={styles.planMealFood}>{item.food}</Text>
+                            <Text style={styles.planMealAmount}>{item.grams} g</Text>
+                          </View>
+                        ))}
+                      </Card>
+                    ))}
+                    <Text style={styles.planFootnote}>{mealPlan.portion_note || 'Portions and macro amounts are estimates. Confirm each food and serving before logging.'}</Text>
+                    <Button label="Search and log a food" icon="search" onPress={() => setFoodModalVisible(true)} size="lg" fullWidth />
+                  </>
+                ) : (
+                  <Card variant="flat" padding="lg">
+                    <View style={styles.emptyMeals}>
+                      <View style={styles.emptyIcon}><Ionicons name="checkmark-circle-outline" size={20} color={COLORS.recoveryHigh} /></View>
+                      <View style={styles.emptyCopy}>
+                        <Text style={styles.emptyTitle}>You're close to today's targets</Text>
+                        <Text style={styles.emptyText}>The meal planner has no remaining food suggestions for your current macro gaps.</Text>
+                      </View>
+                    </View>
+                  </Card>
+                )}
+              </View>
+            ) : null}
+
+            {activeSection === 'today' ? (
+              <>
             <View style={styles.section}>
               <SectionHeading title="Intake over time" detail="Last 7 calendar days" />
               <Card variant="flat" padding="md">
@@ -457,6 +571,8 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
               <Text style={styles.adherenceValue}>
                 {proteinLoggedDays + '/7'}
               </Text>
+              </>
+            ) : null}
             </View>
           </>
         )}
@@ -491,6 +607,15 @@ const styles = StyleSheet.create({
   heroProgressFill: { height: '100%', borderRadius: 2, backgroundColor: COLORS.primaryGreen },
   actionRow: { marginTop: -8 },
   section: { gap: 12 },
+  planHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  planRefresh: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border },
+  planMealCard: { gap: 10 },
+  planMealHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 2 },
+  planMealTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 14 },
+  planMealItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: COLORS.border },
+  planMealFood: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 12 },
+  planMealAmount: { color: COLORS.primaryBlue, fontFamily: FONTS.numericSemibold, fontSize: 12 },
+  planFootnote: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
   macroHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   macroDot: { width: 7, height: 7, borderRadius: 4 },
   macroName: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, flex: 1 },
