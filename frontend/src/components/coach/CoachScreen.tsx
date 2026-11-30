@@ -453,7 +453,7 @@ function WorkoutCard({ sd, onStartWorkout, onSaveDraft }: { sd: any; onStartWork
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={C.exName} numberOfLines={2}>{ex.name}</Text>
-                  {ex.focus ? <Text style={C.exFocus} numberOfLines={1}>{ex.focus}</Text> : null}
+                  {ex.focus ? <Text style={C.exFocus} numberOfLines={2}>{ex.focus}</Text> : null}
                 </View>
               </View>
               <View style={C.exMetricRow}>
@@ -1561,7 +1561,7 @@ export default function CoachScreen() {
                   ? String((missionSummary as any).workout_today.type).replace(/[_-]+/g, ' ').replace(/\b\w/g, (m: string) => m.toUpperCase())
                   : 'Your next session'}
           </Text>
-          <Text style={S.dailyBriefMessage} numberOfLines={2}>
+          <Text style={S.dailyBriefMessage} numberOfLines={3}>
             {(missionSummary as any)?.proactive_brief?.todays_focus
               || (missionSummary as any)?.proactive_brief?.coach_message
               || (missionSummary as any)?.workout_today?.message
@@ -1569,7 +1569,7 @@ export default function CoachScreen() {
           </Text>
 
           <View style={S.dailyBriefFooter}>
-            <Text style={S.dailyBriefScheduleNote} numberOfLines={1}>
+            <Text style={S.dailyBriefScheduleNote} numberOfLines={2}>
               {Array.isArray(todaysPrescription?.exercises) && todaysPrescription.exercises.length > 0
                 ? `${todaysPrescription.exercises.length} movements`
                 : (missionSummary as any)?.training_time?.display_label || 'Training time not set'}
@@ -1648,7 +1648,7 @@ export default function CoachScreen() {
                       <Ionicons name={suggestion.icon as any} size={17} color={accent} />
                     </View>
                     <Text style={S.suggestionTitle} numberOfLines={2}>{suggestion.title}</Text>
-                    <Text style={S.suggestionText} numberOfLines={2}>{suggestion.description}</Text>
+                    <Text style={S.suggestionText} numberOfLines={3}>{suggestion.description}</Text>
                   </PressableScale>
                 </Reveal>
               );
