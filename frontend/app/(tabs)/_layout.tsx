@@ -15,6 +15,7 @@ import { usePrefetchDashboard } from '../../src/hooks/useDashboardQueries';
 import { useReducedMotion } from '../../src/hooks/useReducedMotion';
 import { COLORS } from '../../src/theme/colors';
 import { FONTS } from '../../src/theme/typography';
+import { blurWebFocus } from '../../src/utils/blurWebFocus';
 
 type TabDef = {
   name: string;
@@ -305,7 +306,14 @@ export default function TabsLayout() {
           name={tab.name}
           listeners={{
             tabPress: () => {
+              // React Navigation hides the previous web screen from the
+              // accessibility tree. Release any button focus before that
+              // screen receives aria-hidden.
+              blurWebFocus();
               Haptics.selectionAsync().catch(() => undefined);
+            },
+            blur: () => {
+              blurWebFocus();
             },
           }}
           options={{
