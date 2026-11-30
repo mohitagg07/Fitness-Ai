@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { storage } from '../src/utils/storage';
 import { actions } from '../src/store';
 import { COLORS } from '../src/theme/colors';
+import Button from '../src/components/ui/Button';
 
 const SECURE_STORAGE_TIMEOUT_MS = 8000;
 
@@ -124,26 +125,24 @@ export default function Index() {
         </Text>
         <Text accessibilityRole="text" style={styles.detail}>{bootError}</Text>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Retry opening the fitness workspace"
+        <Button
+          label="Retry"
           onPress={() => setAttempt((value) => value + 1)}
-          style={styles.primaryButton}
-        >
-          <Text style={styles.primaryButtonText}>Retry</Text>
-        </Pressable>
+          fullWidth
+          size="md"
+        />
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Continue to login"
+        <Button
+          label="Continue to Login"
+          variant="secondary"
           onPress={() => {
             loginRequested.current = true;
             router.replace('/login');
           }}
-          style={styles.secondaryButton}
-        >
-          <Text style={styles.secondaryButtonText}>Continue to Login</Text>
-        </Pressable>
+          fullWidth
+          size="md"
+          style={{ marginTop: 14 }}
+        />
       </View>
     );
   }
@@ -151,10 +150,17 @@ export default function Index() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={['#080B11', '#0C1420', '#151229']}
+        colors={['#061015', '#0A1C20', '#071014']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFillObject}
+      />
+      <LinearGradient
+        colors={['rgba(0,207,240,0.12)', 'rgba(168,255,0,0.045)', 'rgba(0,207,240,0.00)']}
+        start={{ x: 0.12, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={StyleSheet.absoluteFillObject}
+        pointerEvents="none"
       />
       <Animated.View style={[styles.hero, { opacity: heroOpacity, transform: [{ translateY: heroLift }] }]}>
         <View style={styles.brandMark}>
@@ -206,29 +212,5 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: 12,
     letterSpacing: 0.3,
-  },
-  primaryButton: {
-    minWidth: 180,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.primaryGreen,
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderRadius: 12,
-  },
-  primaryButtonText: {
-    color: COLORS.background,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    marginTop: 14,
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-  },
-  secondaryButtonText: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    fontWeight: '600',
   },
 });
