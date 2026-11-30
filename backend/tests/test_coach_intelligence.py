@@ -286,7 +286,7 @@ def test_short_workout_revision_uses_recent_structured_proposal():
 
 def test_seven_day_audit_routes_to_required_read_only_sources():
     prompt = (
-        "Run a 7-day athlete review. Check my recent completed workouts, "
+        "Run an audit of my last 7 days. Check my recent completed workouts, "
         "recovery check-ins and today's logged nutrition. Compare the data, "
         "identify one bottleneck, then give me the three highest-value actions "
         "for the next week. Use only returned data and keep this read-only."
