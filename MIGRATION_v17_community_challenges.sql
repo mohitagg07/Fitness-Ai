@@ -29,17 +29,12 @@ create policy "Athletes read their community memberships"
     on public.athlete_community_memberships
     for select using (auth.uid() = user_id);
 
+-- Participation writes are intentionally server-only. The FastAPI routes
+-- authenticate the user and use the server service role, preventing a client
+-- from editing joined_at/status to forge challenge progress.
 drop policy if exists "Athletes create their community memberships"
     on public.athlete_community_memberships;
-create policy "Athletes create their community memberships"
-    on public.athlete_community_memberships
-    for insert with check (auth.uid() = user_id);
-
 drop policy if exists "Athletes update their community memberships"
     on public.athlete_community_memberships;
-create policy "Athletes update their community memberships"
-    on public.athlete_community_memberships
-    for update using (auth.uid() = user_id)
-    with check (auth.uid() = user_id);
 
 commit;
