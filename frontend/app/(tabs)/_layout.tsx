@@ -285,7 +285,7 @@ export default function TabsLayout() {
         tabBarShowLabel: true,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
-          fontSize: 9.5,
+          fontSize: 10,
           fontWeight: '600',
           letterSpacing: -0.1,
           marginTop: 2,
