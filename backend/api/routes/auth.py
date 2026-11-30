@@ -14,7 +14,7 @@ import time
 from typing import Literal
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from fastapi import APIRouter, HTTPException, Response, status
 
@@ -25,7 +25,7 @@ from schemas.models import (
     TokenResponse,
 )
 from core.config import get_settings
-from core.security import create_access_token
+from core.security import create_access_token, get_current_user
 from db.supabase_client import get_supabase
 
 logger = logging.getLogger(__name__)
@@ -40,6 +40,14 @@ class OAuthExchangeRequest(BaseModel):
     flow_id: str
     client_nonce: str
     callback_url: str
+
+
+class PasswordResetRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+
+
+class PasswordUpdateRequest(BaseModel):
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 # Supabase's PKCE verifier lives inside the GoTrue client that starts the
@@ -269,6 +277,7 @@ async def start_oauth(payload: OAuthStartRequest):
         _OAUTH_FLOWS[flow_id] = {
             "client": sb,
             "provider": payload.provider,
+            "purpose": "oauth",
             "nonce_hash": hashlib.sha256(client_nonce.encode("utf-8")).hexdigest(),
             "created_at": time.time(),
             "expires_at": time.time() + _OAUTH_FLOW_TTL_SECONDS,
@@ -359,4 +368,76 @@ async def exchange_oauth(payload: OAuthExchangeRequest):
         "user_id": user_id,
         "email": email,
         "full_name": str(full_name)[:120],
+        "password_reset": flow.get("purpose") == "password_reset",
     }
+
+
+
+@router.post("/password/reset/request")
+async def request_password_reset(payload: PasswordResetRequest):
+    """Send a password-reset link without revealing whether an account exists."""
+    sb = _check_supabase_env()
+    flow_id = secrets.token_urlsafe(24)
+    client_nonce = secrets.token_urlsafe(32)
+    redirect = _settings.auth_email_redirect_url + (
+        "&" if "?" in _settings.auth_email_redirect_url else "?"
+    ) + urlencode({"oauth_flow_id": flow_id, "auth_flow_type": "recovery"})
+    try:
+        await asyncio.wait_for(
+            asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: sb.auth.reset_password_for_email(
+                    payload.email.strip().lower(),
+                    {"redirect_to": redirect},
+                ),
+            ),
+            timeout=_SUPABASE_TIMEOUT,
+        )
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(503, "The reset request timed out. Please try again.") from exc
+    except Exception as exc:
+        logger.exception("Password reset email could not be requested")
+        raise HTTPException(503, "The reset email could not be sent. Please try again.") from exc
+
+    with _OAUTH_LOCK:
+        _prune_oauth_flows()
+        if len(_OAUTH_FLOWS) >= _OAUTH_FLOW_LIMIT:
+            oldest = min(_OAUTH_FLOWS, key=lambda key: _OAUTH_FLOWS[key]["created_at"])
+            _OAUTH_FLOWS.pop(oldest, None)
+        _OAUTH_FLOWS[flow_id] = {
+            "client": sb,
+            "provider": "email",
+            "purpose": "password_reset",
+            "nonce_hash": hashlib.sha256(client_nonce.encode("utf-8")).hexdigest(),
+            "created_at": time.time(),
+            "expires_at": time.time() + _OAUTH_FLOW_TTL_SECONDS,
+        }
+
+    # Supabase deliberately returns the same success result for an existing
+    # and unknown address. Keep the response equally generic.
+    return {
+        "message": "If an account exists for this address, a password reset link has been sent.",
+        "flow_id": flow_id,
+        "client_nonce": client_nonce,
+        "expires_in": _OAUTH_FLOW_TTL_SECONDS,
+    }
+
+
+@router.post("/password/reset/complete")
+async def complete_password_reset(
+    payload: PasswordUpdateRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    """Update the authenticated user's password after the PKCE recovery callback."""
+    user_id = str(current_user["user_id"])
+    try:
+        result = get_supabase().auth.admin.update_user_by_id(
+            user_id,
+            {"password": payload.new_password},
+        )
+        if not getattr(result, "user", None) and not getattr(result, "data", None):
+            raise RuntimeError("Supabase did not confirm the password update.")
+    except Exception as exc:
+        logger.exception("Password update failed for user %s", user_id)
+        raise HTTPException(400, "Your new password could not be saved. Request a fresh reset link and try again.") from exc
+    return {"updated": True}
