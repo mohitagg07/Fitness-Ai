@@ -754,7 +754,7 @@ const styles = StyleSheet.create({
   header: { alignItems: 'stretch', paddingBottom: 18, paddingHorizontal: 18 },
   logoBar: { alignSelf: 'stretch', marginBottom: 17 },
   profileIntro: { alignSelf: 'stretch', alignItems: 'flex-start', marginBottom: 15 },
-  profileEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.25, marginBottom: 5 },
+  profileEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.25, marginBottom: 5 },
   profileIntroTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 33, letterSpacing: -0.65 },
   profileIntroText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 13, lineHeight: 19, marginTop: 5, maxWidth: 400 },
   identityRow: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12, borderRadius: 17, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
@@ -778,7 +778,7 @@ const styles = StyleSheet.create({
   name: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17, fontWeight: '600', letterSpacing: -0.25, maxWidth: '100%' },
   email: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, marginBottom: 2, maxWidth: '100%' },
   goalBadge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5, marginTop: 2 },
-  goalText: { fontFamily: FONTS.bold, fontSize: 9, fontWeight: '700', letterSpacing: 0.45 },
+  goalText: { fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 0.45 },
 
   editBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: COLORS.primaryGreen + '50', borderRadius: 16, paddingHorizontal: 17, paddingVertical: 10, backgroundColor: COLORS.primaryGreen + '12' },
   editBtnText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 12, fontWeight: '600' },
@@ -789,7 +789,7 @@ const styles = StyleSheet.create({
     borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7,
     backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border,
   },
-  streakChipText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10, fontWeight: '500' },
+  streakChipText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11, fontWeight: '500' },
 
   statsRow: {
     flexDirection: 'row', justifyContent: 'space-around',
@@ -799,14 +799,14 @@ const styles = StyleSheet.create({
   },
   stat: { alignItems: 'center' },
   statValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17, fontWeight: '600' },
-  statLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, marginTop: 3, letterSpacing: 0.7 },
+  statLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 11, marginTop: 3, letterSpacing: 0.7 },
 
   card: {
     backgroundColor: COLORS.card, borderRadius: 17,
     padding: 16, marginHorizontal: 14, marginBottom: 11,
     borderWidth: 1, borderColor: COLORS.border,
   },
-  cardLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1.0 },
+  cardLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 11, fontWeight: '700', letterSpacing: 1.0 },
   cardLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
 
   detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: COLORS.border },
@@ -823,7 +823,7 @@ const styles = StyleSheet.create({
   injuryPart: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 12, fontWeight: '600' },
   injuryType: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, marginTop: 3 },
   severityBadge: { borderRadius: 8, padding: 6 },
-  severityText: { fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700' },
+  severityText: { fontFamily: FONTS.bold, fontSize: 11, fontWeight: '700' },
 
   addRowBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   addRowText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 12, fontWeight: '600' },
@@ -848,7 +848,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'center', gap: 8,
   },
   logoutText: { color: COLORS.recoveryLow, fontFamily: FONTS.semibold, fontSize: 13, fontWeight: '600' },
-  versionText: { textAlign: 'center', color: COLORS.textDim, fontFamily: FONTS.medium, fontSize: 10, marginBottom: 8 },
+  versionText: { textAlign: 'center', color: COLORS.textDim, fontFamily: FONTS.medium, fontSize: 11, marginBottom: 8 },
   retryBtn: { marginTop: 16, backgroundColor: COLORS.cardElevated, borderRadius: 10, paddingHorizontal: 24, paddingVertical: 10, borderWidth: 1, borderColor: COLORS.border },
 
   // Modal
@@ -861,7 +861,7 @@ const styles = StyleSheet.create({
   modalCancel: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 13 },
   modalSave: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 13, fontWeight: '600' },
 
-  sectionTitle: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1.2, marginBottom: 12 },
+  sectionTitle: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 11, fontWeight: '700', letterSpacing: 1.2, marginBottom: 12 },
   fieldLabel: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11, marginBottom: 6, marginTop: 12 },
   input: { backgroundColor: COLORS.inputBg, borderRadius: 16, paddingHorizontal: 15, paddingVertical: 13, color: COLORS.text, fontFamily: FONTS.regular, fontSize: 14, borderWidth: 1, borderColor: COLORS.border },
 
