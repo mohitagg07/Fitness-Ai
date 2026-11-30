@@ -134,7 +134,11 @@ export default function ProfileScreen() {
 
   useEffect(() => {
     const target = routeParams.edit;
-    if (!target || (target !== 'training' && target !== 'nutrition') || handledEditParam.current === target) return;
+    if (!target) {
+      handledEditParam.current = null;
+      return;
+    }
+    if ((target !== 'training' && target !== 'nutrition') || handledEditParam.current === target) return;
     handledEditParam.current = target;
     setEditVisible(true);
     router.setParams({ edit: undefined } as any);
