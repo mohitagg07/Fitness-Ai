@@ -571,9 +571,9 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
               <Text style={styles.adherenceValue}>
                 {proteinLoggedDays + '/7'}
               </Text>
+            </View>
               </>
             ) : null}
-            </View>
           </>
         )}
       </ScrollView>
