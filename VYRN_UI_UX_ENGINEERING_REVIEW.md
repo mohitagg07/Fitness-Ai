@@ -36,12 +36,12 @@ The pass raises legacy micro-label styles below 10 px to 10 px and 10 px styles 
 ### 4. Compact-phone bottom navigation
 
 The five equal-width native tab slots now adapt to the available logical screen width and system font scale:
-- At widths below 390 dp, or when the system font scale is above 1.15, the visual labels become **Home / Train / Coach / Food / Stats**. Accessibility labels retain the full destination names.
-- At wider widths with standard font scaling, the full **Home / Train / Coach / Nutrition / Progress** labels remain.
+- At widths below 430 dp, the visual labels become **Home / Train / Coach / Food / Stats**. On wider phone/tablet widths below 720 dp, larger system text (font scale above 1.15) also selects the compact labels. Accessibility labels retain the full destination names.
+- At 430 dp and wider with standard font scaling, the full **Home / Train / Coach / Nutrition / Progress** labels remain.
 - Labels are constrained to one line and use shrink-to-fit with a minimum scale, avoiding the previous unbounded label clipping.
-- The tab bar now reserves 70 dp plus the bottom safe-area inset, and label line height is 16 dp to reduce vertical clipping when the system font size is increased.
+- The tab bar now reserves 72 dp at standard text scale or 78 dp at larger text scale, plus the bottom safe-area inset; label line height is 16/20 dp respectively and Android font padding is disabled on the label.
 
-Layout arithmetic for five equal slots (before the 1 dp side padding on each item): 320 dp = 64 dp per slot; 360 dp = 72 dp; 390 dp = 78 dp; 430 dp = 86 dp. These are breakpoint calculations from the layout code, not measurements from a physical-device render.
+Layout arithmetic for five equal slots (before the 1 dp side padding on each item): 320 dp = 64 dp per slot; 360 dp = 72 dp; 390 dp = 78 dp; 430 dp = 86 dp. These are breakpoint calculations from the layout code, not measurements from a physical-device render. The latest main-branch compact layout for the Progress sub-navigation and the shared Header text-shrink fix are preserved in this integration.
 
 ### 3. Shared controls and geometry
 - Compact shared buttons now use a 44 px height and 13 px label (previously 42 px / 12 px).
