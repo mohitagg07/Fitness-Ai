@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { COLORS, alpha } from '../../theme/colors';
+import { COLORS } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
 import Logo from '../shared/Logo';
