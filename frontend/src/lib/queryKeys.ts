@@ -80,6 +80,8 @@ export const qk = {
   community: {
     all: ['community'] as const,
     feed: () => [...qk.community.all, 'feed'] as const,
+    groups: () => [...qk.community.all, 'groups'] as const,
+    leaderboard: (groupId: string, period: 'week' | 'month') => [...qk.community.all, 'leaderboard', groupId, period] as const,
   },
   decisions: {
     all: ['decisions'] as const,
