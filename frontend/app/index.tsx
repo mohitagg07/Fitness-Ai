@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, ImageBackground, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { storage } from '../src/utils/storage';
 import { actions } from '../src/store';
 import { COLORS } from '../src/theme/colors';
 import Button from '../src/components/ui/Button';
+import Logo from '../src/components/shared/Logo';
+import { HOME_HERO_IMAGE } from '../src/assets/homeHeroImage';
 
 const SECURE_STORAGE_TIMEOUT_MS = 8000;
 
@@ -149,8 +150,13 @@ export default function Index() {
 
   return (
     <View style={styles.container}>
+      <ImageBackground
+        source={HOME_HERO_IMAGE}
+        resizeMode="cover"
+        style={StyleSheet.absoluteFillObject}
+      />
       <LinearGradient
-        colors={['#061015', '#0A1C20', '#071014']}
+        colors={['rgba(6,16,21,0.42)', 'rgba(10,28,32,0.66)', 'rgba(7,16,20,0.93)']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFillObject}
@@ -163,12 +169,24 @@ export default function Index() {
         pointerEvents="none"
       />
       <Animated.View style={[styles.hero, { opacity: heroOpacity, transform: [{ translateY: heroLift }] }]}>
-        <View style={styles.brandMark}>
-          <Ionicons name="barbell-outline" size={25} color={COLORS.background} />
+        <View style={styles.brandAura}>
+          <View style={styles.brandAuraInner}>
+            <Logo size="xl" />
+          </View>
+          <View style={styles.brandAuraNodeTop} />
+          <View style={styles.brandAuraNodeRight} />
+          <View style={styles.brandAuraNodeBottom} />
+        </View>
+        <Text style={styles.brandWordmark}>VYRN</Text>
+        <Text style={styles.brandTagline}>YOUR AI FITNESS PERFORMANCE PARTNER</Text>
+        <View style={styles.brandDivider}>
+          <View style={styles.brandDividerLine} />
+          <View style={styles.brandDividerCore} />
+          <View style={styles.brandDividerLine} />
         </View>
 
         <View style={styles.loadingRow}>
-          <ActivityIndicator color={COLORS.primaryGreen} size="small" />
+          <ActivityIndicator color={COLORS.actionGradientStart} size="small" />
           <Text style={styles.loadingText}>Preparing your workspace</Text>
         </View>
       </Animated.View>
@@ -185,8 +203,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     overflow: 'hidden',
   },
-  hero: { alignItems: 'center', justifyContent: 'center', padding: 28 },
-  brandMark: { width: 54, height: 54, borderRadius: 18, backgroundColor: COLORS.primaryGreen, alignItems: 'center', justifyContent: 'center', marginBottom: 22 },
+  hero: { alignItems: 'center', justifyContent: 'center', padding: 28, width: '100%' },
+  brandAura: {
+    width: 142, height: 142, borderRadius: 71,
+    borderWidth: 1, borderColor: 'rgba(0,207,240,0.52)',
+    backgroundColor: 'rgba(0,207,240,0.055)',
+    alignItems: 'center', justifyContent: 'center', marginBottom: 18,
+    shadowColor: COLORS.actionGradientStart, shadowOpacity: 0.32, shadowRadius: 28, shadowOffset: { width: 0, height: 0 },
+    elevation: 12,
+  },
+  brandAuraInner: {
+    width: 112, height: 112, borderRadius: 56,
+    borderWidth: 1, borderColor: 'rgba(168,255,0,0.46)',
+    backgroundColor: 'rgba(5,16,18,0.42)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  brandAuraNodeTop: { position: 'absolute', width: 7, height: 7, borderRadius: 4, top: 8, left: 67, backgroundColor: COLORS.actionGradientEnd },
+  brandAuraNodeRight: { position: 'absolute', width: 6, height: 6, borderRadius: 3, right: 8, top: 68, backgroundColor: COLORS.actionGradientStart },
+  brandAuraNodeBottom: { position: 'absolute', width: 5, height: 5, borderRadius: 3, bottom: 16, left: 35, backgroundColor: COLORS.actionGradientEnd },
+  brandWordmark: { color: COLORS.text, fontSize: 32, lineHeight: 38, fontWeight: '900', letterSpacing: 5.2 },
+  brandTagline: { color: COLORS.textSecondary, fontSize: 9, fontWeight: '800', letterSpacing: 1.65, marginTop: 8 },
+  brandDivider: { width: 128, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 26, marginBottom: 20 },
+  brandDividerLine: { flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.20)' },
+  brandDividerCore: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.actionGradientEnd },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 3 },
   title: {
     color: COLORS.text,
