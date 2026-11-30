@@ -12,6 +12,7 @@ import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { blurWebFocus } from '../../utils/blurWebFocus';
 import { COLORS, alpha } from '../../theme/colors';
 import { SPACING } from '../../theme/spacing';
 import Text from '../ui/Text';
@@ -36,7 +37,7 @@ function QuickToolsCard() {
       <SectionLabel label="MORE TOOLS" style={{ marginHorizontal: SPACING.lg }} />
       <View style={styles.row}>
         {TOOLS.map((tool) => (
-          <GlassCard key={tool.route} onPress={() => router.push(tool.route as any)} style={styles.tile}>
+          <GlassCard key={tool.route} onPress={() => { blurWebFocus(); router.push(tool.route as any); }} style={styles.tile}>
             <View style={[styles.iconWrap, { backgroundColor: alpha(tool.color, 0.14) }]}>
               <Ionicons name={tool.icon} size={20} color={tool.color} />
             </View>
