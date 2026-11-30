@@ -55,7 +55,7 @@ export default function ResetPasswordScreen() {
         <Text style={styles.title}>{sent ? 'Check your inbox.' : 'Reset your password.'}</Text>
         <Text style={styles.subtitle}>
           {sent
-            ? 'If an account exists for this address, Supabase has sent a secure link. Open it on this device to set a new password.'
+            ? 'If an account exists for this address, Supabase has sent a secure link. Open it on this device within 15 minutes to choose a new password.'
             : 'We’ll email a secure, one-time link to the address on your account.'}
         </Text>
         {!sent ? (
