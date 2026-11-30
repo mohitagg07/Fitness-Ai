@@ -120,6 +120,13 @@ function SinceYesterdayCard({
           <Text style={styles.lineText}>{workoutStreak}-day workout streak, still alive</Text>
         </View>
       )}
+
+      {proteinStreak != null && proteinStreak > 0 && (
+        <View style={styles.line}>
+          <Ionicons name="nutrition-outline" size={15} color={COLORS.protein} />
+          <Text style={styles.lineText}>{proteinStreak}-day nutrition logging streak</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -128,18 +135,18 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.card,
     borderRadius: RADIUS.card,
-    marginHorizontal: SPACING.lg,
-    marginBottom: SPACING.md,
-    padding: SPACING.xl,
+    marginHorizontal: 0,
+    marginBottom: SPACING.lg,
+    padding: SPACING.lg,
     borderWidth: 1,
     borderColor: COLORS.cardBorder,
     gap: SPACING.sm,
     ...ELEVATION.low,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  headerLabel: { color: COLORS.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 2 },
+  headerLabel: { color: COLORS.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  lineText: { color: COLORS.textSecondary, fontSize: 13, flex: 1 },
+  lineText: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 17, flex: 1 },
 });
 
 export default React.memo(SinceYesterdayCard);
