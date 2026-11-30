@@ -908,12 +908,12 @@ export default function DashboardScreen() {
         transparent
         animationType="slide"
         statusBarTranslucent
-        onRequestClose={() => setNotificationsVisible(false)}
+        onRequestClose={closeNotifications}
       >
         <View style={styles.notificationBackdrop}>
           <PressableScale
             style={StyleSheet.absoluteFillObject}
-            onPress={() => setNotificationsVisible(false)}
+            onPress={closeNotifications}
             accessibilityRole="button"
             accessibilityLabel="Close notifications"
           />
