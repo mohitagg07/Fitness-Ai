@@ -85,6 +85,10 @@ def test_health_and_core_routes_are_registered() -> None:
         ("GET", "/api/training-plans/active"),
         ("POST", "/api/training-plans/drafts"),
         ("GET", "/api/dashboard/summary"),
+        ("POST", "/api/auth/oauth/start"),
+        ("POST", "/api/auth/oauth/exchange"),
+        ("GET", "/api/community"),
+        ("POST", "/api/community/{item_type}/{item_key}/join"),
     }
     assert expected <= routes
 
