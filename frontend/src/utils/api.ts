@@ -54,11 +54,27 @@ function isPublicAuthRequest(url?: string): boolean {
   ].some((endpoint) => normalized.endsWith(endpoint));
 }
 
+// A 401 is not automatically an expired VYRN session. Only clear the device
+// session when FastAPI reports a bearer-token failure, not a resource-level
+// authorization rejection from an individual endpoint.
+function isInvalidSessionResponse(error: any): boolean {
+  if (error?.response?.status !== 401) return false;
+  const detail = error?.response?.data?.detail;
+  if (typeof detail !== 'string') return false;
+  const normalized = detail.trim().toLowerCase();
+  return (
+    normalized.includes('orphaned_session')
+    || normalized.includes('invalid or expired token')
+    || normalized.includes('not authenticated')
+    || normalized.includes('could not validate credentials')
+  );
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (
-      error?.response?.status === 401
+      isInvalidSessionResponse(error)
       && !isPublicAuthRequest(error?.config?.url)
       && !isRedirectingToLogin
     ) {
@@ -111,15 +127,16 @@ export function describeApiError(err: any): { kind: ApiErrorKind; message: strin
   }
   const status = err.response.status;
   if (status === 401) {
-    // Preserve the API's actionable response for public auth flows. In
-    // particular, a wrong email/password on POST /auth/login must never be
-    // presented as an expired session.
     const detail = err.response.data?.detail;
+    const detailText = typeof detail === 'string' ? detail.trim() : '';
+    const sessionInvalid = isInvalidSessionResponse(err);
     return {
       kind: 'auth',
-      message: typeof detail === 'string' && detail.trim()
-        ? detail
-        : 'Your sign-in is no longer valid. Please sign in again.',
+      message: sessionInvalid
+        ? detailText.toLowerCase().includes('orphaned_session')
+          ? 'This saved session no longer matches an active account. Please sign in again.'
+          : 'Your session is no longer valid. Please sign in again.'
+        : detailText || 'This action is not authorized for your account. Please try again.',
     };
   }
   if (status >= 500) {
@@ -144,7 +161,7 @@ export const authApi = {
     api.post('/auth/register', data, { timeout: 90000 }),
   login: (data: { email: string; password: string }) =>
     api.post('/auth/login', data, { timeout: 60000 }),
-  oauthStart: (provider: 'google' | 'apple') =>
+  oauthStart: (provider: 'google') =>
     api.post('/auth/oauth/start', { provider }, { timeout: 60000 }),
   oauthExchange: (data: { flow_id: string; client_nonce: string; callback_url: string }) =>
     api.post('/auth/oauth/exchange', data, { timeout: 60000 }),
