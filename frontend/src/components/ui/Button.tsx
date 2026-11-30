@@ -40,7 +40,7 @@ interface ButtonProps {
 }
 
 const SIZE_MAP: Record<ButtonSize, { height: number; paddingH: number; fontSize: number; iconSize: number }> = {
-  sm: { height: 42, paddingH: 15, fontSize: 12, iconSize: ICON_SIZE.xs },
+  sm: { height: 44, paddingH: 15, fontSize: 13, iconSize: ICON_SIZE.xs },
   md: { height: 50, paddingH: 20, fontSize: 14, iconSize: ICON_SIZE.sm },
   lg: { height: 58, paddingH: 24, fontSize: 15, iconSize: ICON_SIZE.sm },
 };
