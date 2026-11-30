@@ -564,7 +564,7 @@ export default function DashboardScreen() {
               iconPosition="right"
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
-                router.push(
+                navigateTo(
                   summary?.recovery?.action === 'rest'
                   || summary?.recovery?.action === 'pain_review'
                   || summary?.recovery?.action === 'check_in'
