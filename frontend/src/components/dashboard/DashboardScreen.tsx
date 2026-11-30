@@ -399,7 +399,7 @@ export default function DashboardScreen() {
             paddingTop: insets.top + 12,
             paddingBottom: Math.max(insets.bottom, 12) + 46,
             paddingHorizontal: responsive.gutter,
-            maxWidth: responsive.pageMaxWidth,
+            maxWidth: Math.min(responsive.pageMaxWidth, 1080),
           },
         ]}
         showsVerticalScrollIndicator={false}
@@ -596,7 +596,7 @@ export default function DashboardScreen() {
         </Reveal>
 
         <View style={styles.sectionHeading}>
-          <View>
+          <View style={styles.sectionHeadingCopy}>
             <Text style={styles.sectionEyebrow}>LIVE SNAPSHOT</Text>
             <Text style={styles.sectionTitle} numberOfLines={2}>Your day at a glance</Text>
           </View>
@@ -693,7 +693,7 @@ export default function DashboardScreen() {
         {summary?.last_completed_session ? (
           <>
             <View style={styles.sectionHeading}>
-              <View>
+              <View style={styles.sectionHeadingCopy}>
                 <Text style={styles.sectionEyebrow}>TRAINING CONTINUITY</Text>
                 <Text style={styles.sectionTitle} numberOfLines={2}>Your last session</Text>
               </View>
@@ -777,7 +777,7 @@ export default function DashboardScreen() {
         ) : null}
 
         <View style={styles.sectionHeading}>
-          <View>
+          <View style={styles.sectionHeadingCopy}>
             <Text style={styles.sectionEyebrow}>QUICK ACTIONS</Text>
             <Text style={styles.sectionTitle} numberOfLines={2}>The essentials, one tap away</Text>
           </View>
