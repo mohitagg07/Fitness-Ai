@@ -495,14 +495,14 @@ def classify_coach_intent(
             primary = "workout_plan"
         elif "nutrition_plan" in tags:
             primary = "nutrition_plan"
+        elif "weekly_summary" in tags:
+            primary = "weekly_summary"
         elif "nutrition_review" in tags:
             primary = "nutrition_review"
         elif "exercise_technique" in tags:
             primary = "exercise_technique"
         elif "weight_progress" in tags:
             primary = "weight_progress"
-        elif "weekly_summary" in tags:
-            primary = "weekly_summary"
         elif "training_progress" in tags:
             primary = "training_progress"
         elif "recovery" in tags:
