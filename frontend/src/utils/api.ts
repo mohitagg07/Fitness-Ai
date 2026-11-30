@@ -43,7 +43,7 @@ let isRedirectingToLogin = false;
 // Do not clear a previously signed-in session or redirect while an auth form
 // is handling its own response.
 function isPublicAuthRequest(url?: string): boolean {
-  const normalized = (url || '').split('?')[0].replace(/\\/+$/, '');
+  const normalized = (url || '').split('?')[0].replace(/\/+$/, '');
   return [
     '/auth/login',
     '/auth/register',
