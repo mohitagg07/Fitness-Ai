@@ -79,7 +79,9 @@ export default function SettingsScreen() {
   const profile = profileData?.profile || {};
 
   const [pushRegistered, setPushRegistered] = useState(false);
-  const [pushSupported, setPushSupported] = useState(true);
+  const [pushSupported, setPushSupported] = useState(
+    Platform.OS !== 'web' && !(Platform.OS === 'android' && Constants.appOwnership === 'expo')
+  );
   const [pushLoading, setPushLoading] = useState(true);
   const [pushBusy, setPushBusy] = useState(false);
 
@@ -120,6 +122,13 @@ export default function SettingsScreen() {
   }, []);
 
   const togglePush = async () => {
+    // Expo push tokens and permission prompts are native-only. Keep this
+    // guard at the action boundary as well as in the rendered Switch so a
+    // stale web bundle/state can never call requestPermissionsAsync().
+    if (Platform.OS === 'web') {
+      setPushSupported(false);
+      return;
+    }
     if (!pushSupported || pushBusy) return;
     setPushBusy(true);
     try {
@@ -133,22 +142,6 @@ export default function SettingsScreen() {
         return;
       }
 
-      const Notifications = await import('expo-notifications');
-      let permissions = await Notifications.getPermissionsAsync();
-      if (permissions.status !== 'granted') {
-        permissions = await Notifications.requestPermissionsAsync();
-      }
-      if (permissions.status !== 'granted') {
-        Alert.alert(
-          'Permission not granted',
-          'Allow notifications in your device settings, then return here to register this device.',
-          [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Open device settings', onPress: () => { void Linking.openSettings(); } },
-          ],
-        );
-        return;
-      }
       await registerForPushNotificationsAsync();
       const token = await storage.getItem('vyrn_push_token');
       setPushRegistered(Boolean(token));
@@ -250,11 +243,17 @@ export default function SettingsScreen() {
               />
             )}
           </View>
-          <Text style={styles.groupFootnote}>The device registration switch above connects this phone to push delivery. Categories and quiet hours below sync to your account across devices.</Text>
-          <PressableScale style={styles.systemSettingsLink} onPress={() => void Linking.openSettings()}>
-            <Text style={styles.systemSettingsText}>Open device notification settings</Text>
-            <Ionicons name="open-outline" size={13} color={COLORS.primaryGreen} />
-          </PressableScale>
+          <Text style={styles.groupFootnote}>
+            {Platform.OS === 'web'
+              ? 'Push delivery is available in an installed VYRN app. Notification categories and quiet hours still sync to your account here.'
+              : 'The device registration switch above connects this device to push delivery. Categories and quiet hours below sync to your account across devices.'}
+          </Text>
+          {Platform.OS !== 'web' ? (
+            <PressableScale style={styles.systemSettingsLink} onPress={() => void Linking.openSettings()}>
+              <Text style={styles.systemSettingsText}>Open device notification settings</Text>
+              <Ionicons name="open-outline" size={13} color={COLORS.primaryGreen} />
+            </PressableScale>
+          ) : null}
           <NotificationPreferencesCard />
         </SettingsGroup>
 
@@ -358,12 +357,6 @@ export default function SettingsScreen() {
             description="Review exercise technique and movement checkpoints"
             onPress={() => router.push('/(tabs)/formanalysis' as any)}
           />
-          <SettingsRow
-            icon="flag-outline"
-            title="Challenges & events"
-            description="View your current challenge and upcoming self-guided events"
-            onPress={() => router.push('/(tabs)/challenges' as any)}
-          />
         </SettingsGroup>
 
         <Text style={styles.version}>VYRN · PERFORMANCE SYSTEM · {Constants.expoConfig?.version || '1.0.0'}</Text>
@@ -374,7 +367,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
-  content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 18, gap: 14 },
+  content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 18, gap: 17 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 },
   backButton: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
@@ -383,14 +376,14 @@ const styles = StyleSheet.create({
   eyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.4 },
   title: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 28, lineHeight: 34 },
   subtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
-  group: { backgroundColor: COLORS.card, borderRadius: 18, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 14, paddingTop: 13, paddingBottom: 10 },
+  group: { backgroundColor: COLORS.card, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 15, paddingTop: 14, paddingBottom: 11 },
   groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingBottom: 8 },
   groupTitle: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.15 },
-  row: { minHeight: 61, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 8 },
-  rowIcon: { width: 34, height: 34, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 10 },
+  rowIcon: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   rowCopy: { flex: 1, minWidth: 0, gap: 3 },
-  rowTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11 },
-  rowDescription: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
+  rowTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 16 },
+  rowDescription: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 16 },
   rowValue: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.7 },
   notificationRow: { minHeight: 67, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 8 },
   appearanceRow: { minHeight: 59, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 8 },
