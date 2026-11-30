@@ -150,28 +150,24 @@ function Button({
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled: isDisabled }}
-        style={[styles.base, shape, { paddingHorizontal: 0, paddingVertical: 0 }, style]}
+        style={[
+          styles.base,
+          shape,
+          {
+            backgroundColor: COLORS.cardElevated,
+            borderWidth: 1,
+            borderColor: alpha(COLORS.actionGradientStart, 0.48),
+          },
+          style,
+        ]}
       >
         <LinearGradient
-          colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
+          colors={[alpha(COLORS.actionGradientStart, 0.10), alpha(COLORS.actionGradientEnd, 0.10)]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[StyleSheet.absoluteFill, { borderRadius: RADIUS.button }]}
         />
-        <View
-          style={[
-            styles.secondaryInner,
-            {
-              minHeight: s.height - 2,
-              paddingHorizontal: Math.max(8, s.paddingH - 1),
-              borderRadius: Math.max(0, RADIUS.button - 1),
-              backgroundColor: COLORS.cardElevated,
-              margin: 1,
-            },
-          ]}
-        >
-          {content}
-        </View>
+        {content}
       </PressableScale>
     );
   }
@@ -201,13 +197,6 @@ function Button({
 
 const styles = StyleSheet.create({
   base: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.xs + 2,
-  },
-  secondaryInner: {
-    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
