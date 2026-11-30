@@ -41,7 +41,6 @@ import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { blurWebFocus } from '../../utils/blurWebFocus';
-import { blurWebFocus } from '../../utils/blurWebFocus';
 
 // ─── Suggestion chips shown on empty state ────────────────────────────────────
 // Semantic color per topic (🟡 workout, 🔵 AI/logging, 🟢 recovery,
