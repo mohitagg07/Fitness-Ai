@@ -143,8 +143,8 @@ function QuickAction({
       <View style={styles.quickIcon}>
         <Ionicons name={icon} size={20} color={accent} />
       </View>
-      <Text style={styles.quickTitle} numberOfLines={1}>{title}</Text>
-      <Text style={styles.quickSubtitle} numberOfLines={1}>{subtitle}</Text>
+      <Text style={styles.quickTitle} numberOfLines={2}>{title}</Text>
+      <Text style={styles.quickSubtitle} numberOfLines={2}>{subtitle}</Text>
     </PressableScale>
   );
 }
@@ -1129,11 +1129,11 @@ const styles = StyleSheet.create({
   coachReasonPanel: { borderLeftWidth: 2, borderLeftColor: COLORS.borderLight, paddingLeft: 11, paddingVertical: 2 },
   coachReasonText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
   quickActions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 22, paddingVertical: 0, gap: 8 },
-  quickAction: { flex: 1, minWidth: 0, minHeight: 88, paddingHorizontal: 7, paddingVertical: 11, gap: 6, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 15 },
+  quickAction: { flex: 1, minWidth: 0, minHeight: 102, paddingHorizontal: 7, paddingVertical: 11, gap: 6, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 15 },
   quickActionDivider: { borderRightWidth: 0 },
   quickIcon: { width: 29, height: 28, borderRadius: 9, backgroundColor: COLORS.backgroundTop, alignItems: 'center', justifyContent: 'center' },
-  quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11, textAlign: 'center' },
-  quickSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 8, lineHeight: 11, textAlign: 'center' },
+  quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11, lineHeight: 14, flexShrink: 1, textAlign: 'center' },
+  quickSubtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13, flexShrink: 1, textAlign: 'center' },
   errorScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background, paddingHorizontal: 28 },
   errorIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
   errorTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, textAlign: 'center', marginBottom: 8 },
