@@ -432,6 +432,9 @@ export const notificationsApi = {
     api.post('/notifications/push-token', { token, platform }),
   unregisterPushToken: (token: string) =>
     api.delete('/notifications/push-token', { data: { token } }),
+  getPreferences: () => api.get('/notifications/preferences'),
+  updatePreferences: (data: Record<string, boolean | string>) =>
+    api.patch('/notifications/preferences', data),
 };
 
 // Workout History — Hevy/Strong-style session history + full set detail.
