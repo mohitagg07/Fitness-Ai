@@ -351,7 +351,11 @@ async def exchange_oauth(payload: OAuthExchangeRequest):
             {"id": user_id, "full_name": str(full_name)[:120]},
             on_conflict="id",
         ).execute()
-        token = create_access_token({"sub": user_id, "email": email})
+        password_reset = flow.get("purpose") == "password_reset"
+        token_payload = {"sub": user_id, "email": email}
+        if password_reset:
+            token_payload["auth_purpose"] = "password_reset"
+        token = create_access_token(token_payload)
     except asyncio.TimeoutError as exc:
         raise HTTPException(503, "The sign-in confirmation timed out. Please retry the sign-in flow.") from exc
     except Exception as exc:
@@ -368,7 +372,7 @@ async def exchange_oauth(payload: OAuthExchangeRequest):
         "user_id": user_id,
         "email": email,
         "full_name": str(full_name)[:120],
-        "password_reset": flow.get("purpose") == "password_reset",
+        "password_reset": password_reset,
     }
 
 
@@ -429,6 +433,9 @@ async def complete_password_reset(
     current_user: dict = Depends(get_current_user),
 ):
     """Update the authenticated user's password after the PKCE recovery callback."""
+    if current_user.get("auth_purpose") != "password_reset":
+        raise HTTPException(403, "Request a fresh password-reset link before changing your password.")
+
     user_id = str(current_user["user_id"])
     try:
         result = get_supabase().auth.admin.update_user_by_id(
@@ -440,4 +447,10 @@ async def complete_password_reset(
     except Exception as exc:
         logger.exception("Password update failed for user %s", user_id)
         raise HTTPException(400, "Your new password could not be saved. Request a fresh reset link and try again.") from exc
-    return {"updated": True}
+    # Rotate the one-purpose reset token to an ordinary VYRN session so the
+    # reset capability cannot be reused after a successful password change.
+    access_token = create_access_token({
+        "sub": user_id,
+        "email": str(current_user.get("email", "")),
+    })
+    return {"updated": True, "access_token": access_token}
