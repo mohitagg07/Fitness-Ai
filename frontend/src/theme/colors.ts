@@ -40,8 +40,8 @@ export const COLORS = {
   primaryGreen:   '#A8FF00',
   primaryBlue:    '#00CFF0',
   // Primary action gradient sampled from the original emblem palette.
-  actionGradientStart: '#A8FF00',
-  actionGradientEnd:   '#00CFF0',
+  actionGradientStart: '#00CFF0',
+  actionGradientEnd:   '#A8FF00',
 
   // Coach intelligence.
   // Coach UI uses the same lime-to-cyan identity as the VYRN emblem.
