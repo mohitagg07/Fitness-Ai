@@ -93,6 +93,7 @@ export const qk = {
   coach: {
     all: ['coach'] as const,
     memory: () => [...qk.coach.all, 'memory'] as const,
+    memorySettings: () => [...qk.coach.all, 'memory-settings'] as const,
     history: (limit: number) => [...qk.coach.all, 'history', limit] as const,
   },
   bodyWeight: {
