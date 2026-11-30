@@ -588,7 +588,7 @@ function NutritionCard({ sd, onOpenNutrition }: { sd: any; onOpenNutrition?: () 
     <CardShell color={COLORS.cardElevated} icon="nutrition-outline" label="NUTRITION SNAPSHOT" accent={COLORS.calories}>
       {Object.keys(targets).length > 0 && (
         <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
-          <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.2, marginBottom: 8 }}>
+          <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.2, marginBottom: 8 }}>
             DAILY TARGETS AND REMAINING
           </Text>
           <View style={C.macroRow}>
@@ -623,7 +623,7 @@ function NutritionCard({ sd, onOpenNutrition }: { sd: any; onOpenNutrition?: () 
       )}
       {Object.keys(consumed).length > 0 && Object.keys(targets).length === 0 && today.logged === true && (
         <View style={{ paddingHorizontal: 14, paddingTop: 12, gap: 8 }}>
-          <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1 }}>
+          <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.1 }}>
             VERIFIED FOOD LOG · {today.date || 'TODAY'}
           </Text>
           <View style={C.macroRow}>
@@ -655,7 +655,7 @@ function NutritionCard({ sd, onOpenNutrition }: { sd: any; onOpenNutrition?: () 
       )}
       {plans.length > 0 ? (
         <View style={{ paddingHorizontal: 14, paddingTop: 12, gap: 10 }}>
-          <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.2 }}>
+          <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.2 }}>
             SUGGESTED MEALS FOR THE REST OF TODAY
           </Text>
           {plans.map((meal: any, index: number) => (
@@ -888,7 +888,7 @@ const CoachMessage = React.memo(function CoachMessage({
             size={12}
             color={unavailableData.length > 0 ? COLORS.recoveryMed : COLORS.primaryGreen}
           />
-          <Text style={{ color: unavailableData.length > 0 ? COLORS.recoveryMed : COLORS.textMuted, fontFamily: FONTS.semibold, fontSize: 10, letterSpacing: 0.8 }}>
+          <Text style={{ color: unavailableData.length > 0 ? COLORS.recoveryMed : COLORS.textMuted, fontFamily: FONTS.semibold, fontSize: 11, letterSpacing: 0.8 }}>
             {checkedData.length > 0 && unavailableData.length > 0
               ? 'PARTIAL DATA CHECK'
               : checkedData.length > 0
@@ -1781,14 +1781,14 @@ const C = StyleSheet.create({
 
   muscleFocus: { marginHorizontal: 14, marginBottom: 8, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.backgroundTop, paddingVertical: 5, paddingLeft: 12, paddingRight: 4, minHeight: 142, flexDirection: 'row', alignItems: 'center', gap: 2 },
   muscleFocusCopy: { flex: 1, minWidth: 0, gap: 5, paddingVertical: 9 },
-  muscleFocusEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.05 },
+  muscleFocusEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.05 },
   muscleFocusTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 19 },
   muscleFocusSub: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 14 },
   muscleTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, paddingTop: 2 },
   muscleTag: { borderRadius: 8, borderWidth: 1, paddingHorizontal: 7, paddingVertical: 4 },
   muscleTagPrimary: { borderColor: alpha(COLORS.primaryGreen, 0.28), backgroundColor: alpha(COLORS.primaryGreen, 0.06) },
   muscleTagSecondary: { borderColor: alpha(COLORS.primaryBlue, 0.28), backgroundColor: alpha(COLORS.primaryBlue, 0.06) },
-  muscleTagText: { fontFamily: FONTS.semibold, fontSize: 10 },
+  muscleTagText: { fontFamily: FONTS.semibold, fontSize: 11 },
   muscleFigureWrap: { width: 126, height: 142, alignItems: 'center', justifyContent: 'center' },
   muscleFigureFallback: { width: 120, height: 130, alignItems: 'center', justifyContent: 'center' },
   tableWrap: { borderTopWidth: 1, borderTopColor: COLORS.border, marginTop: 2 },
@@ -1896,7 +1896,7 @@ const S = StyleSheet.create({
   },
   // Live training context stays secondary to the actual coaching actions.
   briefCard: { minHeight: 36, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: alpha(COLORS.coachCyan, 0.055), borderRadius: 11, borderWidth: 1, borderColor: COLORS.border },
-  briefContextTitle: { fontFamily: FONTS.bold, color: COLORS.textSecondary, fontSize: 10, letterSpacing: 0.7 },
+  briefContextTitle: { fontFamily: FONTS.bold, color: COLORS.textSecondary, fontSize: 11, letterSpacing: 0.7 },
   briefDividerVertical: { width: 1, height: 14, backgroundColor: COLORS.border },
   briefMetricInline: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11 },
   dailyBriefCard: {
@@ -1907,8 +1907,8 @@ const S = StyleSheet.create({
   dailyBriefTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dailyBriefEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   dailyBriefLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
-  dailyBriefEyebrow: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1 },
-  dailyBriefStatus: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.35 },
+  dailyBriefEyebrow: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.1 },
+  dailyBriefStatus: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.35 },
   dailyBriefTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 23, letterSpacing: -0.35 },
   dailyBriefMessage: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17 },
   dailyBriefFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 2 },
@@ -1925,14 +1925,14 @@ const S = StyleSheet.create({
   emptyScroll: { flex: 1 },
   emptyContent: { paddingHorizontal: 16, paddingTop: 15, paddingBottom: 16 },
   emptyHero: { alignItems: 'flex-start', marginBottom: 13, paddingTop: 2 },
-  emptyEyebrow: { fontFamily: FONTS.bold, color: COLORS.primaryBlue, fontSize: 10, fontWeight: '800', letterSpacing: 1.25, marginBottom: 6 },
+  emptyEyebrow: { fontFamily: FONTS.bold, color: COLORS.primaryBlue, fontSize: 11, fontWeight: '800', letterSpacing: 1.25, marginBottom: 6 },
   emptyTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 23, lineHeight: 28, fontWeight: '700', letterSpacing: -0.55, marginBottom: 5, maxWidth: 320 },
   emptySubtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17, maxWidth: 340 },
   suggestionsHeading: { marginBottom: 10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
-  suggestionsHeadingLabel: { fontFamily: FONTS.bold, color: COLORS.textSecondary, fontSize: 10, fontWeight: '800', letterSpacing: 1.05 },
+  suggestionsHeadingLabel: { fontFamily: FONTS.bold, color: COLORS.textSecondary, fontSize: 11, fontWeight: '800', letterSpacing: 1.05 },
   suggestionsSubheading: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 15, marginTop: 3 },
   suggestionsCount: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
-  suggestionsCountText: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.2 },
+  suggestionsCountText: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.2 },
   suggestions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
   suggestionReveal: { width: '48.5%' },
   suggestion: {
@@ -1961,7 +1961,7 @@ const S = StyleSheet.create({
   questionOption: { minHeight: 43, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 11, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   questionOptionText: { color: COLORS.text, fontFamily: FONTS.medium, fontSize: 12, flex: 1, lineHeight: 17 },
   sourcesBlock: { marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: COLORS.border, gap: 6 },
-  sourcesLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1 },
+  sourcesLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.1 },
   sourceLink: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 3 },
   sourceText: { color: COLORS.primaryGreen, fontFamily: FONTS.medium, fontSize: 11, flex: 1, lineHeight: 15 },
 
@@ -1993,7 +1993,7 @@ const S = StyleSheet.create({
   voiceStatus: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, paddingBottom: 7 },
   voiceStatusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   voiceStatusText: { color: COLORS.primaryGreen, fontFamily: FONTS.medium, fontSize: 11 },
-  voiceErrorText: { color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 10, lineHeight: 13, paddingHorizontal: 12, paddingBottom: 7 },
+  voiceErrorText: { color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 11, lineHeight: 13, paddingHorizontal: 12, paddingBottom: 7 },
   voiceBtn: {
     width: 44, height: 46, borderRadius: 15,
     alignItems: 'center', justifyContent: 'center',
