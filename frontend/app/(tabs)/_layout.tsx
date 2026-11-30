@@ -331,7 +331,7 @@ export default function TabsLayout() {
                   style={[styles.tabLabel, { color }]}
                 >
                   {tab.name === 'nutrition'
-                    ? 'Fuel'
+                    ? 'Food'
                     : tab.name === 'progress'
                       ? 'Stats'
                       : tab.name === 'coach'
