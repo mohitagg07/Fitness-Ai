@@ -1,7 +1,7 @@
 import { useWindowDimensions } from 'react-native';
 
 export const SCREEN_BREAKPOINTS = {
-  compact: 380,
+  compact: 430,
   tablet: 720,
   desktop: 1080,
 } as const;
@@ -17,7 +17,7 @@ export const SCREEN_BREAKPOINTS = {
  */
 export function useResponsiveLayout() {
   const { width, height, fontScale } = useWindowDimensions();
-  const isCompact = width < SCREEN_BREAKPOINTS.compact || fontScale > 1.15;
+  const isCompact = width < SCREEN_BREAKPOINTS.compact || (width < SCREEN_BREAKPOINTS.tablet && fontScale > 1.15);
   const isTablet = width >= SCREEN_BREAKPOINTS.tablet;
   const isDesktop = width >= SCREEN_BREAKPOINTS.desktop;
 
@@ -32,7 +32,7 @@ export function useResponsiveLayout() {
     pageMaxWidth: isDesktop ? 1200 : isTablet ? 960 : 640,
     // Give small phones more usable content width; retain the larger
     // editorial gutter once the viewport has enough room.
-    gutter: width < 360 ? 12 : width < 400 ? 16 : isTablet ? 24 : 18,
+    gutter: width < 360 ? 12 : width < 430 ? 16 : isTablet ? 24 : 18,
     sectionGap: isTablet ? 20 : isCompact ? 12 : 14,
   };
 }
