@@ -132,13 +132,19 @@ export default function FormAnalysisScreen() {
         Alert.alert('Clip length not supported', 'Record one complete set between 2 and 30 seconds.');
         return;
       }
+      // The technique reference catalogue uses short UI keys. Translate
+      // them to the strict API enum; never cast an unchecked UI string.
+      const exerciseKey: FormAnalysisResult['exercise_key'] =
+        movementKey === 'bench' ? 'bench_press'
+          : movementKey === 'pushup' ? 'push_up'
+            : movementKey as 'squat' | 'deadlift';
       const result = await formAnalysisApi.analyze(
         {
           uri: asset.uri,
           name: asset.fileName || 'vyrn-form-clip.mp4',
           type: asset.mimeType || 'video/mp4',
         },
-        movementKey as FormAnalysisResult['exercise_key'],
+        exerciseKey,
       );
       setAnalysis(result.data);
       const past = await formAnalysisApi.history(5).catch(() => null);
