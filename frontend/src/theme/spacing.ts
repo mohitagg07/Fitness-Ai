@@ -14,5 +14,5 @@ export const SPACING = {
 export const RADIUS = {
   badge: 999,
   button: 16,
-  card: 26,
+  card: 22,
 };
