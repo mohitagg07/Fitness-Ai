@@ -91,6 +91,7 @@ export const qk = {
   notifications: {
     all: ['notifications'] as const,
     list: (limit: number) => [...qk.notifications.all, limit] as const,
+    preferences: () => [...qk.notifications.all, 'preferences'] as const,
   },
   coach: {
     all: ['coach'] as const,
