@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
-  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,9 +19,11 @@ import { authApi } from '../../utils/api';
 import { useStore } from '../../store';
 import { COLORS } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
-import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
+import { REGISTER_HERO_IMAGE } from '../../assets/authHeroImages';
 import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
+import Button from '../ui/Button';
+import Reveal from '../shared/Reveal';
 import ProviderAuthButtons from './ProviderAuthButtons';
 
 export default function RegisterScreen() {
@@ -86,22 +87,39 @@ export default function RegisterScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 16) + 22 }]}
         showsVerticalScrollIndicator={false}
       >
-        <ImageBackground source={HOME_HERO_IMAGE} resizeMode="cover" style={styles.hero}>
-          <LinearGradient
-            colors={['rgba(4,11,13,0.15)', 'rgba(4,11,13,0.57)', 'rgba(4,11,13,0.98)']}
-            locations={[0, 0.38, 1]}
-            style={StyleSheet.absoluteFillObject}
-          />
-          <View style={styles.heroBrand}>
-            <Logo size="md" />
-            <Text style={styles.wordmark}>VYRN</Text>
+        <Reveal distance={12} duration={500}>
+          <View style={styles.hero}>
+            <Image
+              source={{ uri: REGISTER_HERO_IMAGE }}
+              style={StyleSheet.absoluteFillObject}
+              contentFit="cover"
+              transition={450}
+              cachePolicy="memory-disk"
+              accessibilityLabel="Athletes running together in a night race"
+            />
+            <LinearGradient
+              colors={['rgba(4,11,13,0.06)', 'rgba(4,11,13,0.36)', 'rgba(4,11,13,0.94)']}
+              locations={[0, 0.43, 1]}
+              style={StyleSheet.absoluteFillObject}
+            />
+            <LinearGradient
+              colors={['rgba(0,207,240,0.14)', 'rgba(0,207,240,0.00)']}
+              start={{ x: 1, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={StyleSheet.absoluteFillObject}
+              pointerEvents="none"
+            />
+            <View style={styles.heroBrand}>
+              <Logo size="md" />
+              <Text style={styles.wordmark}>VYRN</Text>
+            </View>
+            <View style={styles.heroCopy}>
+              <Text style={styles.eyebrow}>YOUR PERSONAL AI FITNESS SYSTEM</Text>
+              <Text style={styles.heroTitle}>Start your personal AI fitness journey.</Text>
+              <Text style={styles.heroBody}>Build your athlete profile once. VYRN connects your training, food and recovery from day one.</Text>
+            </View>
           </View>
-          <View style={styles.heroCopy}>
-            <Text style={styles.eyebrow}>YOUR PERSONAL AI FITNESS SYSTEM</Text>
-            <Text style={styles.heroTitle}>Start your personal AI fitness journey.</Text>
-            <Text style={styles.heroBody}>Build your athlete profile once. VYRN connects your training, food and recovery from day one.</Text>
-          </View>
-        </ImageBackground>
+        </Reveal>
 
         <View style={styles.formSection}>
           <Text style={styles.formTitle}>Create your account</Text>
@@ -167,14 +185,14 @@ export default function RegisterScreen() {
             </PressableScale>
           </View>
 
-          <PressableScale style={[styles.primaryButton, loading && styles.buttonDisabled]} onPress={() => void handleRegister()} disabled={loading}>
-            {loading ? <ActivityIndicator color={COLORS.background} /> : (
-              <>
-                <Text style={styles.primaryButtonText}>CREATE MY VYRN ACCOUNT</Text>
-                <Ionicons name="arrow-forward" size={17} color={COLORS.background} />
-              </>
-            )}
-          </PressableScale>
+          <Button
+            label="CREATE MY VYRN ACCOUNT"
+            onPress={() => void handleRegister()}
+            loading={loading}
+            size="lg"
+            fullWidth
+            style={{ marginTop: 4 }}
+          />
           <Text style={styles.legalText}>By continuing, you agree to use accurate training and health information. Your data stays linked to your account and powers your private coaching experience.</Text>
 
           <View style={styles.footerRow}>
@@ -192,7 +210,7 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   content: { paddingHorizontal: 17, gap: 18 },
-  hero: { minHeight: 244, borderRadius: 21, overflow: 'hidden', backgroundColor: COLORS.backgroundTop, justifyContent: 'space-between', padding: 17 },
+  hero: { minHeight: 244, borderRadius: 21, overflow: 'hidden', backgroundColor: COLORS.backgroundTop, borderWidth: 1, borderColor: 'rgba(0,207,240,0.20)', justifyContent: 'space-between', padding: 17 },
   heroBrand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wordmark: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 17, letterSpacing: 2.2 },
   heroCopy: { gap: 6, paddingBottom: 2 },
@@ -208,9 +226,6 @@ const styles = StyleSheet.create({
   label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.1 },
   inputWrap: { minHeight: 50, paddingHorizontal: 13, gap: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.inputBg, borderRadius: 13, borderWidth: 1, borderColor: COLORS.border },
   input: { flex: 1, minHeight: 49, color: COLORS.text, fontFamily: FONTS.regular, fontSize: 13, paddingVertical: 10 },
-  primaryButton: { minHeight: 53, borderRadius: 14, paddingHorizontal: 16, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  primaryButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.7 },
-  buttonDisabled: { opacity: 0.55 },
   legalText: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 14, marginTop: 0 },
   footerRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 2 },
   footerText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11 },
