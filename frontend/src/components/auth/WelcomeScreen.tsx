@@ -10,6 +10,8 @@ import { FONTS } from '../../theme/typography';
 import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
 import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
+import Button from '../ui/Button';
+import Reveal from '../shared/Reveal';
 
 const SLIDES = [
   {
@@ -67,7 +69,7 @@ export default function WelcomeScreen() {
           </PressableScale>
         </View>
 
-        <View style={styles.heroCopy}>
+        <Reveal key={slide} distance={12} duration={420} style={styles.heroCopy}>
           <View style={styles.eyebrowRow}>
             <View style={styles.eyebrowLine} />
             <Text style={styles.eyebrow}>{current.eyebrow}</Text>
@@ -75,9 +77,9 @@ export default function WelcomeScreen() {
           <Text style={styles.title}>{current.title}</Text>
           <Text style={styles.accent}>{current.accent}</Text>
           <Text style={styles.body}>{current.body}</Text>
-        </View>
+        </Reveal>
 
-        <View style={styles.valueRow}>
+        <Reveal delay={80} distance={9} duration={440} style={styles.valueRow}>
           <View style={styles.valueCard}>
             <View style={styles.valueIcon}><Ionicons name="barbell-outline" size={17} color={COLORS.primaryGreen} /></View>
             <Text style={styles.valueTitle}>Training</Text>
@@ -93,7 +95,7 @@ export default function WelcomeScreen() {
             <Text style={styles.valueTitle}>Recovery</Text>
             <Text style={styles.valueDetail}>Readiness & rest</Text>
           </View>
-        </View>
+        </Reveal>
 
         <View style={styles.bottom}>
           <View style={styles.pager}>
@@ -107,14 +109,14 @@ export default function WelcomeScreen() {
               />
             ))}
           </View>
-          <PressableScale
-            style={styles.primaryButton}
+          <Button
+            label={last ? 'START MY JOURNEY' : 'CONTINUE'}
+            icon="arrow-forward"
+            iconPosition="right"
             onPress={() => last ? router.push('/register') : setSlide((value) => Math.min(SLIDES.length - 1, value + 1))}
-            accessibilityRole="button"
-          >
-            <Text style={styles.primaryButtonText}>{last ? 'START MY JOURNEY' : 'CONTINUE'}</Text>
-            <Ionicons name="arrow-forward" size={17} color={COLORS.background} />
-          </PressableScale>
+            size="lg"
+            fullWidth
+          />
           <Text style={styles.footerText}>Already training with VYRN? <Text style={styles.footerLink} onPress={() => router.replace('/login')}>Sign in</Text></Text>
         </View>
       </ScrollView>
@@ -146,8 +148,6 @@ const styles = StyleSheet.create({
   pager: { flexDirection: 'row', justifyContent: 'center', gap: 7 },
   pagerDot: { width: 7, height: 7, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.3)' },
   pagerDotActive: { width: 24, backgroundColor: COLORS.primaryGreen },
-  primaryButton: { minHeight: 55, borderRadius: 16, paddingHorizontal: 18, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  primaryButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 12, letterSpacing: 0.9 },
   footerText: { textAlign: 'center', color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11 },
   footerLink: { color: COLORS.primaryGreen, fontFamily: FONTS.bold },
 });
