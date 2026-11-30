@@ -463,6 +463,21 @@ export const communityApi = {
     api.post(`/community/${itemType}/${encodeURIComponent(itemKey)}/join`),
   leave: (itemType: 'challenge' | 'event', itemKey: string) =>
     api.delete(`/community/${itemType}/${encodeURIComponent(itemKey)}/join`),
+  getGroups: () => api.get('/community/groups'),
+  createGroup: (name: string, displayName: string) =>
+    api.post('/community/groups', { name, display_name: displayName }),
+  joinGroup: (inviteCode: string, displayName: string) =>
+    api.post('/community/groups/join', { invite_code: inviteCode, display_name: displayName }),
+  getLeaderboard: (groupId: string, period: 'week' | 'month', timezoneName: string) =>
+    api.get(`/community/groups/${encodeURIComponent(groupId)}/leaderboard`, {
+      params: { period, timezone_name: timezoneName },
+    }),
+  updateGroupVisibility: (groupId: string, input: { show_on_leaderboard: boolean; display_name?: string }) =>
+    api.patch(`/community/groups/${encodeURIComponent(groupId)}/visibility`, input),
+  rotateInviteCode: (groupId: string) =>
+    api.post(`/community/groups/${encodeURIComponent(groupId)}/invite-code`),
+  leaveGroup: (groupId: string) =>
+    api.delete(`/community/groups/${encodeURIComponent(groupId)}/membership`),
 };
 
 
