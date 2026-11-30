@@ -53,7 +53,7 @@ export default function Index() {
     let active = true;
     let routed = false;
 
-    const navigate = (path: '/login' | '/(tabs)') => {
+    const navigate = (path: '/welcome' | '/login' | '/(tabs)') => {
       if (!active || routed || loginRequested.current) return;
       routed = true;
       router.replace(path as any);
@@ -95,7 +95,7 @@ export default function Index() {
 
       if (!active) return;
       if (!token) {
-        navigate('/login');
+        navigate('/welcome');
         return;
       }
 
