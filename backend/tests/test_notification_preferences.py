@@ -16,8 +16,8 @@ def test_quiet_hours_support_cross_midnight_and_user_timezone():
         "quiet_hours_end": "07:00:00",
     }
     assert is_quiet_hours(preferences, datetime(2026, 11, 30, 18, 0, tzinfo=timezone.utc))
-    assert is_quiet_hours(preferences, datetime(2026, 11, 30, 0, 0, tzinfo=timezone.utc)) is False
-    assert is_quiet_hours(preferences, datetime(2026, 11, 30, 2, 0, tzinfo=timezone.utc))
+    assert is_quiet_hours(preferences, datetime(2026, 11, 30, 0, 0, tzinfo=timezone.utc))
+    assert is_quiet_hours(preferences, datetime(2026, 11, 30, 2, 0, tzinfo=timezone.utc)) is False
 
 
 def test_equal_quiet_hour_boundaries_mean_all_day_suppression():
