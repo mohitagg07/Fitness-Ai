@@ -82,8 +82,7 @@ function Button({
         <>
           {icon && iconPosition === 'left' && <Ionicons name={icon} size={s.iconSize} color={textColor} />}
           <Text
-            style={[styles.label, { color: textColor, fontSize: s.fontSize }]}
-            numberOfLines={1}
+            style={[styles.label, { color: textColor, fontSize: s.fontSize, lineHeight: s.fontSize + 5 }]}
           >
             {label}
           </Text>
@@ -94,7 +93,8 @@ function Button({
   );
 
   const shape: ViewStyle = {
-    height: s.height,
+    minHeight: s.height,
+    paddingVertical: 8,
     paddingHorizontal: s.paddingH,
     borderRadius: RADIUS.button,
     opacity: isDisabled ? 0.5 : 1,
@@ -187,7 +187,9 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: FONTS.bold,
     fontWeight: '700',
-    letterSpacing: 0.55,
+    letterSpacing: 0.35,
+    flexShrink: 1,
+    textAlign: 'center',
   },
 });
 
