@@ -50,6 +50,7 @@ function isPublicAuthRequest(url?: string): boolean {
     '/auth/oauth/start',
     '/auth/oauth/exchange',
     '/auth/password/reset/request',
+    '/auth/password/reset/complete',
   ].some((endpoint) => normalized.endsWith(endpoint));
 }
 
@@ -69,7 +70,7 @@ api.interceptors.response.use(
       // token), "Invalid or expired token" (JWT signature mismatch — most
       // often because the backend's SECRET_KEY changed, which invalidates
       // every previously-issued token at once), or a genuinely expired
-      // token (default lifetime is 7 days).
+      // token (default lifetime is 30 days).
       const reason = error?.response?.data?.detail || '(no detail returned)';
       if (__DEV__) {
         console.warn(`[Auth] Forced logout — server returned 401: ${reason}`);
