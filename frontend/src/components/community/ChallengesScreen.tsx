@@ -25,6 +25,7 @@ import {
 } from '../../hooks/useCommunityQueries';
 import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
+import CommunityGroupsCard from './CommunityGroupsCard';
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return 'Starts when you join';
@@ -322,6 +323,8 @@ export default function ChallengesScreen() {
                 />
               ))}
             </View>
+
+            <CommunityGroupsCard />
 
             <View style={[styles.sectionHeading, { marginTop: 25 }]}>
               <View>
