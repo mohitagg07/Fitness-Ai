@@ -34,6 +34,8 @@ import ConsistencyScoreCard from './ConsistencyScoreCard';
 import MomentumCard from './MomentumCard';
 import Reveal from '../shared/Reveal';
 import { resolveFocusVisual } from './focusVisuals';
+import SinceYesterdayCard from './SinceYesterdayCard';
+import { blurWebFocus } from '../../utils/blurWebFocus';
 
 interface DashboardSummary {
   mission?: string;
@@ -127,6 +129,7 @@ function QuickAction({
   accent,
   onPress,
   divider = false,
+  compact = false,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
@@ -134,10 +137,11 @@ function QuickAction({
   accent: string;
   onPress: () => void;
   divider?: boolean;
+  compact?: boolean;
 }) {
   return (
     <PressableScale
-      style={[styles.quickAction, divider && styles.quickActionDivider]}
+      style={[styles.quickAction, compact && styles.quickActionCompact, divider && styles.quickActionDivider]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${subtitle}`}
@@ -201,8 +205,19 @@ export default function DashboardScreen() {
   }, [loadNotifications]);
 
   const openNotifications = () => {
+    blurWebFocus();
     setNotificationsVisible(true);
     void loadNotifications();
+  };
+
+  const closeNotifications = () => {
+    blurWebFocus();
+    setNotificationsVisible(false);
+  };
+
+  const openRecoveryCheckIn = () => {
+    blurWebFocus();
+    setRecoveryCheckInVisible(true);
   };
 
   const markAllNotificationsRead = async () => {
@@ -228,7 +243,7 @@ export default function DashboardScreen() {
         setNotificationsError(describeApiError(readError).message);
       }
     }
-    setNotificationsVisible(false);
+    closeNotifications();
     const cta = item?.cta || item?.data?.cta;
     const internalRoutes = [
       '/(tabs)/coach',
@@ -446,11 +461,18 @@ export default function DashboardScreen() {
                   styles.todayPlanHeroFallback,
                   {
                     borderColor: alpha(focusVisual.accent, 0.3),
-                    backgroundColor: alpha(focusVisual.accent, 0.10),
+                    backgroundColor: alpha(focusVisual.accent, 0.075),
                   },
                 ]}>
-                  <Ionicons name={focusVisual.icon} size={34} color={focusVisual.accent} />
-                  <Text style={styles.todayPlanPhotoFallbackLabel}>{focusVisual.label}</Text>
+                  <View style={[styles.signalOrbit, { borderColor: alpha(focusVisual.accent, 0.25) }]}>
+                    <View style={[styles.signalOrbitInner, { borderColor: alpha(focusVisual.accent, 0.34) }]} />
+                    <View style={[styles.signalOrbitCore, { backgroundColor: alpha(focusVisual.accent, 0.13), borderColor: alpha(focusVisual.accent, 0.45) }]}>
+                      <Ionicons name={focusVisual.icon} size={22} color={focusVisual.accent} />
+                    </View>
+                    <View style={[styles.signalNode, styles.signalNodeTop, { backgroundColor: focusVisual.accent }]} />
+                    <View style={[styles.signalNode, styles.signalNodeRight, { backgroundColor: COLORS.actionGradientStart }]} />
+                    <View style={[styles.signalNode, styles.signalNodeBottom, { backgroundColor: COLORS.actionGradientEnd }]} />
+                  </View>
                 </View>
               )}
               <LinearGradient
@@ -561,16 +583,16 @@ export default function DashboardScreen() {
         </View>
 
         <Reveal delay={110} distance={9} duration={420}>
-          <View style={styles.snapshotPanel}>
-            <View style={styles.snapshotCell}>
+          <View style={[styles.snapshotPanel, responsive.isCompact && styles.snapshotPanelCompact]}>
+            <View style={[styles.snapshotCell, responsive.isCompact && styles.snapshotCellCompact]}>
               <View style={[styles.snapshotIcon, { backgroundColor: alpha(scoreColor, 0.12) }]}>
                 <Ionicons name="pulse-outline" size={16} color={scoreColor} />
               </View>
               <Text style={styles.snapshotValue}>{score === null ? '—' : Math.round(score)}</Text>
               <Text style={styles.snapshotLabel}>READINESS</Text>
             </View>
-            <View style={styles.snapshotDivider} />
-            <View style={styles.snapshotCell}>
+            {!responsive.isCompact ? <View style={styles.snapshotDivider} /> : null}
+            <View style={[styles.snapshotCell, responsive.isCompact && styles.snapshotCellCompact]}>
               <View style={[styles.snapshotIcon, { backgroundColor: alpha(COLORS.calories, 0.12) }]}>
                 <Ionicons name="flame-outline" size={16} color={COLORS.calories} />
               </View>
@@ -581,8 +603,8 @@ export default function DashboardScreen() {
               </Text>
               <Text style={styles.snapshotLabel}>KCAL LEFT</Text>
             </View>
-            <View style={styles.snapshotDivider} />
-            <View style={styles.snapshotCell}>
+            {!responsive.isCompact ? <View style={styles.snapshotDivider} /> : null}
+            <View style={[styles.snapshotCell, responsive.isCompact && styles.snapshotCellCompact]}>
               <View style={[styles.snapshotIcon, { backgroundColor: alpha(COLORS.protein, 0.12) }]}>
                 <Ionicons name="nutrition-outline" size={16} color={COLORS.protein} />
               </View>
@@ -593,9 +615,9 @@ export default function DashboardScreen() {
               </Text>
               <Text style={styles.snapshotLabel}>PROTEIN LEFT</Text>
             </View>
-            <View style={styles.snapshotDivider} />
+            {!responsive.isCompact ? <View style={styles.snapshotDivider} /> : null}
             <PressableScale
-              style={styles.snapshotCell}
+              style={[styles.snapshotCell, responsive.isCompact && styles.snapshotCellCompact]}
               onPress={() => void logWater()}
               disabled={loggingWater}
               accessibilityRole="button"
@@ -616,6 +638,11 @@ export default function DashboardScreen() {
             </PressableScale>
           </View>
         </Reveal>
+
+        <SinceYesterdayCard
+          workoutStreak={Number(summary?.workout_streak) || 0}
+          proteinStreak={Number(summary?.protein_streak) || 0}
+        />
 
         {summary?.nutrition_target_source === 'estimated_defaults' ? (
           <PressableScale
@@ -731,8 +758,9 @@ export default function DashboardScreen() {
             <Text style={styles.sectionTitle}>The essentials, one tap away</Text>
           </View>
         </View>
-        <View style={styles.quickActions}>
+        <View style={[styles.quickActions, responsive.isCompact && styles.quickActionsCompact]}>
           <QuickAction
+            compact={responsive.isCompact}
             icon="barbell-outline"
             title={activeSession ? 'Continue' : 'Train'}
             subtitle={activeSession ? 'Resume session' : 'Today’s plan'}
@@ -741,6 +769,7 @@ export default function DashboardScreen() {
             onPress={() => router.push('/(tabs)/workout')}
           />
           <QuickAction
+            compact={responsive.isCompact}
             icon="nutrition-outline"
             title="Log food"
             subtitle="Add a meal"
@@ -749,11 +778,24 @@ export default function DashboardScreen() {
             onPress={() => router.push({ pathname: '/(tabs)/nutrition', params: { openLog: '1' } } as any)}
           />
           <QuickAction
+            compact={responsive.isCompact}
             icon="heart-outline"
             title="Check-in"
             subtitle="Recovery"
             accent={COLORS.recoveryHigh}
-            onPress={() => setRecoveryCheckInVisible(true)}
+            divider
+            onPress={openRecoveryCheckIn}
+          />
+          <QuickAction
+            compact={responsive.isCompact}
+            icon="calendar-outline"
+            title="Events"
+            subtitle="Challenges & sessions"
+            accent={COLORS.primaryBlue}
+            onPress={() => {
+              blurWebFocus();
+              router.push('/(tabs)/challenges' as any);
+            }}
           />
         </View>
 
@@ -770,14 +812,21 @@ export default function DashboardScreen() {
           <View style={styles.challengePreviewCopy}>
             <Text style={styles.challengePreviewEyebrow}>CHALLENGES & EVENTS</Text>
             <Text style={styles.challengePreviewTitle}>
-              {communityFeed?.challenges.find((item) => item.status === 'active')?.title || 'Build your next streak.'}
+              {communityFeed?.challenges.find((item) => item.status === 'active')?.title
+                || communityFeed?.events?.[0]?.title
+                || 'Find your next challenge.'}
             </Text>
             <Text style={styles.challengePreviewMeta}>
               {(() => {
                 const active = communityFeed?.challenges.find((item) => item.status === 'active');
-                return active
-                  ? String(active.completed_workouts) + ' / ' + String(active.target_workouts) + ' verified workouts · ' + String(active.progress_pct) + '%'
-                  : 'Join the 30-day consistency challenge or view upcoming events';
+                const nextEvent = communityFeed?.events?.[0];
+                if (active) {
+                  return String(active.completed_workouts) + ' / ' + String(active.target_workouts) + ' verified workouts · ' + String(active.progress_pct) + '% complete';
+                }
+                if (nextEvent) {
+                  return String(nextEvent.format) + ' · ' + String(nextEvent.duration_minutes) + ' min · ' + String(nextEvent.time_label);
+                }
+                return 'Explore guided challenges and self-paced events';
               })()}
             </Text>
           </View>
@@ -883,7 +932,7 @@ export default function DashboardScreen() {
                 </PressableScale>
               ) : null}
               <PressableScale
-                onPress={() => setNotificationsVisible(false)}
+                onPress={closeNotifications}
                 style={styles.notificationClose}
                 accessibilityRole="button"
                 accessibilityLabel="Close notifications"
@@ -1041,18 +1090,38 @@ const styles = StyleSheet.create({
   todayPlanHeroFallback: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
+    justifyContent: 'flex-start',
+    paddingTop: 5,
     borderWidth: 1,
-    paddingHorizontal: 16,
   },
-  todayPlanPhotoFallbackLabel: {
-    color: COLORS.textSecondary,
-    fontFamily: FONTS.bold,
-    fontSize: 11,
-    letterSpacing: 0.7,
-    textAlign: 'center',
+  signalOrbit: {
+    width: 102,
+    height: 102,
+    borderRadius: 51,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(5,14,17,0.16)',
   },
+  signalOrbitInner: {
+    position: 'absolute',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 1,
+  },
+  signalOrbitCore: {
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signalNode: { position: 'absolute', width: 6, height: 6, borderRadius: 3 },
+  signalNodeTop: { top: 8, left: 48 },
+  signalNodeRight: { right: 7, top: 49 },
+  signalNodeBottom: { bottom: 8, left: 48 },
   todayPlanHeroContent: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -1123,6 +1192,8 @@ const styles = StyleSheet.create({
   snapshotLiveDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
   snapshotCaptionText: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8 },
   snapshotPanel: { flexDirection: 'row', alignItems: 'stretch', minHeight: 0, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, marginBottom: 22, gap: 8 },
+  snapshotPanelCompact: { flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
+  snapshotCellCompact: { flexBasis: '48%', minHeight: 98, paddingHorizontal: 7 },
   estimatedTargetsNotice: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: -7, marginBottom: 20, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, backgroundColor: alpha(COLORS.recoveryMed, 0.07), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.18) },
   estimatedTargetsText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
   estimatedTargetsAction: { color: COLORS.recoveryMed, fontFamily: FONTS.semibold, fontSize: 11, marginTop: 4 },
@@ -1173,7 +1244,9 @@ const styles = StyleSheet.create({
   coachReasonPanel: { borderLeftWidth: 2, borderLeftColor: COLORS.borderLight, paddingLeft: 11, paddingVertical: 2 },
   coachReasonText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
   quickActions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 22, paddingVertical: 0, gap: 8 },
+  quickActionsCompact: { flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
   quickAction: { flex: 1, minWidth: 0, minHeight: 102, paddingHorizontal: 7, paddingVertical: 11, gap: 6, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 15 },
+  quickActionCompact: { flexBasis: '48%', minHeight: 88 },
   quickActionDivider: { borderRightWidth: 0 },
   quickIcon: { width: 29, height: 28, borderRadius: 9, backgroundColor: COLORS.backgroundTop, alignItems: 'center', justifyContent: 'center' },
   quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11, lineHeight: 14, flexShrink: 1, textAlign: 'center' },
