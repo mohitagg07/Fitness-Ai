@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, alpha } from '../../theme/colors';
+import { formAnalysisApi, type FormAnalysisResult } from '../../utils/api';
 import { FONTS } from '../../theme/typography';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import PressableScale from '../ui/PressableScale';
@@ -87,6 +89,76 @@ export default function FormAnalysisScreen() {
   const responsive = useResponsiveLayout();
   const [movementKey, setMovementKey] = useState('squat');
   const [phaseKey, setPhaseKey] = useState<(typeof PHASES)[number]>('setup');
+  const [recording, setRecording] = useState(false);
+  const [analysis, setAnalysis] = useState<FormAnalysisResult | null>(null);
+  const [history, setHistory] = useState<FormAnalysisResult[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void formAnalysisApi.history(5)
+      .then((response) => {
+        if (active) setHistory(response.data.items || []);
+      })
+      .catch(() => undefined)
+      .finally(() => { if (active) setHistoryLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const recordAndAnalyze = async () => {
+    if (recording) return;
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        'Camera access needed',
+        'Allow camera access to record a short set for VYRN movement analysis.',
+      );
+      return;
+    }
+
+    setRecording(true);
+    setAnalysis(null);
+    try {
+      const capture = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['videos'],
+        videoMaxDuration: 30,
+        quality: 0.7,
+        allowsEditing: false,
+      });
+      if (capture.canceled || !capture.assets?.[0]) return;
+      const asset = capture.assets[0];
+      const durationMs = typeof asset.duration === 'number' ? asset.duration : 0;
+      if (durationMs > 0 && (durationMs < 2000 || durationMs > 30000)) {
+        Alert.alert('Clip length not supported', 'Record one complete set between 2 and 30 seconds.');
+        return;
+      }
+      // The technique reference catalogue uses short UI keys. Translate
+      // them to the strict API enum; never cast an unchecked UI string.
+      const exerciseKey: FormAnalysisResult['exercise_key'] =
+        movementKey === 'bench' ? 'bench_press'
+          : movementKey === 'pushup' ? 'push_up'
+            : movementKey as 'squat' | 'deadlift';
+      const result = await formAnalysisApi.analyze(
+        {
+          uri: asset.uri,
+          name: asset.fileName || 'vyrn-form-clip.mp4',
+          type: asset.mimeType || 'video/mp4',
+        },
+        exerciseKey,
+      );
+      setAnalysis(result.data);
+      const past = await formAnalysisApi.history(5).catch(() => null);
+      if (past) setHistory(past.data.items || []);
+    } catch (error: any) {
+      const detail = error?.response?.data?.detail || error?.message;
+      Alert.alert(
+        'Form analysis could not be completed',
+        detail || 'Use a steady side view with your full body visible and try another short recording.',
+      );
+    } finally {
+      setRecording(false);
+    }
+  };
   const movement = useMemo(() => MOVEMENTS.find((item) => item.key === movementKey) || MOVEMENTS[0], [movementKey]);
   const phase = movement.phases.find((item) => item.key === phaseKey) || movement.phases[0];
 
@@ -115,6 +187,98 @@ export default function FormAnalysisScreen() {
           <Text style={styles.eyebrow}>VYRN PERFORMANCE LAB</Text>
           <Text style={styles.title}>3D movement studio</Text>
           <Text style={styles.subtitle}>Explore the muscles involved and work through the key technique checkpoints for each movement.</Text>
+        </View>
+
+        <View style={styles.captureCard}>
+          <View style={styles.captureHeader}>
+            <View style={styles.captureIcon}>
+              <Ionicons name="videocam-outline" size={19} color={COLORS.primaryGreen} />
+            </View>
+            <View style={styles.captureCopy}>
+              <Text style={styles.captureEyebrow}>CAMERA-BASED MOVEMENT CHECK</Text>
+              <Text style={styles.captureTitle}>Record one set</Text>
+              <Text style={styles.captureBody}>Capture 2–30 seconds from a side view. Keep your full body and the main joints visible.</Text>
+            </View>
+          </View>
+          <View style={styles.captureGuide}>
+            <Ionicons name="eye-outline" size={14} color={COLORS.primaryBlue} />
+            <Text style={styles.captureGuideText}>Use a stable phone position, clear lighting and a full-body frame. Select the matching movement below before recording.</Text>
+          </View>
+          <PressableScale style={[styles.captureButton, recording && styles.captureButtonBusy]} onPress={() => void recordAndAnalyze()} disabled={recording}>
+            {recording ? <ActivityIndicator size="small" color={COLORS.background} /> : <Ionicons name="radio-button-on" size={16} color={COLORS.background} />}
+            <Text style={styles.captureButtonText}>{recording ? 'ANALYSING RECORDED SET…' : 'RECORD & ANALYSE SET'}</Text>
+            {!recording ? <Ionicons name="arrow-forward" size={16} color={COLORS.background} /> : null}
+          </PressableScale>
+          <Text style={styles.privacyNote}>You choose when to record. The clip is processed temporarily and deleted after analysis; only the measured metrics and coaching cues are saved to your private history.</Text>
+          {analysis ? (
+            <View style={styles.analysisResult}>
+              <View style={styles.analysisTopline}>
+                <View>
+                  <Text style={styles.analysisEyebrow}>RECORDED MOVEMENT RESULT</Text>
+                  <Text style={styles.analysisTitle}>{analysis.exercise_label}</Text>
+                </View>
+                <View style={styles.confidencePill}>
+                  <Text style={styles.confidenceNumber}>{analysis.confidence_pct}%</Text>
+                  <Text style={styles.confidenceLabel}>CONFIDENCE</Text>
+                </View>
+              </View>
+              <View style={styles.analysisMetrics}>
+                <View style={styles.analysisMetric}>
+                  <Text style={styles.analysisMetricValue}>{analysis.reps_counted}</Text>
+                  <Text style={styles.analysisMetricLabel}>REPS DETECTED</Text>
+                </View>
+                <View style={styles.analysisDivider} />
+                <View style={styles.analysisMetric}>
+                  <Text style={styles.analysisMetricValue}>{analysis.movement_score == null ? '—' : analysis.movement_score + '/100'}</Text>
+                  <Text style={styles.analysisMetricLabel}>MOVEMENT CONSISTENCY</Text>
+                </View>
+                <View style={styles.analysisDivider} />
+                <View style={styles.analysisMetric}>
+                  <Text style={styles.analysisMetricValue}>{analysis.duration_seconds.toFixed(1)}s</Text>
+                  <Text style={styles.analysisMetricLabel}>CLIP LENGTH</Text>
+                </View>
+              </View>
+              {analysis.metrics.mean_bottom_angle_deg != null ? (
+                <Text style={styles.metricNote}>Mean bottom joint angle: {analysis.metrics.mean_bottom_angle_deg}° · {String(analysis.metrics.primary_joint || 'joint')}</Text>
+              ) : null}
+              <View style={styles.cueList}>
+                {analysis.coaching_cues.map((cue, index) => (
+                  <View key={cue.kind + index} style={styles.cueRow}>
+                    <Ionicons
+                      name={cue.severity === 'positive' ? 'checkmark-circle-outline' : 'information-circle-outline'}
+                      size={16}
+                      color={cue.severity === 'positive' ? COLORS.recoveryHigh : COLORS.primaryBlue}
+                    />
+                    <View style={styles.cueCopy}>
+                      <Text style={styles.cueTitle}>{cue.title}</Text>
+                      <Text style={styles.cueDetail}>{cue.detail}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+              <Text style={styles.modelNote}>{analysis.score_label}. Model: {analysis.model_version}. Camera angle and occlusion can affect 2D estimates.</Text>
+            </View>
+          ) : null}
+          <View style={styles.captureDisclaimer}>
+            <Ionicons name="shield-checkmark-outline" size={14} color={COLORS.recoveryMed} />
+            <Text style={styles.captureDisclaimerText}>This is recorded-set pose analysis, not a live AR overlay, medical diagnosis or injury-risk prediction. Scores are withheld when pose confidence is insufficient.</Text>
+          </View>
+          <View style={styles.historyHeader}>
+            <Text style={styles.historyTitle}>Recent analyses</Text>
+            <Text style={styles.historyMeta}>{historyLoading ? 'LOADING' : history.length + ' SAVED'}</Text>
+          </View>
+          {history.length === 0 ? (
+            <Text style={styles.historyEmpty}>Your saved movement checks will appear here.</Text>
+          ) : history.slice(0, 3).map((item) => (
+            <View key={item.id} style={styles.historyRow}>
+              <View style={styles.historyDot} />
+              <View style={styles.historyCopy}>
+                <Text style={styles.historyExercise}>{item.exercise_label || item.exercise_key}</Text>
+                <Text style={styles.historyDate}>{item.reps_counted} reps · {new Date(item.created_at || Date.now()).toLocaleDateString()}</Text>
+              </View>
+              <Text style={styles.historyScore}>{item.movement_score == null ? '—' : item.movement_score + '/100'}</Text>
+            </View>
+          ))}
         </View>
 
         <Reveal>
@@ -242,55 +406,99 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   content: { width: '100%', alignSelf: 'center' },
   header: { gap: 5, marginBottom: 16 },
-  eyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.45 },
+  eyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.45 },
   title: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 33, letterSpacing: -0.6 },
   subtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18, maxWidth: 410 },
+  captureCard: { borderRadius: 20, backgroundColor: COLORS.backgroundTop, borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.28), padding: 15, marginBottom: 22, gap: 11 },
+  captureHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
+  captureIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.primaryGreen, 0.1), borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.24) },
+  captureCopy: { flex: 1, gap: 4 },
+  captureEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1 },
+  captureTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 18 },
+  captureBody: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
+  captureGuide: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, backgroundColor: COLORS.card, borderRadius: 11, padding: 10 },
+  captureGuideText: { color: COLORS.textSecondary, flex: 1, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
+  captureButton: { minHeight: 46, borderRadius: 13, paddingHorizontal: 13, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
+  captureButtonBusy: { opacity: 0.7, justifyContent: 'center' },
+  captureButtonText: { flex: 1, color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.7 },
+  privacyNote: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13 },
+  analysisResult: { gap: 10, padding: 13, borderRadius: 15, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.borderLight },
+  analysisTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  analysisEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1 },
+  analysisTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 16, marginTop: 3 },
+  confidencePill: { backgroundColor: COLORS.cardElevated, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 10, alignItems: 'center' },
+  confidenceNumber: { color: COLORS.primaryGreen, fontFamily: FONTS.numericBold, fontSize: 15 },
+  confidenceLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.7 },
+  analysisMetrics: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border },
+  analysisMetric: { flex: 1, gap: 3, alignItems: 'center' },
+  analysisMetricValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 14 },
+  analysisMetricLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, textAlign: 'center', letterSpacing: 0.5 },
+  analysisDivider: { width: 1, height: 27, backgroundColor: COLORS.border },
+  metricNote: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10 },
+  cueList: { gap: 9 },
+  cueRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  cueCopy: { flex: 1, gap: 2 },
+  cueTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11 },
+  cueDetail: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
+  modelNote: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 11 },
+  captureDisclaimer: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 9, borderRadius: 11, backgroundColor: alpha(COLORS.recoveryMed, 0.06), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.16) },
+  captureDisclaimerText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13, flex: 1 },
+  historyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  historyTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 12 },
+  historyMeta: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8 },
+  historyEmpty: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 10 },
+  historyRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 7, borderTopWidth: 1, borderTopColor: COLORS.border },
+  historyDot: { width: 6, height: 6, borderRadius: 4, backgroundColor: COLORS.primaryGreen },
+  historyCopy: { flex: 1, gap: 2 },
+  historyExercise: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11 },
+  historyDate: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10 },
+  historyScore: { color: COLORS.primaryGreen, fontFamily: FONTS.numericSemibold, fontSize: 11 },
   modelCard: { borderRadius: 21, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, padding: 15, marginBottom: 23, overflow: 'hidden' },
   modelTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  modelEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1.1 },
+  modelEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1 },
   modelTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 18, marginTop: 3 },
   modelBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 999, backgroundColor: alpha(COLORS.primaryGreen, 0.08), borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.22) },
-  modelBadgeText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.8 },
+  modelBadgeText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8 },
   modelViewport: { alignItems: 'center', justifyContent: 'center', minHeight: 245, marginTop: 5, position: 'relative' },
   modelHalo: { position: 'absolute', width: 190, height: 190, borderRadius: 95, borderWidth: 1, borderColor: alpha(COLORS.primaryBlue, 0.16), backgroundColor: alpha(COLORS.primaryBlue, 0.025) },
   modelCaption: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center', marginTop: -3 },
-  modelCaptionText: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 9 },
+  modelCaptionText: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 10 },
   targetMuscles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 12, marginTop: 6 },
   muscleChip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 6, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border },
   muscleDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
-  muscleChipText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 9, textTransform: 'capitalize' },
+  muscleChipText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10, textTransform: 'capitalize' },
   sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 11, marginTop: 4 },
-  sectionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1.15 },
+  sectionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.15 },
   sectionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 18, marginTop: 3 },
-  equipment: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 9 },
+  equipment: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 10 },
   movementGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 19 },
   movementButton: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 11, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, minHeight: 41 },
   movementButtonActive: { borderColor: alpha(COLORS.primaryGreen, 0.48), backgroundColor: alpha(COLORS.primaryGreen, 0.08) },
-  movementButtonText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10 },
+  movementButtonText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11 },
   movementButtonTextActive: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold },
   phaseRow: { flexDirection: 'row', gap: 7, marginBottom: 10 },
   phaseButton: { flex: 1, minWidth: 0, minHeight: 49, borderRadius: 12, paddingHorizontal: 6, justifyContent: 'center', alignItems: 'center', gap: 3, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
   phaseButtonActive: { backgroundColor: alpha(COLORS.primaryGreen, 0.09), borderColor: alpha(COLORS.primaryGreen, 0.4) },
-  phaseIndex: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 7, letterSpacing: 0.7 },
-  phaseText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 9 },
+  phaseIndex: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.7 },
+  phaseText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10 },
   phaseTextActive: { color: COLORS.primaryGreen },
   phaseCard: { backgroundColor: COLORS.cardElevated, borderRadius: 15, borderWidth: 1, borderColor: COLORS.borderLight, padding: 15, marginBottom: 16, gap: 9 },
   phaseCardTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   phaseStep: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.primaryGreen, 0.12) },
-  phaseStepText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10 },
+  phaseStepText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 11 },
   phaseCue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 16, flex: 1 },
   phaseDetail: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 18 },
   checkCard: { backgroundColor: COLORS.card, borderRadius: 17, borderWidth: 1, borderColor: COLORS.border, padding: 15, marginBottom: 14 },
   checkHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 7 },
   checkTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 15 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 38, borderTopWidth: 1, borderTopColor: COLORS.border },
-  checkNumber: { color: COLORS.primaryBlue, fontFamily: FONTS.numericSemibold, fontSize: 10 },
+  checkNumber: { color: COLORS.primaryBlue, fontFamily: FONTS.numericSemibold, fontSize: 11 },
   checkText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, flex: 1 },
   coachButton: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 11, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.25), backgroundColor: alpha(COLORS.primaryGreen, 0.06), marginBottom: 13 },
   coachButtonIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: COLORS.primaryGreen, alignItems: 'center', justifyContent: 'center' },
   coachButtonCopy: { flex: 1, gap: 3 },
   coachButtonTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11 },
-  coachButtonSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 13 },
+  coachButtonSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13 },
   disclaimer: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 13, backgroundColor: alpha(COLORS.recoveryMed, 0.07), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.22) },
-  disclaimerText: { flex: 1, color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 14 },
+  disclaimerText: { flex: 1, color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
 });
