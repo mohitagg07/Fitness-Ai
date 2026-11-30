@@ -1043,6 +1043,10 @@ export default function CoachScreen() {
     blurWebFocus();
     setMemoryVisible(false);
   };
+  const navigateTo = (route: any) => {
+    blurWebFocus();
+    router.push(route);
+  };
   // Real recovery/CNS numbers for the header briefing strip — reuses the
   // same summary endpoint the Dashboard uses, so the two screens never
   // disagree about "how am I today". No fabricated Sleep/Readiness rings
@@ -1241,15 +1245,15 @@ export default function CoachScreen() {
         'Workout already in progress',
         'Continue your current session in Train. Finish it before starting another plan.',
       );
-      router.push('/(tabs)/workout');
+      navigateTo('/(tabs)/workout');
       return;
     }
     setPendingCoachWorkout(plan);
-    router.push('/(tabs)/workout');
+    navigateTo('/(tabs)/workout');
   }, [activeSession, missionSummary?.recovery?.action, missionSummary?.recovery?.message, setPendingCoachWorkout]);
 
   const openNutritionFromCoach = useCallback(() => {
-    router.push({ pathname: '/(tabs)/nutrition', params: { openLog: '1' } } as any);
+    navigateTo({ pathname: '/(tabs)/nutrition', params: { openLog: '1' } } as any);
   }, []);
 
   const saveWorkoutDraftFromCoach = useCallback(async (plan: any) => {
@@ -1536,7 +1540,7 @@ export default function CoachScreen() {
             <Text style={S.headerSub}>Personal intelligence · evidence-led coaching</Text>
           </View>
           <View style={S.headerIcons}>
-            <ProfileAvatar size={36} onPress={() => router.push('/(tabs)/profile')} />
+            <ProfileAvatar size={36} onPress={() => navigateTo('/(tabs)/profile')} />
             <PressableScale style={S.memoryHeaderButton} hitSlop={8}
               onPress={() => { blurWebFocus(); setMemoryVisible(true); }} accessibilityRole="button"
               accessibilityLabel="Open Coach memory and saved facts">
@@ -1611,7 +1615,7 @@ export default function CoachScreen() {
                   );
                   return;
                 }
-                router.push('/(tabs)/workout');
+                navigateTo('/(tabs)/workout');
               }}
               accessibilityRole="button"
               accessibilityLabel={
