@@ -87,7 +87,7 @@ function TabBarIcon({
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth, fontScale } = useWindowDimensions();
-  const compactTabLabels = windowWidth < 390 || fontScale > 1.15;
+  const compactTabLabels = windowWidth < 430 || (windowWidth < 720 && fontScale > 1.15);
   const isAndroidExpoGo = Platform.OS === 'android' && Constants.appOwnership === 'expo';
   const [authChecked, setAuthChecked] = useState(false);
   const prefetchDashboard = usePrefetchDashboard();
