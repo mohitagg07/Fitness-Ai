@@ -84,38 +84,63 @@ def count_reps(
     top_threshold: float,
     bottom_threshold: float,
 ) -> tuple[int, list[float], list[float]]:
-    """Count complete top→bottom→top cycles using a hysteresis state machine."""
+    """Count stable top→bottom→top cycles and retain each rep's deepest angle.
+
+    The first frame back in the top range is treated as a candidate, not an
+    immediate completion. A second consecutive top-range frame confirms the
+    return and filters one-frame landmark spikes. The bottom angle is tracked
+    throughout the lowering/turnaround phase, rather than sampling only the
+    first frame that crosses the bottom threshold.
+    """
     if len(angles) != len(timestamps) or not angles:
         return 0, [], []
 
     armed = angles[0] >= top_threshold
     reached_bottom = False
     rep_start: float | None = timestamps[0] if armed else None
+    current_bottom: float | None = None
+    top_candidate = False
     bottom_angles: list[float] = []
     durations: list[float] = []
 
     for angle, timestamp in zip(angles[1:], timestamps[1:]):
         if not reached_bottom:
             if angle >= top_threshold:
-                armed = True
-                rep_start = timestamp
+                if not armed:
+                    armed = True
+                    rep_start = timestamp
+                elif rep_start is None:
+                    rep_start = timestamp
             elif armed and angle <= bottom_threshold:
                 reached_bottom = True
-                bottom_angles.append(angle)
-        elif angle >= top_threshold:
-            if rep_start is not None:
-                duration = timestamp - rep_start
-                if 0.35 <= duration <= 15.0:
-                    durations.append(duration)
-                else:
-                    # Reject implausibly fast/slow cycles from camera cuts,
-                    # pauses, and tracking jumps instead of counting them.
-                    bottom_angles.pop()
-            reached_bottom = False
-            armed = True
-            rep_start = timestamp
+                current_bottom = angle
+                top_candidate = False
+            continue
 
-    return len(durations), bottom_angles[-len(durations):] if durations else [], durations
+        # Retain the actual minimum joint angle reached during the rep.
+        if current_bottom is None or angle < current_bottom:
+            current_bottom = angle
+
+        if angle >= top_threshold:
+            if top_candidate:
+                duration = timestamp - rep_start if rep_start is not None else 0.0
+                if 0.35 <= duration <= 15.0 and current_bottom is not None:
+                    bottom_angles.append(current_bottom)
+                    durations.append(duration)
+
+                # A confirmed top is the start of the next possible cycle.
+                reached_bottom = False
+                armed = True
+                rep_start = timestamp
+                current_bottom = None
+                top_candidate = False
+            else:
+                top_candidate = True
+        else:
+            # A single noisy top-range frame must not complete the repetition.
+            top_candidate = False
+
+    return len(durations), bottom_angles, durations
 
 
 def _point(landmarks: Any, landmark_id: Any, width: int, height: int) -> tuple[tuple[float, float], float]:
