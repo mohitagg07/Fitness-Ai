@@ -80,6 +80,8 @@ export const qk = {
   community: {
     all: ['community'] as const,
     feed: () => [...qk.community.all, 'feed'] as const,
+    groups: () => [...qk.community.all, 'groups'] as const,
+    leaderboard: (groupId: string, period: 'week' | 'month') => [...qk.community.all, 'leaderboard', groupId, period] as const,
   },
   decisions: {
     all: ['decisions'] as const,
@@ -89,6 +91,7 @@ export const qk = {
   notifications: {
     all: ['notifications'] as const,
     list: (limit: number) => [...qk.notifications.all, limit] as const,
+    preferences: () => [...qk.notifications.all, 'preferences'] as const,
   },
   coach: {
     all: ['coach'] as const,
