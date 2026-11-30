@@ -13,6 +13,7 @@ import {
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -36,7 +37,7 @@ function SettingsRow({
   description,
   value,
   onPress,
-  tint = COLORS.primaryGreen,
+  tint,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
@@ -45,6 +46,14 @@ function SettingsRow({
   onPress?: () => void;
   tint?: string;
 }) {
+  const iconKey = String(icon);
+  const accent = tint || (
+    /nutrition|leaf|restaurant/.test(iconKey) ? COLORS.protein
+      : /moon|sleep|water|calendar/.test(iconKey) ? COLORS.primaryBlue
+        : /lock|key|shield/.test(iconKey) ? COLORS.sleep
+          : /alert|warning/.test(iconKey) ? COLORS.recoveryMed
+            : COLORS.primaryGreen
+  );
   return (
     <PressableScale
       style={styles.row}
@@ -52,8 +61,8 @@ function SettingsRow({
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
     >
-      <View style={[styles.rowIcon, { backgroundColor: alpha(tint, 0.09), borderColor: alpha(tint, 0.2) }]}>
-        <Ionicons name={icon} size={17} color={tint} />
+      <View style={[styles.rowIcon, { backgroundColor: alpha(accent, 0.09), borderColor: alpha(accent, 0.2) }]}>
+        <Ionicons name={icon} size={17} color={accent} />
       </View>
       <View style={styles.rowCopy}>
         <Text style={styles.rowTitle}>{title}</Text>
@@ -66,10 +75,18 @@ function SettingsRow({
 }
 
 function SettingsGroup({ title, icon, children }: { title: string; icon: keyof typeof Ionicons.glyphMap; children: React.ReactNode }) {
+  const accent = title.includes('NOTIFICATIONS') ? COLORS.primaryBlue
+    : title.includes('NUTRITION') ? COLORS.protein
+      : title.includes('TRAINING') ? COLORS.primaryGreen
+        : title.includes('DATA & PRIVACY') ? COLORS.sleep
+          : title.includes('HELP') ? COLORS.coachMint
+            : COLORS.actionGradientEnd;
   return (
     <View style={styles.group}>
       <View style={styles.groupHeader}>
-        <Ionicons name={icon} size={14} color={COLORS.primaryGreen} />
+        <View style={[styles.groupIcon, { backgroundColor: alpha(accent, 0.10), borderColor: alpha(accent, 0.22) }]}>
+          <Ionicons name={icon} size={14} color={accent} />
+        </View>
         <Text style={styles.groupTitle}>{title}</Text>
       </View>
       {children}
@@ -195,10 +212,36 @@ export default function SettingsScreen() {
         <Reveal>
           <View style={styles.heading}>
             <Text style={styles.eyebrow}>PREFERENCES & ACCOUNT</Text>
-            <Text style={styles.title}>Settings</Text>
+            <Text style={styles.title}>Make VYRN yours.</Text>
             <Text style={styles.subtitle}>Your account, connected devices and coaching preferences.</Text>
           </View>
         </Reveal>
+
+        <PressableScale
+          style={styles.accountHero}
+          onPress={() => { blurWebFocus(); router.push('/(tabs)/profile' as any); }}
+          accessibilityRole="button"
+          accessibilityLabel="Open your athlete profile"
+        >
+          <LinearGradient
+            colors={['#0A3A3A', '#12342E', '#17291C']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFillObject}
+          />
+          <View style={styles.accountHeroOrb} />
+          <View style={styles.accountHeroAvatar}>
+            <Ionicons name="person-outline" size={25} color={COLORS.actionGradientStart} />
+          </View>
+          <View style={styles.accountHeroCopy}>
+            <Text style={styles.accountHeroEyebrow}>YOUR VYRN ID</Text>
+            <Text style={styles.accountHeroName}>{user?.name || user?.full_name || 'Your athlete profile'}</Text>
+            <Text style={styles.accountHeroEmail}>{user?.email || 'Personalise your training identity'}</Text>
+          </View>
+          <View style={styles.accountHeroAction}>
+            <Ionicons name="arrow-up-right" size={18} color={COLORS.background} />
+          </View>
+        </PressableScale>
 
         <SettingsGroup title="ACCOUNT & SECURITY" icon="shield-checkmark-outline">
           <SettingsRow
@@ -383,7 +426,16 @@ const styles = StyleSheet.create({
   title: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 28, lineHeight: 34 },
   subtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
   group: { backgroundColor: COLORS.card, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 15, paddingTop: 14, paddingBottom: 11 },
-  groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingBottom: 8 },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingBottom: 10 },
+  groupIcon: { width: 29, height: 29, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  accountHero: { minHeight: 98, borderRadius: 21, overflow: 'hidden', borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.28), padding: 15, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  accountHeroOrb: { position: 'absolute', width: 150, height: 150, borderRadius: 75, right: -46, top: -75, borderWidth: 1, borderColor: alpha(COLORS.actionGradientEnd, 0.22), backgroundColor: alpha(COLORS.actionGradientStart, 0.08) },
+  accountHeroAvatar: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.actionGradientStart, 0.13), borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.34) },
+  accountHeroCopy: { flex: 1, minWidth: 0, gap: 3 },
+  accountHeroEyebrow: { color: COLORS.actionGradientStart, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.25 },
+  accountHeroName: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17 },
+  accountHeroEmail: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10 },
+  accountHeroAction: { width: 31, height: 31, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.actionGradientEnd },
   groupTitle: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.15 },
   row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 10 },
   rowIcon: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

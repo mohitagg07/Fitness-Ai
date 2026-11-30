@@ -1650,10 +1650,40 @@ export default function CoachScreen() {
       {chatHistory.length === 0 ? (
         <ScrollView style={S.emptyScroll} contentContainerStyle={S.emptyContent} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
           <Reveal distance={12} duration={520} style={S.emptyHero}>
+            <LinearGradient
+              colors={['rgba(0,207,240,0.20)', 'rgba(8,43,41,0.76)', 'rgba(168,255,0,0.10)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFillObject}
+            />
+            <View style={S.emptyHeroMark}>
+              <Ionicons name="sparkles" size={21} color={COLORS.actionGradientStart} />
+            </View>
             <Text style={S.emptyEyebrow}>VYRN INTELLIGENCE</Text>
             <Text style={S.emptyTitle}>{coachWelcome.title}</Text>
             <Text style={S.emptySubtitle}>{coachWelcome.subtitle}</Text>
+            <View style={S.emptyHeroStatus}>
+              <View style={S.emptyHeroLiveDot} />
+              <Text style={S.emptyHeroStatusText}>CONNECTED TO YOUR ATHLETE CONTEXT</Text>
+            </View>
           </Reveal>
+          <View style={S.modeRow}>
+            <PressableScale style={S.modeCard} onPress={() => sendMessage('Build a workout proposal using my approved plan, goal, available equipment and time. Explain the proposal and ask before saving it.')} accessibilityRole="button">
+              <Ionicons name="construct-outline" size={17} color={COLORS.gold} />
+              <Text style={S.modeTitle}>Plan</Text>
+              <Text style={S.modeSub}>Build a session</Text>
+            </PressableScale>
+            <PressableScale style={S.modeCard} onPress={() => sendMessage('Run an audit of my last 7 days. Check my completed workouts, recovery check-ins and logged nutrition. Compare the data and give me the three highest-value actions for next week. Keep it read-only.')} accessibilityRole="button">
+              <Ionicons name="analytics-outline" size={17} color={COLORS.primaryBlue} />
+              <Text style={S.modeTitle}>Analyze</Text>
+              <Text style={S.modeSub}>Review real data</Text>
+            </PressableScale>
+            <PressableScale style={S.modeCard} onPress={() => sendMessage('Review my current nutrition and recovery data. Identify one practical improvement for today, explain the evidence and do not change my plan automatically.')} accessibilityRole="button">
+              <Ionicons name="options-outline" size={17} color={COLORS.recoveryHigh} />
+              <Text style={S.modeTitle}>Optimize</Text>
+              <Text style={S.modeSub}>Find a better next step</Text>
+            </PressableScale>
+          </View>
           <View style={S.suggestionsHeading}>
             <View>
               <Text style={S.suggestionsHeadingLabel}>QUICK START</Text>
@@ -1952,7 +1982,15 @@ const S = StyleSheet.create({
 
   emptyScroll: { flex: 1 },
   emptyContent: { paddingHorizontal: 16, paddingTop: 15, paddingBottom: 16 },
-  emptyHero: { alignItems: 'flex-start', marginBottom: 13, paddingTop: 2 },
+  emptyHero: { alignItems: 'flex-start', marginBottom: 13, padding: 17, borderRadius: 21, backgroundColor: COLORS.card, borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.28), overflow: 'hidden' },
+  emptyHeroMark: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.actionGradientStart, 0.12), borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.28), marginBottom: 7 },
+  emptyHeroStatus: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  emptyHeroLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.actionGradientEnd },
+  emptyHeroStatusText: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.9 },
+  modeRow: { flexDirection: 'row', gap: 8, marginTop: 2, marginBottom: 8 },
+  modeCard: { flex: 1, minWidth: 0, minHeight: 90, padding: 10, borderRadius: 15, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, gap: 5 },
+  modeTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 15 },
+  modeSub: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 12 },
   emptyEyebrow: { fontFamily: FONTS.bold, color: COLORS.primaryBlue, fontSize: 11, fontWeight: '800', letterSpacing: 1.25, marginBottom: 6 },
   emptyTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 23, lineHeight: 28, fontWeight: '700', letterSpacing: -0.55, marginBottom: 5, maxWidth: 320 },
   emptySubtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17, maxWidth: 340 },

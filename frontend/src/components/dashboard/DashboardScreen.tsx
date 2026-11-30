@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '../../store';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
+import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
 import { useMissionSummary, useRefreshDashboard, useWeeklyStats } from '../../hooks/useDashboardQueries';
 import { describeApiError, notificationsApi, progressApi, recoveryApi } from '../../utils/api';
 import { useCommunityFeed } from '../../hooks/useCommunityQueries';
@@ -474,6 +475,19 @@ export default function DashboardScreen() {
                     backgroundColor: alpha(focusVisual.accent, 0.075),
                   },
                 ]}>
+                  <Image
+                    source={HOME_HERO_IMAGE}
+                    style={StyleSheet.absoluteFillObject}
+                    contentFit="cover"
+                    transition={320}
+                    cachePolicy="memory-disk"
+                    accessibilityLabel="VYRN training and recovery background"
+                  />
+                  <LinearGradient
+                    colors={['rgba(4,11,13,0.12)', 'rgba(4,11,13,0.68)']}
+                    style={StyleSheet.absoluteFillObject}
+                    pointerEvents="none"
+                  />
                   <View style={[styles.signalOrbit, { borderColor: alpha(focusVisual.accent, 0.25) }]}>
                     <View style={[styles.signalOrbitInner, { borderColor: alpha(focusVisual.accent, 0.34) }]} />
                     <View style={[styles.signalOrbitCore, { backgroundColor: alpha(focusVisual.accent, 0.13), borderColor: alpha(focusVisual.accent, 0.45) }]}>
@@ -798,13 +812,11 @@ export default function DashboardScreen() {
           />
           <QuickAction
             compact={responsive.isCompact}
-            icon="calendar-outline"
-            title="Events"
-            subtitle="Challenges & sessions"
-            accent={COLORS.primaryBlue}
-            onPress={() => {
-              navigateTo('/(tabs)/challenges' as any);
-            }}
+            icon="moon-outline"
+            title="Recovery"
+            subtitle="Readiness & trends"
+            accent={COLORS.sleep}
+            onPress={() => navigateTo('/(tabs)/progress')}
           />
         </View>
 

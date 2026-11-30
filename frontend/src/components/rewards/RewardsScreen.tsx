@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -152,6 +153,13 @@ export default function RewardsScreen() {
         ) : data ? (
           <>
             <View style={styles.balanceCard}>
+              <LinearGradient
+                colors={[alpha(COLORS.gold, 0.16), alpha(COLORS.primaryBlue, 0.10), alpha(COLORS.card, 0.05)]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFillObject}
+              />
+              <Ionicons name="trophy" size={108} color={alpha(COLORS.gold, 0.10)} style={styles.balanceTrophyWatermark} />
               <View style={styles.balanceTop}>
                 <View>
                   <Text style={styles.cardEyebrow}>YOUR POINT BALANCE</Text>
@@ -251,7 +259,8 @@ const styles = StyleSheet.create({
   errorText: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 18 },
   retryButton: { alignSelf: 'flex-start', backgroundColor: COLORS.primaryGreen, borderRadius: 11, paddingHorizontal: 15, paddingVertical: 10, marginTop: 3 },
   retryText: { color: COLORS.background, fontSize: 12, fontWeight: '800' },
-  balanceCard: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.28), borderRadius: 22, padding: 19, gap: 13 },
+  balanceCard: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: alpha(COLORS.gold, 0.32), borderRadius: 22, padding: 19, gap: 13, overflow: 'hidden' },
+  balanceTrophyWatermark: { position: 'absolute', right: 14, top: 36 },
   balanceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardEyebrow: { color: COLORS.textMuted, fontSize: 9, fontWeight: '800', letterSpacing: 1.6 },
   balanceValue: { color: COLORS.primaryGreen, fontSize: 42, lineHeight: 48, fontWeight: '900', fontVariant: ['tabular-nums'] },
