@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, alpha } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
-import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
+import { COMMUNITY_HERO_IMAGE } from '../../assets/communityHeroImage';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import {
   CommunityChallenge,
@@ -235,7 +235,7 @@ export default function ChallengesScreen() {
         </View>
 
         <Reveal distance={10}>
-          <ImageBackground source={HOME_HERO_IMAGE} imageStyle={styles.heroImage} style={styles.hero}>
+          <ImageBackground source={{ uri: COMMUNITY_HERO_IMAGE }} imageStyle={styles.heroImage} style={styles.hero}>
             <LinearGradient
               colors={['rgba(4,11,13,0.12)', 'rgba(4,11,13,0.70)', 'rgba(4,11,13,0.96)']}
               locations={[0, 0.45, 1]}
