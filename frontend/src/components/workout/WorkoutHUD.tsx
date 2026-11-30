@@ -2155,9 +2155,9 @@ const S = StyleSheet.create({
   // than driving it.
   sessionGuidanceCard: { marginHorizontal: SPACING.md, marginVertical: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.card, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, gap: SPACING.sm },
   sessionGuidanceHeader: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  sessionGuidanceTitle: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 10, letterSpacing: 1 },
+  sessionGuidanceTitle: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 11, letterSpacing: 1 },
   sessionGuidanceBlock: { gap: 3 },
-  sessionGuidanceLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 10, letterSpacing: 0.9 },
+  sessionGuidanceLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 11, letterSpacing: 0.9 },
   sessionGuidanceText: { ...BODY, color: COLORS.textSecondary, fontSize: 11, lineHeight: 16 },
   planUnavailableBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm, marginHorizontal: SPACING.lg, marginTop: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.button, backgroundColor: alpha(COLORS.recoveryMed, 0.09), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.24) },
   planUnavailableText: { ...BODY, flex: 1, color: COLORS.recoveryMed, fontSize: 11, lineHeight: 15 },
