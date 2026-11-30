@@ -141,8 +141,16 @@ def test_weekly_summary_schema_distinguishes_unlogged_from_rest():
 
 
 def test_weekly_summary_builder_uses_only_authenticated_workout_tool_rows():
+    from datetime import timedelta
     from agents.coach_agent import _build_verified_weekly_summary
+    from services.timezone import local_today
     import json
+
+    today = local_today("Asia/Kolkata")
+    trained_date = (today - timedelta(days=4)).isoformat()
+    rest_date = (today - timedelta(days=3)).isoformat()
+    active_date = (today - timedelta(days=1)).isoformat()
+    unlogged_date = (today - timedelta(days=2)).isoformat()
 
     result = _build_verified_weekly_summary({
         "user_profile": {"timezone": "Asia/Kolkata"},
@@ -152,9 +160,9 @@ def test_weekly_summary_builder_uses_only_authenticated_workout_tool_rows():
                 "available": True,
                 "window_days": 7,
                 "sessions": [
-                    {"session_date": "2026-11-27", "status": "completed", "completed": True, "workout_type": "push", "total_volume_kg": 5000},
-                    {"session_date": "2026-11-25", "status": "completed", "completed": True, "workout_type": "rest", "total_volume_kg": 0},
-                    {"session_date": "2026-11-24", "status": "active", "completed": False, "workout_type": "legs", "total_volume_kg": 0},
+                    {"session_date": trained_date, "status": "completed", "completed": True, "workout_type": "push", "total_volume_kg": 5000},
+                    {"session_date": rest_date, "status": "completed", "completed": True, "workout_type": "rest", "total_volume_kg": 0},
+                    {"session_date": active_date, "status": "active", "completed": False, "workout_type": "legs", "total_volume_kg": 0},
                 ],
             }),
         }],
@@ -164,10 +172,10 @@ def test_weekly_summary_builder_uses_only_authenticated_workout_tool_rows():
     assert result["stats"]["sessions"] == 1
     assert result["stats"]["total_volume_kg"] == 5000
     by_date = {day["date"]: day for day in result["days"]}
-    assert by_date["2026-11-27"]["status"] == "trained"
-    assert by_date["2026-11-25"]["status"] == "rest"
-    assert by_date["2026-11-24"]["status"] == "in_progress"
-    # 28 Nov is inside the seven-day window whether the test runner clock\n    # resolves to 29 Nov UTC or 30 Nov in Asia/Kolkata.\n    assert by_date["2026-11-28"]["status"] == "unlogged"
+    assert by_date[trained_date]["status"] == "trained"
+    assert by_date[rest_date]["status"] == "rest"
+    assert by_date[active_date]["status"] == "in_progress"
+    assert by_date[unlogged_date]["status"] == "unlogged"
 
 
 def test_weekly_summary_builder_fails_closed_without_available_tool_data():
