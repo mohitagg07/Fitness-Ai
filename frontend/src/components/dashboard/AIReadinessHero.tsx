@@ -19,6 +19,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { blurWebFocus } from '../../utils/blurWebFocus';
 import { decisionsApi } from '../../utils/api';
 import { COLORS } from '../../theme/colors';
 import { SPACING, RADIUS } from '../../theme/spacing';
@@ -163,6 +164,7 @@ function AIReadinessHero({ workoutType, workoutStreak }: Props) {
           fullWidth
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+            blurWebFocus();
             router.push('/(tabs)/workout');
           }}
           style={{ flex: 1 }}
