@@ -28,3 +28,13 @@ def test_rep_counter_does_not_count_partial_repetition():
     assert reps == 0
     assert bottoms == []
     assert durations == []
+
+
+
+def test_rep_counter_ignores_single_frame_top_spike():
+    angles = [170, 120, 95, 150, 158, 149, 130]
+    times = [i * 0.25 for i in range(len(angles))]
+    reps, bottoms, durations = count_reps(angles, times, 155, 112)
+    assert reps == 0
+    assert bottoms == []
+    assert durations == []
