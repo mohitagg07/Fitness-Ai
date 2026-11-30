@@ -11,6 +11,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { blurWebFocus } from '../../utils/blurWebFocus';
 import { COLORS, alpha } from '../../theme/colors';
 import { SPACING, RADIUS } from '../../theme/spacing';
 import { ICON_SIZE } from '../../theme/layout';
@@ -120,7 +121,7 @@ function CoachInsightCard({ brief }: { brief: ProactiveBrief }) {
         icon="chatbubble-ellipses-outline"
         variant="secondary"
         fullWidth
-        onPress={() => router.push('/(tabs)/coach')}
+        onPress={() => { blurWebFocus(); router.push('/(tabs)/coach'); }}
         style={{ marginTop: SPACING.md }}
       />
     </View>
