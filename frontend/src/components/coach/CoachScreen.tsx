@@ -40,6 +40,7 @@ import CoachMemoryModal from './CoachMemoryModal';
 import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { blurWebFocus } from '../../utils/blurWebFocus';
 
 // ─── Suggestion chips shown on empty state ────────────────────────────────────
 // Semantic color per topic (🟡 workout, 🔵 AI/logging, 🟢 recovery,
@@ -56,7 +57,8 @@ type StarterKey =
   | 'recovery'
   | 'pain'
   | 'progress'
-  | 'consistency';
+  | 'consistency'
+  | 'audit';
 
 const SUGGESTIONS = [
   { key: 'workout', icon: 'barbell-outline', title: "Build today's workout", description: 'Use my goal, schedule, equipment and training history.', prompt: "What's my workout today?", color: COLORS.gold },
@@ -70,6 +72,7 @@ const SUGGESTIONS = [
   { key: 'pain', icon: 'shield-checkmark-outline', title: 'Pain & safe training', description: 'Understand what to pause and when to seek assessment.', prompt: 'I have discomfort during training. Help me understand what information matters and what I should stop doing.', color: COLORS.recoveryLow },
   { key: 'progress', icon: 'trending-up-outline', title: 'Progress & plateaus', description: 'Compare real logged sessions and spot trends.', prompt: 'Review my recent progress and help me understand whether I am plateauing.', color: COLORS.gold },
   { key: 'consistency', icon: 'calendar-outline', title: 'Consistency & habits', description: 'Use my schedule and patterns to make a realistic plan.', prompt: 'Help me build a realistic weekly fitness routine around my schedule.', color: COLORS.primaryGreen },
+  { key: 'audit', icon: 'analytics-outline', title: 'Audit my last 7 days', description: 'Cross-check training, recovery and logged nutrition.', prompt: 'Run a 7-day athlete review. Check my recent completed workouts, recovery check-ins and today’s logged nutrition. Compare the data, identify one bottleneck, then give me the three highest-value actions for the next week. Use only data returned by your tools, call out missing or unavailable data, and do not change my plan or log anything.', color: COLORS.primaryBlue },
 ] as const;
 
 function selectStarterSuggestions(missionSummary: any, profile: any, activeSession: any) {
@@ -82,13 +85,13 @@ function selectStarterSuggestions(missionSummary: any, profile: any, activeSessi
   if (recoveryAction === 'pain_review') {
     order = ['pain', 'recovery', 'technique', 'workout', 'nutrition', 'consistency'];
   } else if (activeSession) {
-    order = ['technique', 'workout', 'recovery', 'nutrition', 'progress', 'hydration'];
+    order = ['technique', 'workout', 'audit', 'recovery', 'nutrition', 'progress'];
   } else if (recoveryAction === 'rest' || workoutType === 'rest') {
-    order = ['recovery', 'hydration', 'nutrition', 'consistency', 'progress', 'workout'];
+    order = ['recovery', 'audit', 'hydration', 'nutrition', 'consistency', 'progress'];
   } else if (workoutType) {
-    order = ['workout', 'technique', 'time', goalKey, 'nutrition', 'progress'];
+    order = ['audit', 'workout', 'technique', 'time', goalKey, 'nutrition'];
   } else {
-    order = ['workout', 'time', 'consistency', goalKey, 'nutrition', 'technique'];
+    order = ['audit', 'workout', 'time', 'consistency', goalKey, 'nutrition'];
   }
 
   const byKey = new Map<StarterKey, (typeof SUGGESTIONS)[number]>(
@@ -851,6 +854,7 @@ const CoachMessage = React.memo(function CoachMessage({
   const coachText = sd?.coach_message || item.content || '';
   const toolLabels: Record<string, string> = {
     get_recent_workouts: 'Training history',
+    get_active_training_plan: 'Approved training plan',
     get_nutrition_today: "Today's nutrition",
     get_recovery_checkins: 'Recovery check-ins',
     get_weight_trend: 'Weight trend',
@@ -882,29 +886,45 @@ const CoachMessage = React.memo(function CoachMessage({
     <>
       {coachText ? <Text style={S.messageText}>{coachText}</Text> : null}
       {(checkedData.length > 0 || unavailableData.length > 0) && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 8, marginBottom: 4 }}>
-          <Ionicons
-            name={unavailableData.length > 0 ? 'alert-circle-outline' : 'checkmark-circle-outline'}
-            size={12}
-            color={unavailableData.length > 0 ? COLORS.recoveryMed : COLORS.primaryGreen}
-          />
-          <Text style={{ color: unavailableData.length > 0 ? COLORS.recoveryMed : COLORS.textMuted, fontFamily: FONTS.semibold, fontSize: 11, letterSpacing: 0.8 }}>
-            {checkedData.length > 0 && unavailableData.length > 0
-              ? 'PARTIAL DATA CHECK'
-              : checkedData.length > 0
-                ? 'DATA CHECKED'
-                : 'DATA UNAVAILABLE'}
-          </Text>
-          {checkedData.length > 0 && (
-            <Text style={{ color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11 }}>
-              {checkedData.join(' · ')}
+        <View style={S.agentTrace}>
+          <View style={S.agentTraceHeader}>
+            <View style={S.agentTraceIcon}>
+              <Ionicons
+                name={unavailableData.length > 0 ? 'alert-circle-outline' : 'checkmark-done-outline'}
+                size={15}
+                color={unavailableData.length > 0 ? COLORS.recoveryMed : COLORS.primaryBlue}
+              />
+            </View>
+            <View style={S.agentTraceCopy}>
+              <Text style={S.agentTraceEyebrow}>
+                {checkedData.length > 0 && unavailableData.length > 0
+                  ? 'PARTIAL DATA REVIEW'
+                  : checkedData.length > 0
+                    ? 'LIVE DATA REVIEW'
+                    : 'DATA NOT AVAILABLE'}
+              </Text>
+              <Text style={S.agentTraceCaption}>
+                {checkedData.length > 0
+                  ? String(checkedData.length) + ' source areas checked for this answer'
+                  : 'No live source data was confirmed for this answer'}
+              </Text>
+            </View>
+          </View>
+          {checkedData.length > 0 ? (
+            <View style={S.agentTraceChips}>
+              {checkedData.map((name: string) => (
+                <View key={name} style={S.agentTraceChip}>
+                  <View style={S.agentTraceChipDot} />
+                  <Text style={S.agentTraceChipText}>{name}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {unavailableData.length > 0 ? (
+            <Text style={S.agentTraceWarning}>
+              Unavailable: {unavailableData.join(' · ')}. The answer should not infer those values.
             </Text>
-          )}
-          {unavailableData.length > 0 && (
-            <Text style={{ color: COLORS.recoveryMed, fontFamily: FONTS.regular, fontSize: 11 }}>
-              {unavailableData.map((name: string) => `${name} unavailable`).join(' · ')}
-            </Text>
-          )}
+          ) : null}
         </View>
       )}
       {renderCard()}
@@ -1509,12 +1529,12 @@ export default function CoachScreen() {
           <Logo size="md" />
           <View style={S.headerTitleCol}>
             <Text style={S.headerTitle}>VYRN Coach</Text>
-            <Text style={S.headerSub}>Training · technique · recovery</Text>
+            <Text style={S.headerSub}>Personal intelligence · evidence-led coaching</Text>
           </View>
           <View style={S.headerIcons}>
             <ProfileAvatar size={36} onPress={() => router.push('/(tabs)/profile')} />
             <PressableScale style={S.memoryHeaderButton} hitSlop={8}
-              onPress={() => setMemoryVisible(true)} accessibilityRole="button"
+              onPress={() => { blurWebFocus(); setMemoryVisible(true); }} accessibilityRole="button"
               accessibilityLabel="Open Coach memory and saved facts">
               <Ionicons name="bookmark-outline" size={15} color={COLORS.actionGradientStart} />
               <Text style={S.memoryHeaderButtonText}>Memory</Text>
@@ -1622,7 +1642,7 @@ export default function CoachScreen() {
       {chatHistory.length === 0 ? (
         <ScrollView style={S.emptyScroll} contentContainerStyle={S.emptyContent} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
           <Reveal distance={12} duration={520} style={S.emptyHero}>
-            <Text style={S.emptyEyebrow}>ASK VYRN COACH</Text>
+            <Text style={S.emptyEyebrow}>VYRN INTELLIGENCE</Text>
             <Text style={S.emptyTitle}>{coachWelcome.title}</Text>
             <Text style={S.emptySubtitle}>{coachWelcome.subtitle}</Text>
           </Reveal>
@@ -1637,7 +1657,7 @@ export default function CoachScreen() {
             {starterSuggestions.map((suggestion, index) => {
               const accent = suggestion.color;
               return (
-                <Reveal key={suggestion.key} delay={index * 24} distance={7} style={S.suggestionReveal}>
+                <Reveal key={suggestion.key} delay={index * 24} distance={7} style={[S.suggestionReveal, responsive.isCompact && S.suggestionRevealCompact]}>
                   <PressableScale
                     style={S.suggestion}
                     onPress={() => sendMessage(suggestion.prompt)}
@@ -1935,6 +1955,7 @@ const S = StyleSheet.create({
   suggestionsCountText: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.2 },
   suggestions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
   suggestionReveal: { width: '48.5%' },
+  suggestionRevealCompact: { width: '100%' },
   suggestion: {
     width: '100%', minHeight: 98, flexDirection: 'column', alignItems: 'flex-start',
     gap: 6, backgroundColor: COLORS.card, borderRadius: 14, padding: 10,
@@ -1953,6 +1974,34 @@ const S = StyleSheet.create({
                  borderWidth: 1, borderColor: COLORS.border, maxWidth: '97%' },
   roleLabelRow:{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 },
   roleLabel: { fontFamily: FONTS.bold,  color: COLORS.recoveryHigh, fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  agentTrace: {
+    marginTop: 11,
+    marginBottom: 5,
+    padding: 11,
+    borderRadius: 14,
+    backgroundColor: alpha(COLORS.primaryBlue, 0.055),
+    borderWidth: 1,
+    borderColor: alpha(COLORS.primaryBlue, 0.18),
+    gap: 9,
+  },
+  agentTraceHeader: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  agentTraceIcon: {
+    width: 30, height: 30, borderRadius: 10,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: alpha(COLORS.primaryBlue, 0.10),
+  },
+  agentTraceCopy: { flex: 1, minWidth: 0, gap: 2 },
+  agentTraceEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.9 },
+  agentTraceCaption: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
+  agentTraceChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  agentTraceChip: {
+    minHeight: 25, flexDirection: 'row', alignItems: 'center', gap: 5,
+    paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8,
+    backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border,
+  },
+  agentTraceChipDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.actionGradientEnd },
+  agentTraceChipText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10 },
+  agentTraceWarning: { color: COLORS.recoveryMed, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
   messageText: { color: COLORS.text, fontFamily: FONTS.regular, fontSize: 14, lineHeight: 22 },
   userText:    { color: COLORS.text },
   questionCard: { marginTop: 13, padding: 12, borderRadius: 15, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.cardBorder, gap: 10 },
