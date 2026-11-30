@@ -41,6 +41,7 @@ import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { blurWebFocus } from '../../utils/blurWebFocus';
+import { blurWebFocus } from '../../utils/blurWebFocus';
 
 // ─── Suggestion chips shown on empty state ────────────────────────────────────
 // Semantic color per topic (🟡 workout, 🔵 AI/logging, 🟢 recovery,
@@ -1039,6 +1040,10 @@ export default function CoachScreen() {
   const [serverStatus, setServerStatus] = useState<'online' | 'offline' | 'unknown'>('unknown');
   const [memoryVisible, setMemoryVisible] = useState(false);
   const [isEnrichingResponse, setIsEnrichingResponse] = useState(false);
+  const closeMemory = () => {
+    blurWebFocus();
+    setMemoryVisible(false);
+  };
   // Real recovery/CNS numbers for the header briefing strip — reuses the
   // same summary endpoint the Dashboard uses, so the two screens never
   // disagree about "how am I today". No fabricated Sleep/Readiness rings
@@ -1626,7 +1631,7 @@ export default function CoachScreen() {
           </View>
         </View>
       </View>
-      <CoachMemoryModal visible={memoryVisible} onClose={() => setMemoryVisible(false)} />
+      <CoachMemoryModal visible={memoryVisible} onClose={closeMemory} />
 
       {/* Offline warning banner */}
       {serverStatus === 'offline' && (
