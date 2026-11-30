@@ -280,8 +280,9 @@ export default function TabsLayout() {
           borderBottomWidth: 0,
           borderRadius: 0,
           paddingBottom: bottomInset,
-          paddingTop: 7,
-          height: (fontScale > 1.15 ? 74 : 68) + bottomInset,
+          paddingTop: 8,
+          height: (fontScale > 1.15 ? 78 : 72) + bottomInset,
+          minHeight: (fontScale > 1.15 ? 78 : 72) + bottomInset,
         },
         tabBarActiveTintColor: COLORS.tabActive,
         tabBarInactiveTintColor: COLORS.tabInactive,
@@ -314,7 +315,7 @@ export default function TabsLayout() {
               <Text
                 style={[
                   styles.tabLabel,
-                  { color, lineHeight: fontScale > 1.15 ? 19 : 15 },
+                  { color, lineHeight: fontScale > 1.15 ? 20 : 16 },
                 ]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -353,8 +354,9 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.semibold,
     fontSize: 10.5,
     fontWeight: '600',
-    letterSpacing: -0.1,
+    letterSpacing: -0.15,
     marginTop: 2,
+    includeFontPadding: false,
     flexShrink: 1,
   },
   icon: {
