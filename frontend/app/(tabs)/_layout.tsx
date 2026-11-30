@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { Tabs, router } from 'expo-router';
 import Constants from 'expo-constants';
-import { Platform, View, Text, ActivityIndicator, StyleSheet, Animated, InteractionManager } from 'react-native';
+import { Platform, View, Text, ActivityIndicator, StyleSheet, Animated, InteractionManager, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -19,6 +19,7 @@ import { FONTS } from '../../src/theme/typography';
 type TabDef = {
   name: string;
   title: string;
+  compactTitle?: string;
   icon: React.ComponentProps<typeof Ionicons>['name'];
   activeIcon: React.ComponentProps<typeof Ionicons>['name'];
   emphasis?: boolean;
@@ -28,8 +29,8 @@ const TABS: TabDef[] = [
   { name: 'index', title: 'Home', icon: 'home-outline', activeIcon: 'home' },
   { name: 'workout', title: 'Train', icon: 'barbell-outline', activeIcon: 'barbell' },
   { name: 'coach', title: 'VYRN Coach', icon: 'sparkles', activeIcon: 'sparkles', emphasis: true },
-  { name: 'nutrition', title: 'Nutrition', icon: 'nutrition-outline', activeIcon: 'nutrition' },
-  { name: 'progress', title: 'Progress', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
+  { name: 'nutrition', title: 'Nutrition', compactTitle: 'Food', icon: 'nutrition-outline', activeIcon: 'nutrition' },
+  { name: 'progress', title: 'Progress', compactTitle: 'Stats', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
 ];
 
 // Profile remains accessible from the Home avatar rather than using one of the five primary tab slots.
@@ -85,6 +86,8 @@ function TabBarIcon({
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const compactTabLabels = windowWidth < 390 || fontScale > 1.15;
   const isAndroidExpoGo = Platform.OS === 'android' && Constants.appOwnership === 'expo';
   const [authChecked, setAuthChecked] = useState(false);
   const prefetchDashboard = usePrefetchDashboard();
@@ -278,25 +281,17 @@ export default function TabsLayout() {
           borderRadius: 0,
           paddingBottom: bottomInset,
           paddingTop: 7,
-          height: 62 + bottomInset,
+          height: (fontScale > 1.15 ? 74 : 68) + bottomInset,
         },
         tabBarActiveTintColor: COLORS.tabActive,
         tabBarInactiveTintColor: COLORS.tabInactive,
         tabBarShowLabel: true,
-        tabBarLabelStyle: {
-          fontFamily: FONTS.semibold,
-          fontSize: 9.5,
-          fontWeight: '600',
-          letterSpacing: -0.1,
-          marginTop: 2,
-          lineHeight: 13,
-          textAlign: 'center',
-          includeFontPadding: false,
-        },
         tabBarItemStyle: {
           flex: 1,
+          flexBasis: 0,
           minWidth: 0,
-          paddingHorizontal: 0,
+          paddingHorizontal: 1,
+          alignItems: 'center',
           justifyContent: 'center',
         },
         tabBarIconStyle: { marginTop: 0, marginBottom: 0 },
@@ -315,7 +310,20 @@ export default function TabsLayout() {
           options={{
             title: tab.title,
             // Keep the five primary destinations clearly named.
-            tabBarLabel: tab.name === 'coach' ? 'Coach' : tab.title,
+            tabBarLabel: ({ color }) => (
+              <Text
+                style={[
+                  styles.tabLabel,
+                  { color, lineHeight: fontScale > 1.15 ? 19 : 15 },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                allowFontScaling
+              >
+                {compactTabLabels ? (tab.compactTitle || (tab.name === 'coach' ? 'Coach' : tab.title)) : (tab.name === 'coach' ? 'Coach' : tab.title)}
+              </Text>
+            ),
             tabBarAccessibilityLabel: tab.title,
             tabBarIcon: ({ color, focused }) => (
               <TabBarIcon tab={tab} color={color} focused={focused} />
@@ -338,6 +346,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabContent: { width: '100%', alignItems: 'center', justifyContent: 'center' },
+  tabLabel: {
+    width: '100%',
+    paddingHorizontal: 1,
+    textAlign: 'center',
+    fontFamily: FONTS.semibold,
+    fontSize: 10.5,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+    marginTop: 2,
+    flexShrink: 1,
+  },
   icon: {
     width: 34,
     height: 25,
