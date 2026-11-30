@@ -57,6 +57,8 @@ class PasswordUpdateRequest(BaseModel):
 _OAUTH_FLOWS: dict[str, dict] = {}
 _OAUTH_LOCK = threading.Lock()
 _OAUTH_FLOW_TTL_SECONDS = 300
+# Email links need more time to arrive and be opened than a browser OAuth handoff.
+_PASSWORD_RESET_FLOW_TTL_SECONDS = 900
 _OAUTH_FLOW_LIMIT = 256
 
 
@@ -414,7 +416,7 @@ async def request_password_reset(payload: PasswordResetRequest):
             "purpose": "password_reset",
             "nonce_hash": hashlib.sha256(client_nonce.encode("utf-8")).hexdigest(),
             "created_at": time.time(),
-            "expires_at": time.time() + _OAUTH_FLOW_TTL_SECONDS,
+            "expires_at": time.time() + _PASSWORD_RESET_FLOW_TTL_SECONDS,
         }
 
     # Supabase deliberately returns the same success result for an existing
@@ -423,7 +425,7 @@ async def request_password_reset(payload: PasswordResetRequest):
         "message": "If an account exists for this address, a password reset link has been sent.",
         "flow_id": flow_id,
         "client_nonce": client_nonce,
-        "expires_in": _OAUTH_FLOW_TTL_SECONDS,
+        "expires_in": _PASSWORD_RESET_FLOW_TTL_SECONDS,
     }
 
 
