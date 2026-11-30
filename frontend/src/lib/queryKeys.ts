@@ -77,6 +77,10 @@ export const qk = {
     all: ['rewards'] as const,
     summary: () => [...qk.rewards.all, 'summary'] as const,
   },
+  community: {
+    all: ['community'] as const,
+    feed: () => [...qk.community.all, 'feed'] as const,
+  },
   decisions: {
     all: ['decisions'] as const,
     list: (limit: number) => [...qk.decisions.all, limit] as const,
