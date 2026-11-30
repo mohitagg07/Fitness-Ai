@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { authApi } from '../../utils/api';
 import { COLORS } from '../../theme/colors';
+import { useStore } from '../../store';
 import { FONTS } from '../../theme/typography';
 import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
@@ -16,6 +17,8 @@ export default function ChangePasswordScreen() {
   const [confirmation, setConfirmation] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
+  const user = useStore((state) => state.user);
+  const setAuth = useStore((state) => state.setAuth);
 
   const savePassword = async () => {
     if (password.length < 8) {
@@ -28,7 +31,12 @@ export default function ChangePasswordScreen() {
     }
     setSaving(true);
     try {
-      await authApi.updatePassword(password);
+      const response = await authApi.updatePassword(password);
+      const nextToken = response.data?.access_token;
+      if (typeof nextToken !== 'string' || !nextToken) {
+        throw new Error('Your password was changed, but the secure session could not be refreshed. Please sign in again.');
+      }
+      await setAuth(user || { id: null }, nextToken);
       Alert.alert('Password updated', 'Your VYRN account password has been changed.');
       router.replace('/(tabs)');
     } catch (error: any) {
