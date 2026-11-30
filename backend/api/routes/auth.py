@@ -33,7 +33,7 @@ router = APIRouter(tags=["Authentication"])
 
 
 class OAuthStartRequest(BaseModel):
-    provider: Literal["google", "apple"]
+    provider: Literal["google"]
 
 
 class OAuthExchangeRequest(BaseModel):
@@ -237,7 +237,7 @@ async def login(payload: LoginRequest):
 
 @router.post("/oauth/start")
 async def start_oauth(payload: OAuthStartRequest):
-    """Start a Supabase PKCE OAuth flow for Google or Apple."""
+    """Start a Supabase PKCE OAuth flow for Google."""
     sb = _check_supabase_env()
     flow_id = secrets.token_urlsafe(24)
     client_nonce = secrets.token_urlsafe(32)
