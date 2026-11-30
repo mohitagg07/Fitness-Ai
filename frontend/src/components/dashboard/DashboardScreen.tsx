@@ -220,6 +220,16 @@ export default function DashboardScreen() {
     setRecoveryCheckInVisible(true);
   };
 
+  const closeRecoveryCheckIn = () => {
+    blurWebFocus();
+    setRecoveryCheckInVisible(false);
+  };
+
+  const navigateTo = (route: any) => {
+    blurWebFocus();
+    router.push(route);
+  };
+
   const markAllNotificationsRead = async () => {
     try {
       await notificationsApi.markAllRead();
@@ -288,7 +298,7 @@ export default function DashboardScreen() {
     try {
       const response = await recoveryApi.saveTodayCheckIn(values);
       setExistingRecoveryCheckIn(response.data?.check_in || values);
-      setRecoveryCheckInVisible(false);
+      closeRecoveryCheckIn();
       await refreshDashboard();
     } catch (saveError) {
       Alert.alert(
@@ -416,7 +426,7 @@ export default function DashboardScreen() {
               <Ionicons name="notifications-outline" size={19} color={COLORS.text} />
               {unreadNotifications > 0 ? <View style={styles.notificationUnreadDot} /> : null}
             </PressableScale>
-            <ProfileAvatar size={38} onPress={() => router.push('/(tabs)/profile')} />
+            <ProfileAvatar size={38} onPress={() => navigateTo('/(tabs)/profile')} />
           </View>
         </View>
 
@@ -647,7 +657,7 @@ export default function DashboardScreen() {
         {summary?.nutrition_target_source === 'estimated_defaults' ? (
           <PressableScale
             style={styles.estimatedTargetsNotice}
-            onPress={() => router.push('/(tabs)/profile')}
+            onPress={() => navigateTo('/(tabs)/profile')}
             accessibilityRole="button"
             accessibilityLabel="Complete profile measurements to personalise nutrition targets"
           >
@@ -691,7 +701,7 @@ export default function DashboardScreen() {
                 </Text>
               </View>
               <PressableScale
-                onPress={() => router.push('/(tabs)/workout')}
+                onPress={() => navigateTo('/(tabs)/workout')}
                 style={styles.lastSessionOpen}
                 accessibilityRole="button"
                 accessibilityLabel="Open Train"
@@ -766,7 +776,7 @@ export default function DashboardScreen() {
             subtitle={activeSession ? 'Resume session' : 'Today’s plan'}
             accent={COLORS.primaryGreen}
             divider
-            onPress={() => router.push('/(tabs)/workout')}
+            onPress={() => navigateTo('/(tabs)/workout')}
           />
           <QuickAction
             compact={responsive.isCompact}
@@ -775,7 +785,7 @@ export default function DashboardScreen() {
             subtitle="Add a meal"
             accent={COLORS.carbs}
             divider
-            onPress={() => router.push({ pathname: '/(tabs)/nutrition', params: { openLog: '1' } } as any)}
+            onPress={() => navigateTo({ pathname: '/(tabs)/nutrition', params: { openLog: '1' } } as any)}
           />
           <QuickAction
             compact={responsive.isCompact}
@@ -793,8 +803,7 @@ export default function DashboardScreen() {
             subtitle="Challenges & sessions"
             accent={COLORS.primaryBlue}
             onPress={() => {
-              blurWebFocus();
-              router.push('/(tabs)/challenges' as any);
+              navigateTo('/(tabs)/challenges' as any);
             }}
           />
         </View>
@@ -802,7 +811,7 @@ export default function DashboardScreen() {
         <RewardsSummaryCard />
         <PressableScale
           style={styles.challengePreview}
-          onPress={() => router.push('/(tabs)/challenges' as any)}
+          onPress={() => navigateTo('/(tabs)/challenges' as any)}
           accessibilityRole="button"
           accessibilityLabel="Open challenges and events"
         >
@@ -851,7 +860,7 @@ export default function DashboardScreen() {
             </View>
             <PressableScale
               style={styles.coachNoteOpen}
-              onPress={() => router.push('/(tabs)/coach')}
+              onPress={() => navigateTo('/(tabs)/coach')}
               accessibilityRole="button"
               accessibilityLabel="Open VYRN Coach"
             >
@@ -901,7 +910,7 @@ export default function DashboardScreen() {
         existing={existingRecoveryCheckIn}
         saving={savingRecoveryCheckIn}
         onSave={saveRecoveryCheckIn}
-        onClose={() => setRecoveryCheckInVisible(false)}
+        onClose={closeRecoveryCheckIn}
       />
       <Modal
         visible={notificationsVisible}
