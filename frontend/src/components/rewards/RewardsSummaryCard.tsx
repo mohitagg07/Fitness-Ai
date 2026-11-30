@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { COLORS, alpha } from '../../theme/colors';
 import PressableScale from '../ui/PressableScale';
 import { useRewardsSummary } from '../../hooks/useRewardsQueries';
+import { blurWebFocus } from '../../utils/blurWebFocus';
 
 export default function RewardsSummaryCard() {
   const { data } = useRewardsSummary();
@@ -19,7 +20,7 @@ export default function RewardsSummaryCard() {
   return (
     <PressableScale
       style={styles.card}
-      onPress={() => router.push('/(tabs)/rewards' as any)}
+      onPress={() => { blurWebFocus(); router.push('/(tabs)/rewards' as any); }}
       accessibilityRole="button"
       accessibilityLabel={`Rewards. ${data.total_points} points. Level ${data.level}, ${data.level_title}. Open rewards and achievements.`}
     >
