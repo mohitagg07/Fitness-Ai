@@ -15,7 +15,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 
 import { nutritionApi, progressApi, describeApiError } from '../../utils/api';
-import { COLORS } from '../../theme/colors';
+import { COLORS, alpha } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import { qk } from '../../lib/queryKeys';
 import Button from '../ui/Button';
