@@ -10,6 +10,7 @@ import {
 import { router } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -106,7 +107,7 @@ function MealsList({ meals }: { meals: any[] }) {
             <Ionicons name="restaurant-outline" size={16} color={COLORS.textSecondary} />
           </View>
           <View style={styles.mealCopy}>
-            <Text style={styles.mealName} numberOfLines={1}>{meal.meal_name || 'Meal entry'}</Text>
+            <Text style={styles.mealName}>{meal.meal_name || 'Meal entry'}</Text>
             <Text style={styles.mealMeta}>
               {formatNumber(numberOrZero(meal.protein_g))}g protein
               {'  ·  '}{formatNumber(numberOrZero(meal.carbs_g))}g carbs
@@ -189,6 +190,7 @@ function IntakeHistory({ days }: { days: ReturnType<typeof aggregateNutritionLog
 
 export default function NutritionScreen({ initialOpenFood = false }: { initialOpenFood?: boolean }) {
   const insets = useSafeAreaInsets();
+  const responsive = useResponsiveLayout();
   const queryClient = useQueryClient();
   const [todayData, setTodayData] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
@@ -297,7 +299,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 12) + 30 }]}
+        contentContainerStyle={[styles.content, { paddingHorizontal: responsive.gutter, gap: responsive.sectionGap, paddingBottom: Math.max(insets.bottom, 12) + 30 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primaryGreen} />}
         showsVerticalScrollIndicator={false}
       >
