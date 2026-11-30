@@ -18,6 +18,7 @@ import { describeApiError } from '../../utils/api';
 import Logo from '../shared/Logo';
 import ProfileAvatar from '../shared/ProfileAvatar';
 import PressableScale from '../ui/PressableScale';
+import { blurWebFocus } from '../../utils/blurWebFocus';
 
 function formatEventDate(value: string): string {
   const date = new Date(value);
@@ -113,7 +114,7 @@ export default function RewardsScreen() {
         <View style={styles.header}>
           <PressableScale
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={() => { blurWebFocus(); router.back(); }}
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
@@ -124,7 +125,7 @@ export default function RewardsScreen() {
             <Text style={styles.brandName}>VYRN</Text>
           </View>
           <View style={{ flex: 1 }} />
-          <ProfileAvatar size={36} onPress={() => router.push('/(tabs)/profile' as any)} />
+          <ProfileAvatar size={36} onPress={() => { blurWebFocus(); router.push('/(tabs)/profile' as any); }} />
         </View>
 
         <View style={styles.pageHeading}>
