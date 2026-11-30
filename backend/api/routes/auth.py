@@ -12,7 +12,7 @@ import secrets
 import threading
 import time
 from typing import Literal
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from pydantic import BaseModel
 
