@@ -281,3 +281,25 @@ def test_short_workout_revision_uses_recent_structured_proposal():
     assert result["continuation"] is True
     assert result["required_tools"]
     assert result["session_constraints"]["equipment"] == ["dumbbell"]
+
+
+
+def test_seven_day_audit_routes_to_required_read_only_sources():
+    prompt = (
+        "Run a 7-day athlete review. Check my recent completed workouts, "
+        "recovery check-ins and today's logged nutrition. Compare the data, "
+        "identify one bottleneck, then give me the three highest-value actions "
+        "for the next week. Use only returned data and do not change my plan "
+        "or log anything."
+    )
+
+    result = classify_coach_intent(prompt)
+
+    assert {
+        "get_recent_workouts",
+        "get_recovery_checkins",
+        "get_nutrition_today",
+        "get_active_training_plan",
+    }.issubset(set(result["required_tools"]))
+    assert len(result["required_tools"]) <= 5
+    assert result["requires_research"] is True
