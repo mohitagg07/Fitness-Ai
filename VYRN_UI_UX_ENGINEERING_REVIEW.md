@@ -33,6 +33,16 @@ Applied a restrained readability uplift to existing local text styles in:
 
 The pass raises legacy micro-label styles below 10 px to 10 px and 10 px styles to 11 px. Existing larger headings and body styles are retained. The canonical type scale remains available in `theme/typography.ts`; this is a pragmatic migration step, not a full conversion of every native Text instance to the shared Text primitive.
 
+### 4. Compact-phone bottom navigation
+
+The five equal-width native tab slots now adapt to the available logical screen width and system font scale:
+- At widths below 390 dp, or when the system font scale is above 1.15, the visual labels become **Home / Train / Coach / Food / Stats**. Accessibility labels retain the full destination names.
+- At wider widths with standard font scaling, the full **Home / Train / Coach / Nutrition / Progress** labels remain.
+- Labels are constrained to one line and use shrink-to-fit with a minimum scale, avoiding the previous unbounded label clipping.
+- The tab bar now reserves 70 dp plus the bottom safe-area inset, and label line height is 16 dp to reduce vertical clipping when the system font size is increased.
+
+Layout arithmetic for five equal slots (before the 1 dp side padding on each item): 320 dp = 64 dp per slot; 360 dp = 72 dp; 390 dp = 78 dp; 430 dp = 86 dp. These are breakpoint calculations from the layout code, not measurements from a physical-device render.
+
 ### 3. Shared controls and geometry
 - Compact shared buttons now use a 44 px height and 13 px label (previously 42 px / 12 px).
 - Shared card radius changed from 26 px to 22 px to better align with the app's more restrained surface geometry.
@@ -66,7 +76,8 @@ The pass raises legacy micro-label styles below 10 px to 10 px and 10 px styles 
 ## Verification and release status
 
 - Static source inspection completed for the edited screens.
-- Checked the redesigned Dashboard's `styles.*` references against its local StyleSheet keys; no missing style references were found.
+- Checked the redesigned Dashboard and bottom navigation `styles.*` references against their local StyleSheet keys; no missing style references were found.
+- Verified the compact navigation breakpoint, short labels, one-line fit settings, 16 dp label line-height and safe-area-based tab-bar height in source.
 - Checked the targeted UI files: the font-size rules in those files are now at least 10 px.
 - No TypeScript, Expo bundle, iOS simulator, Android emulator, device screenshot, accessibility or end-to-end test was run in this pass. The repository exposes a frontend `typecheck` script, but a passing result is not claimed here.
 - GitHub reported no combined status checks and no workflow runs for the inspected branch head at the time of review.
