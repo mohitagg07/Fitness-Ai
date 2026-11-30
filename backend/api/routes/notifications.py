@@ -20,12 +20,16 @@ Notifications Route — VYRN
 import asyncio
 import logging
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from core.security import get_current_user
 from db.supabase_client import get_supabase
 from services.notifications import generate_notifications_for_user, save_notifications
-from services.push import register_token, unregister_token, send_push_for_notifications
+from services.push import register_token, unregister_token
+from services.notification_preferences import (
+    DEFAULT_PREFERENCES, deliver_preference_aware_push,
+    get_notification_preferences, update_notification_preferences,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Notifications"])
@@ -34,6 +38,59 @@ router = APIRouter(tags=["Notifications"])
 class PushTokenIn(BaseModel):
     token: str
     platform: str | None = None
+
+
+class NotificationPreferencesUpdate(BaseModel):
+    push_enabled: bool | None = None
+    workout_reminders: bool | None = None
+    recovery_alerts: bool | None = None
+    nutrition_reminders: bool | None = None
+    challenge_updates: bool | None = None
+    weekly_review: bool | None = None
+    quiet_hours_enabled: bool | None = None
+    quiet_hours_start: str | None = Field(default=None, max_length=8)
+    quiet_hours_end: str | None = Field(default=None, max_length=8)
+    timezone_name: str | None = Field(default=None, min_length=1, max_length=80)
+
+    @field_validator("quiet_hours_start", "quiet_hours_end")
+    @classmethod
+    def validate_clock(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        from datetime import time
+        try:
+            time.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("Quiet-hour times must use HH:MM or HH:MM:SS.") from exc
+        return value
+
+
+@router.get("/preferences")
+async def get_preferences(current_user: dict = Depends(get_current_user)):
+    try:
+        preferences = await asyncio.to_thread(
+            get_notification_preferences, current_user["user_id"]
+        )
+        return {key: preferences.get(key, value) for key, value in DEFAULT_PREFERENCES.items()}
+    except Exception as exc:
+        raise HTTPException(503, "Notification preferences are unavailable. Verify MIGRATION_v20_notification_preferences.sql.") from exc
+
+
+@router.patch("/preferences")
+async def patch_preferences(
+    payload: NotificationPreferencesUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    try:
+        changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+        preferences = await asyncio.to_thread(
+            update_notification_preferences, current_user["user_id"], changes
+        )
+        return {key: preferences.get(key, value) for key, value in DEFAULT_PREFERENCES.items()}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(503, "Notification preferences could not be saved. Verify migration v20.") from exc
 
 
 @router.get("/")
@@ -76,7 +133,7 @@ async def generate_notifications(
         # user pulls to refresh) never re-pushes something already sent.
         pushed = 0
         if saved:
-            pushed = await asyncio.to_thread(send_push_for_notifications, user_id, saved)
+            pushed = await asyncio.to_thread(deliver_preference_aware_push, user_id, saved)
         return {"generated": len(generated), "saved": saved, "pushed": pushed}
     except Exception as e:
         logger.exception(f"generate_notifications failed for {user_id}: {e}")
