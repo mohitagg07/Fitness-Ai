@@ -508,13 +508,20 @@ export const formAnalysisApi = {
     exerciseKey: FormAnalysisResult['exercise_key'],
   ) => {
     const body = new FormData();
-    body.append('video', { uri: video.uri, name: video.name, type: video.type } as any);
+    if (Platform.OS === 'web') {
+      const blob = await (await fetch(video.uri)).blob();
+      body.append('video', blob, video.name);
+    } else {
+      body.append('video', { uri: video.uri, name: video.name, type: video.type } as any);
+    }
     body.append('exercise_key', exerciseKey);
     body.append('camera_view', 'side');
     body.append('consent_to_process', 'true');
     return api.post<FormAnalysisResult>('/form-analysis/analyze', body, {
       timeout: 120000,
-      headers: { 'Content-Type': 'multipart/form-data' },
+      // Let the platform add the multipart boundary; a bare content type
+      // causes UploadFile parsing to fail on React Native networking.
+      headers: { 'Content-Type': undefined },
     });
   },
   history: (limit = 10) => api.get<{ items: FormAnalysisResult[] }>('/form-analysis/history', { params: { limit } }),
