@@ -26,6 +26,7 @@ import { FONTS } from '../../theme/typography';
 import ProfileAvatar from '../shared/ProfileAvatar';
 import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
+import Button from '../ui/Button';
 import RecoveryCheckInModal, { RecoveryCheckInValues } from './RecoveryCheckInModal';
 import ProgramEvolutionCard from './ProgramEvolutionCard';
 import RewardsSummaryCard from '../rewards/RewardsSummaryCard';
@@ -352,10 +353,12 @@ export default function DashboardScreen() {
         </View>
         <Text style={styles.errorTitle}>Your day is waiting.</Text>
         <Text style={styles.errorBody}>{errorMessage}</Text>
-        <PressableScale style={styles.retryButton} onPress={() => void refreshDashboard()}>
-          <Ionicons name="refresh" size={16} color={COLORS.background} />
-          <Text style={styles.retryText}>Try again</Text>
-        </PressableScale>
+        <Button
+          label="TRY AGAIN"
+          icon="refresh"
+          onPress={() => void refreshDashboard()}
+          size="md"
+        />
       </View>
     );
   }
@@ -515,8 +518,18 @@ export default function DashboardScreen() {
               </View>
             ) : null}
   
-            <PressableScale
-              style={styles.todayPlanButton}
+            <Button
+              label={
+                summary?.recovery?.action === 'pain_review'
+                  ? 'Review safety guidance'
+                  : summary?.recovery?.action === 'rest'
+                    ? 'View recovery guidance'
+                    : summary?.recovery?.action === 'check_in'
+                      ? 'Complete recovery check-in'
+                      : activeSession ? 'Continue your session' : workoutType ? 'Review today’s session' : 'Open Train'
+              }
+              icon="arrow-forward"
+              iconPosition="right"
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
                 router.push(
@@ -527,20 +540,10 @@ export default function DashboardScreen() {
                     : '/(tabs)/workout'
                 );
               }}
-              accessibilityRole="button"
-              accessibilityLabel="Open today's recommended action"
-            >
-              <Text style={styles.todayPlanButtonText}>
-                {summary?.recovery?.action === 'pain_review'
-                  ? 'Review safety guidance'
-                  : summary?.recovery?.action === 'rest'
-                    ? 'View recovery guidance'
-                    : summary?.recovery?.action === 'check_in'
-                      ? 'Complete recovery check-in'
-                      : activeSession ? 'Continue your session' : workoutType ? 'Review today’s session' : 'Open Train'}
-              </Text>
-              <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
-            </PressableScale>
+              size="md"
+              fullWidth
+              style={styles.todayPlanButton}
+            />
               </>
             )}
           </View>
@@ -1071,12 +1074,7 @@ const styles = StyleSheet.create({
   todayPlanMetaValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 12, lineHeight: 16 },
   todayPlanNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 7, paddingTop: 1 },
   todayPlanNoticeText: { flex: 1, color: COLORS.recoveryMed, fontFamily: FONTS.medium, fontSize: 11, lineHeight: 15 },
-  todayPlanButton: {
-    minHeight: 48, borderRadius: 15, backgroundColor: COLORS.primaryGreen,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 15, marginTop: 2,
-  },
-  todayPlanButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 12, flex: 1 },
+  todayPlanButton: { minHeight: 48, marginTop: 2 },
   notificationBackdrop: {
     flex: 1, justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.62)',
@@ -1184,6 +1182,4 @@ const styles = StyleSheet.create({
   errorIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
   errorTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, textAlign: 'center', marginBottom: 8 },
   errorBody: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 19, textAlign: 'center', marginBottom: 22 },
-  retryButton: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 19, paddingVertical: 13, borderRadius: 15, backgroundColor: COLORS.primaryGreen },
-  retryText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 12 },
 });
