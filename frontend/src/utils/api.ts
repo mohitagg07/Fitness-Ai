@@ -464,3 +464,41 @@ export const communityApi = {
   leave: (itemType: 'challenge' | 'event', itemKey: string) =>
     api.delete(`/community/${itemType}/${encodeURIComponent(itemKey)}/join`),
 };
+
+
+export interface FormAnalysisResult {
+  id: string;
+  exercise_key: 'squat' | 'deadlift' | 'bench_press' | 'push_up';
+  exercise_label: string;
+  camera_view: 'side';
+  duration_seconds: number;
+  sampled_frames: number;
+  reps_counted: number;
+  movement_score: number | null;
+  confidence_pct: number;
+  score_label: string;
+  metrics: Record<string, number | string | null>;
+  coaching_cues: Array<{ kind: string; severity: string; title: string; detail: string }>;
+  limitations: string[];
+  model_version: string;
+  created_at?: string;
+}
+
+export const formAnalysisApi = {
+  analyze: async (
+    video: { uri: string; name: string; type: string },
+    exerciseKey: FormAnalysisResult['exercise_key'],
+  ) => {
+    const body = new FormData();
+    body.append('video', { uri: video.uri, name: video.name, type: video.type } as any);
+    body.append('exercise_key', exerciseKey);
+    body.append('camera_view', 'side');
+    body.append('consent_to_process', 'true');
+    return api.post<FormAnalysisResult>('/form-analysis/analyze', body, {
+      timeout: 120000,
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  history: (limit = 10) => api.get<{ items: FormAnalysisResult[] }>('/form-analysis/history', { params: { limit } }),
+  delete: (id: string) => api.delete('/form-analysis/history/' + encodeURIComponent(id)),
+};
