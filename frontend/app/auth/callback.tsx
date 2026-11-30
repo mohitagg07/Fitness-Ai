@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 
@@ -7,6 +7,7 @@ import { actions } from '../../src/store';
 import { authApi, profileApi } from '../../src/utils/api';
 import { storage } from '../../src/utils/storage';
 import { COLORS } from '../../src/theme/colors';
+import Button from '../../src/components/ui/Button';
 
 function readRedirectParams(url: string | null): URLSearchParams {
   if (!url) return new URLSearchParams();
@@ -95,8 +96,10 @@ export default function AuthCallbackScreen() {
               profilePayload.personal_records || [],
             );
             onboardingComplete = profilePayload.profile?.onboarding_complete !== false;
-          } catch {
-            // The authenticated app shell will retry the profile request.
+          } catch (profileError: any) {
+            // Network failures can be retried in the app shell. Identity
+            // rejection must not be mistaken for a completed sign-in.
+            if ([401, 403].includes(profileError?.response?.status)) throw profileError;
           }
 
           setState('success');
@@ -144,9 +147,12 @@ export default function AuthCallbackScreen() {
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
       {state === 'error' || (!incomingUrl && state === 'waiting') ? (
-        <TouchableOpacity style={styles.button} onPress={() => router.replace('/login')}>
-          <Text style={styles.buttonText}>RETURN TO SIGN IN</Text>
-        </TouchableOpacity>
+        <Button
+          label="RETURN TO SIGN IN"
+          onPress={() => router.replace('/login')}
+          fullWidth
+          size="md"
+        />
       ) : null}
     </View>
   );
@@ -159,6 +165,4 @@ const styles = StyleSheet.create({
   brand: { color: COLORS.primaryGreen, fontSize: 12, fontWeight: '800', letterSpacing: 4, marginBottom: 18 },
   title: { color: COLORS.text, fontSize: 24, lineHeight: 30, fontWeight: '800', textAlign: 'center', marginBottom: 12 },
   message: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 22, textAlign: 'center', marginBottom: 30 },
-  button: { width: '100%', borderRadius: 14, backgroundColor: COLORS.primaryGreen, paddingVertical: 16, alignItems: 'center' },
-  buttonText: { color: COLORS.background, fontSize: 13, fontWeight: '800', letterSpacing: 1 },
 });
