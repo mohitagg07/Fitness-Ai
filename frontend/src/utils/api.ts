@@ -114,6 +114,14 @@ export const authApi = {
     api.post('/auth/register', data, { timeout: 90000 }),
   login: (data: { email: string; password: string }) =>
     api.post('/auth/login', data, { timeout: 60000 }),
+  oauthStart: (provider: 'google' | 'apple') =>
+    api.post('/auth/oauth/start', { provider }, { timeout: 60000 }),
+  oauthExchange: (data: { flow_id: string; client_nonce: string; callback_url: string }) =>
+    api.post('/auth/oauth/exchange', data, { timeout: 60000 }),
+  requestPasswordReset: (email: string) =>
+    api.post('/auth/password/reset/request', { email }, { timeout: 60000 }),
+  updatePassword: (new_password: string) =>
+    api.post('/auth/password/reset/complete', { new_password }, { timeout: 60000 }),
 };
 
 export const profileApi = {
@@ -446,4 +454,13 @@ export const programApi = {
 // detection, memory cleanup, weekly review, morning brief, notifications).
 export const adminApi = {
   runJobsNow: () => api.post('/admin/run-jobs-now'),
+};
+
+/** Challenges and the self-guided event calendar. Progress is server-derived. */
+export const communityApi = {
+  getFeed: () => api.get('/community'),
+  join: (itemType: 'challenge' | 'event', itemKey: string) =>
+    api.post(`/community/${itemType}/${encodeURIComponent(itemKey)}/join`),
+  leave: (itemType: 'challenge' | 'event', itemKey: string) =>
+    api.delete(`/community/${itemType}/${encodeURIComponent(itemKey)}/join`),
 };
