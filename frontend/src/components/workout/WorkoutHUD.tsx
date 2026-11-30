@@ -1486,6 +1486,22 @@ function WorkoutHUD() {
               </View>
               <Ionicons name="arrow-forward" size={16} color={COLORS.textMuted} />
             </PressableScale>
+            <PressableScale style={S.coachBtn} onPress={() => router.push('/(tabs)/formanalysis' as any)} accessibilityRole="button" accessibilityLabel="Open 3D form and movement studio">
+              <Ionicons name="body-outline" size={19} color={COLORS.primaryGreen} />
+              <View style={S.actionCopy}>
+                <Text style={S.coachBtnText}>3D Form & Movement Studio</Text>
+                <Text style={S.coachHelper}>Muscle map, movement phases and technique checkpoints</Text>
+              </View>
+              <Ionicons name="arrow-forward" size={16} color={COLORS.textMuted} />
+            </PressableScale>
+            <PressableScale style={S.coachBtn} onPress={() => router.push('/(tabs)/simulate' as any)} accessibilityRole="button" accessibilityLabel="Open training what if simulator">
+              <Ionicons name="flask-outline" size={19} color={COLORS.strain} />
+              <View style={S.actionCopy}>
+                <Text style={S.coachBtnText}>Training What-If Simulator</Text>
+                <Text style={S.coachHelper}>Explore how nutrition, sleep and consistency changes may affect progress</Text>
+              </View>
+              <Ionicons name="arrow-forward" size={16} color={COLORS.textMuted} />
+            </PressableScale>
           </View>
           <PressableScale style={S.historyBtn} onPress={() => setHistoryVisible(true)} accessibilityRole="button">
             <Ionicons name="time-outline" size={16} color={COLORS.textSecondary} />
