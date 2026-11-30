@@ -28,6 +28,7 @@ import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
 import Logo from '../shared/Logo';
 import NotificationPreferencesCard from './NotificationPreferencesCard';
+import { blurWebFocus } from '../../utils/blurWebFocus';
 
 function SettingsRow({
   icon,
@@ -45,7 +46,12 @@ function SettingsRow({
   tint?: string;
 }) {
   return (
-    <PressableScale style={styles.row} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}>
+    <PressableScale
+      style={styles.row}
+      onPress={onPress ? () => { blurWebFocus(); onPress(); } : undefined}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+    >
       <View style={[styles.rowIcon, { backgroundColor: alpha(tint, 0.09), borderColor: alpha(tint, 0.2) }]}>
         <Ionicons name={icon} size={17} color={tint} />
       </View>
@@ -179,7 +185,7 @@ export default function SettingsScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 36 }]}
       >
         <View style={styles.topBar}>
-          <PressableScale style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
+          <PressableScale style={styles.backButton} onPress={() => { blurWebFocus(); router.back(); }} accessibilityRole="button">
             <Ionicons name="chevron-back" size={18} color={COLORS.textSecondary} />
           </PressableScale>
           <View style={styles.brand}><Logo size="sm" /><Text style={styles.wordmark}>VYRN</Text></View>
