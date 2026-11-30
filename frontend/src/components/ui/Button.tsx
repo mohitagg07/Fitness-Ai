@@ -150,18 +150,34 @@ function Button({
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled: isDisabled }}
-        style={[
-          styles.base, shape,
-          { backgroundColor: 'transparent', borderWidth: 1, borderColor: alpha(accentColor, 0.5) },
-          style,
-        ]}
+        style={[styles.base, shape, { paddingHorizontal: 0, paddingVertical: 0 }, style]}
       >
-        {content}
+        <LinearGradient
+          colors={[COLORS.actionGradientStart, COLORS.actionGradientEnd]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: RADIUS.button }]}
+        />
+        <View
+          style={[
+            styles.secondaryInner,
+            {
+              minHeight: s.height - 2,
+              paddingHorizontal: Math.max(8, s.paddingH - 1),
+              borderRadius: Math.max(0, RADIUS.button - 1),
+              backgroundColor: COLORS.cardElevated,
+              margin: 1,
+            },
+          ]}
+        >
+          {content}
+        </View>
       </PressableScale>
     );
   }
 
-  // ghost
+  // Ghost actions retain a quiet surface, with the same cyan/lime identity
+  // visible as a soft two-tone wash rather than a flat green fill.
   return (
     <PressableScale
       onPress={onPress}
@@ -170,8 +186,14 @@ function Button({
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy: Boolean(loading) }}
-      style={[styles.base, shape, { backgroundColor: alpha(accentColor, 0.09) }, style]}
+      style={[styles.base, shape, style]}
     >
+      <LinearGradient
+        colors={[alpha(COLORS.actionGradientStart, 0.12), alpha(COLORS.actionGradientEnd, 0.12)]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[StyleSheet.absoluteFill, { borderRadius: RADIUS.button }]}
+      />
       {content}
     </PressableScale>
   );
@@ -179,6 +201,13 @@ function Button({
 
 const styles = StyleSheet.create({
   base: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs + 2,
+  },
+  secondaryInner: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
