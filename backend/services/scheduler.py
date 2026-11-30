@@ -290,7 +290,7 @@ def job_generate_notifications() -> None:
     on-device), so this is safe to run before every user has opted in.
     """
     from services.notifications import generate_notifications_for_user, save_notifications
-    from services.push import send_push_for_notifications
+    from services.notification_preferences import deliver_preference_aware_push
 
     user_ids = _get_active_user_ids()
     logger.info(f"[scheduler] generate_notifications: {len(user_ids)} active users")
@@ -302,7 +302,7 @@ def job_generate_notifications() -> None:
             saved = save_notifications(user_id, generated)
             total_saved += len(saved)
             if saved:
-                total_pushed += send_push_for_notifications(user_id, saved)
+                total_pushed += deliver_preference_aware_push(user_id, saved)
         except Exception as e:
             logger.warning(f"[scheduler] generate_notifications failed for {user_id}: {e}")
     logger.info(f"[scheduler] generate_notifications: saved {total_saved}, pushed {total_pushed}")
@@ -321,7 +321,10 @@ def job_workout_reminders() -> None:
     """
     from services.calendar_intelligence import check_reminder_due
     from services.notifications import save_notifications
-    from services.push import send_push_for_notifications
+    from services.notification_preferences import (
+        deliver_pending_pushes_for_user,
+        deliver_preference_aware_push,
+    )
     from datetime import datetime
 
     now = datetime.utcnow()  # scheduler runs in UTC; see note on start_scheduler
@@ -334,12 +337,15 @@ def job_workout_reminders() -> None:
                 continue
             saved = save_notifications(user_id, [reminder])
             if saved:
-                send_push_for_notifications(user_id, saved)
-                fired += 1
+                fired += deliver_preference_aware_push(user_id, saved)
+            # Retry notifications deferred by quiet hours or a temporary
+            # device/network absence. The helper is idempotent and updates
+            # push_sent_at only after Expo accepts a push ticket.
+            deliver_pending_pushes_for_user(user_id)
         except Exception as e:
             logger.warning(f"[scheduler] workout_reminders failed for {user_id}: {e}")
     if fired:
-        logger.info(f"[scheduler] workout_reminders: fired {fired} reminder(s)")
+        logger.info(f"[scheduler] workout_reminders: pushed {fired} workout reminder(s)")
 
 
 # ─── Scheduler bootstrap ──────────────────────────────────────────────────────
