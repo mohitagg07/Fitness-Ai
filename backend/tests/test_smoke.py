@@ -87,6 +87,8 @@ def test_health_and_core_routes_are_registered() -> None:
         ("GET", "/api/dashboard/summary"),
         ("POST", "/api/auth/oauth/start"),
         ("POST", "/api/auth/oauth/exchange"),
+        ("POST", "/api/auth/password/reset/request"),
+        ("POST", "/api/auth/password/reset/complete"),
         ("GET", "/api/community"),
         ("POST", "/api/community/{item_type}/{item_key}/join"),
     }
