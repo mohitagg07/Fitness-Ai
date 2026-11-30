@@ -37,10 +37,30 @@ api.interceptors.request.use(async (config) => {
 // instead of replacing it, leaving the tab bar visible underneath.
 let isRedirectingToLogin = false;
 
+// Login, registration, OAuth hand-offs and password-reset requests are
+// public authentication endpoints. A 401 from one of these requests is a
+// credentials/provider/recovery error — it is NOT an expired VYRN session.
+// Do not clear a previously signed-in session or redirect while an auth form
+// is handling its own response.
+function isPublicAuthRequest(url?: string): boolean {
+  const normalized = (url || '').split('?')[0].replace(/\\/+$/, '');
+  return [
+    '/auth/login',
+    '/auth/register',
+    '/auth/oauth/start',
+    '/auth/oauth/exchange',
+    '/auth/password/reset/request',
+  ].some((endpoint) => normalized.endsWith(endpoint));
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error?.response?.status === 401 && !isRedirectingToLogin) {
+    if (
+      error?.response?.status === 401
+      && !isPublicAuthRequest(error?.config?.url)
+      && !isRedirectingToLogin
+    ) {
       // Log the actual server-provided reason before wiping the token, so
       // a forced logout during normal use (e.g. mid-chat) is diagnosable
       // instead of just "it logged me out for no reason." Common causes:
@@ -90,7 +110,16 @@ export function describeApiError(err: any): { kind: ApiErrorKind; message: strin
   }
   const status = err.response.status;
   if (status === 401) {
-    return { kind: 'auth', message: 'Your session has expired. Please log in again.' };
+    // Preserve the API's actionable response for public auth flows. In
+    // particular, a wrong email/password on POST /auth/login must never be
+    // presented as an expired session.
+    const detail = err.response.data?.detail;
+    return {
+      kind: 'auth',
+      message: typeof detail === 'string' && detail.trim()
+        ? detail
+        : 'Your sign-in is no longer valid. Please sign in again.',
+    };
   }
   if (status >= 500) {
     return {
