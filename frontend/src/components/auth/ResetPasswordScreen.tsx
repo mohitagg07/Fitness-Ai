@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { COLORS } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
+import Button from '../ui/Button';
 
 export default function ResetPasswordScreen() {
   const insets = useSafeAreaInsets();
@@ -75,21 +76,16 @@ export default function ResetPasswordScreen() {
                 textContentType="emailAddress"
               />
             </View>
-            <PressableScale style={styles.primaryButton} onPress={() => void requestReset()} disabled={loading}>
-              {loading ? <ActivityIndicator color={COLORS.background} /> : (
-                <>
-                  <Text style={styles.primaryText}>SEND RESET LINK</Text>
-                  <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
-                </>
-              )}
-            </PressableScale>
           </>
-        ) : (
-          <PressableScale style={styles.primaryButton} onPress={() => router.replace('/login')}>
-            <Text style={styles.primaryText}>RETURN TO SIGN IN</Text>
-            <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
-          </PressableScale>
-        )}
+        ) : null}
+        <Button
+          label={sent ? 'RETURN TO SIGN IN' : 'SEND RESET LINK'}
+          onPress={sent ? () => router.replace('/login') : () => void requestReset()}
+          loading={!sent && loading}
+          size="lg"
+          fullWidth
+          style={{ marginTop: 19 }}
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -108,6 +104,4 @@ const styles = StyleSheet.create({
   label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1, marginBottom: 7 },
   inputWrap: { minHeight: 52, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.inputBg, borderWidth: 1, borderColor: COLORS.border, borderRadius: 13 },
   input: { flex: 1, color: COLORS.text, fontFamily: FONTS.regular, fontSize: 13, minHeight: 50 },
-  primaryButton: { marginTop: 19, minHeight: 53, paddingHorizontal: 16, borderRadius: 14, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  primaryText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.7 },
 });
