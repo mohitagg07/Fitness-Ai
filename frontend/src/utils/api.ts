@@ -432,6 +432,9 @@ export const notificationsApi = {
     api.post('/notifications/push-token', { token, platform }),
   unregisterPushToken: (token: string) =>
     api.delete('/notifications/push-token', { data: { token } }),
+  getPreferences: () => api.get('/notifications/preferences'),
+  updatePreferences: (data: Record<string, boolean | string>) =>
+    api.patch('/notifications/preferences', data),
 };
 
 // Workout History — Hevy/Strong-style session history + full set detail.
@@ -463,4 +466,64 @@ export const communityApi = {
     api.post(`/community/${itemType}/${encodeURIComponent(itemKey)}/join`),
   leave: (itemType: 'challenge' | 'event', itemKey: string) =>
     api.delete(`/community/${itemType}/${encodeURIComponent(itemKey)}/join`),
+  getGroups: () => api.get('/community/groups'),
+  createGroup: (name: string, displayName: string) =>
+    api.post('/community/groups', { name, display_name: displayName }),
+  joinGroup: (inviteCode: string, displayName: string) =>
+    api.post('/community/groups/join', { invite_code: inviteCode, display_name: displayName }),
+  getLeaderboard: (groupId: string, period: 'week' | 'month', timezoneName: string) =>
+    api.get(`/community/groups/${encodeURIComponent(groupId)}/leaderboard`, {
+      params: { period, timezone_name: timezoneName },
+    }),
+  updateGroupVisibility: (groupId: string, input: { show_on_leaderboard: boolean; display_name?: string }) =>
+    api.patch(`/community/groups/${encodeURIComponent(groupId)}/visibility`, input),
+  rotateInviteCode: (groupId: string) =>
+    api.post(`/community/groups/${encodeURIComponent(groupId)}/invite-code`),
+  leaveGroup: (groupId: string) =>
+    api.delete(`/community/groups/${encodeURIComponent(groupId)}/membership`),
+};
+
+
+export interface FormAnalysisResult {
+  id: string;
+  exercise_key: 'squat' | 'deadlift' | 'bench_press' | 'push_up';
+  exercise_label: string;
+  camera_view: 'side';
+  duration_seconds: number;
+  sampled_frames: number;
+  reps_counted: number;
+  movement_score: number | null;
+  confidence_pct: number;
+  score_label: string;
+  metrics: Record<string, number | string | null>;
+  coaching_cues: Array<{ kind: string; severity: string; title: string; detail: string }>;
+  limitations: string[];
+  model_version: string;
+  created_at?: string;
+}
+
+export const formAnalysisApi = {
+  analyze: async (
+    video: { uri: string; name: string; type: string },
+    exerciseKey: FormAnalysisResult['exercise_key'],
+  ) => {
+    const body = new FormData();
+    if (Platform.OS === 'web') {
+      const blob = await (await fetch(video.uri)).blob();
+      body.append('video', blob, video.name);
+    } else {
+      body.append('video', { uri: video.uri, name: video.name, type: video.type } as any);
+    }
+    body.append('exercise_key', exerciseKey);
+    body.append('camera_view', 'side');
+    body.append('consent_to_process', 'true');
+    return api.post<FormAnalysisResult>('/form-analysis/analyze', body, {
+      timeout: 120000,
+      // Let the platform add the multipart boundary; a bare content type
+      // causes UploadFile parsing to fail on React Native networking.
+      headers: { 'Content-Type': undefined },
+    });
+  },
+  history: (limit = 10) => api.get<{ items: FormAnalysisResult[] }>('/form-analysis/history', { params: { limit } }),
+  delete: (id: string) => api.delete('/form-analysis/history/' + encodeURIComponent(id)),
 };

@@ -1710,7 +1710,7 @@ function WorkoutHUD() {
                     opacity: isExerciseChangeSaving ? 0.5 : 1,
                   }}
                 >
-                  <Text style={{ color: COLORS.textSecondary, fontSize: 10, fontWeight: '700' }}>
+                  <Text style={{ color: COLORS.textSecondary, fontSize: 11, fontWeight: '700' }}>
                     {isExerciseChangeSaving ? 'SAVING…' : 'SKIP EXERCISE'}
                   </Text>
                 </PressableScale>
@@ -1730,7 +1730,7 @@ function WorkoutHUD() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ color: COLORS.primaryGreen, fontSize: 10, fontWeight: '700' }}>
+                  <Text style={{ color: COLORS.primaryGreen, fontSize: 11, fontWeight: '700' }}>
                     REPLACE EXERCISE
                   </Text>
                 </PressableScale>
@@ -1738,7 +1738,7 @@ function WorkoutHUD() {
             ) : null}
             {showReplacementInput && !ex.skipped && !ex.replaced ? (
               <View style={{ gap: 8, marginTop: 10 }}>
-                <Text style={{ color: COLORS.textSecondary, fontSize: 10 }}>
+                <Text style={{ color: COLORS.textSecondary, fontSize: 11 }}>
                   Enter a supported replacement. Equipment and injury rules are checked before it is saved.
                 </Text>
                 <TextInput
@@ -1760,14 +1760,14 @@ function WorkoutHUD() {
                     disabled={isExerciseChangeSaving}
                     style={{ flex: 1, minHeight: 38, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <Text style={{ color: COLORS.textSecondary, fontSize: 10, fontWeight: '700' }}>CANCEL</Text>
+                    <Text style={{ color: COLORS.textSecondary, fontSize: 11, fontWeight: '700' }}>CANCEL</Text>
                   </PressableScale>
                   <PressableScale
                     onPress={saveExerciseReplacement}
                     disabled={isExerciseChangeSaving || !replacementExerciseName.trim()}
                     style={{ flex: 1, minHeight: 38, borderRadius: 10, backgroundColor: alpha(COLORS.primaryGreen, 0.14), alignItems: 'center', justifyContent: 'center' }}
                   >
-                    <Text style={{ color: COLORS.primaryGreen, fontSize: 10, fontWeight: '700' }}>
+                    <Text style={{ color: COLORS.primaryGreen, fontSize: 11, fontWeight: '700' }}>
                       {isExerciseChangeSaving ? 'SAVING…' : 'SAVE REPLACEMENT'}
                     </Text>
                   </PressableScale>
@@ -1975,11 +1975,11 @@ const T = StyleSheet.create({
   timerVisual: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center' },
   timerRingText: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   timerSeconds: { color: COLORS.text, fontFamily: FONTS.numericBold, fontVariant: ['tabular-nums'], fontSize: 18, lineHeight: 20 },
-  timerUnit: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1, marginTop: 1 },
+  timerUnit: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.1, marginTop: 1 },
   timerCopy: { flex: 1, minWidth: 0, gap: 3 },
-  timerLabel: { ...EYEBROW, fontSize: 10, letterSpacing: 1.2 },
+  timerLabel: { ...EYEBROW, fontSize: 11, letterSpacing: 1.2 },
   timerTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 16 },
-  timerHint: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13 },
+  timerHint: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 13 },
   skipBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1992,7 +1992,7 @@ const T = StyleSheet.create({
     borderColor: COLORS.borderLight,
     borderRadius: RADIUS.button,
   },
-  skipText: { ...EYEBROW, color: COLORS.textSecondary, fontSize: 10 },
+  skipText: { ...EYEBROW, color: COLORS.textSecondary, fontSize: 11 },
 });
 
 // ─── Session header styles ────────────────────────────────────────────────────
@@ -2016,13 +2016,13 @@ const H = StyleSheet.create({
     marginBottom: 3,
   },
   activeDot:  { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.primaryGreen },
-  pillText: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 10 },
+  pillText: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 11 },
   timeValue: { color: COLORS.text, fontFamily: FONTS.numericBold, fontVariant: ['tabular-nums'], fontSize: 25, lineHeight: 29, letterSpacing: -0.7 },
-  timeLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 10, letterSpacing: 1.05 },
+  timeLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 11, letterSpacing: 1.05 },
   metrics: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   stat: { alignItems: 'flex-end', minWidth: 45 },
   statVal: { color: COLORS.text, fontFamily: FONTS.numericBold, fontVariant: ['tabular-nums'], fontSize: 17, lineHeight: 22 },
-  statLabel: { ...EYEBROW, color: COLORS.textDim, fontSize: 10, marginTop: 1 },
+  statLabel: { ...EYEBROW, color: COLORS.textDim, fontSize: 11, marginTop: 1 },
   metricDivider: { width: 1, height: 27, backgroundColor: COLORS.border },
 });
 
@@ -2041,25 +2041,25 @@ const S = StyleSheet.create({
   // Shared screen identity/header for both preparation and active training.
   screenBar: { minHeight: 68, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: COLORS.border, backgroundColor: COLORS.background },
   screenBarBrand: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minWidth: 0 },
-  screenEyebrow: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 10, letterSpacing: 1.3 },
+  screenEyebrow: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 11, letterSpacing: 1.3 },
   screenBarTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 19, lineHeight: 24 },
   // Pre-session: a clear plan preview and two distinct start paths.
   preSessionScroll: { flex: 1 },
   preSession: { flexGrow: 1, alignItems: 'stretch', paddingHorizontal: SPACING.xl, paddingTop: SPACING.xl, paddingBottom: 48 },
   trainIntro: { marginBottom: SPACING.xl },
-  trainEyebrow: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 10, marginBottom: SPACING.sm },
+  trainEyebrow: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 11, marginBottom: SPACING.sm },
   gymTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 34, lineHeight: 40, letterSpacing: -0.9, textAlign: 'left' },
   gymDesc: { ...BODY, color: COLORS.textSecondary, fontSize: 13, textAlign: 'left', lineHeight: 20, marginTop: SPACING.sm, maxWidth: 360 },
   recommendationCard: { backgroundColor: COLORS.card, borderRadius: RADIUS.card, borderWidth: 1, borderColor: COLORS.border, padding: SPACING.lg, marginBottom: SPACING.xl },
   recommendationTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.md },
-  recommendationLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 10 },
+  recommendationLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 11 },
   recommendationTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 21, lineHeight: 27 },
   recommendationNote: { ...BODY, color: COLORS.textSecondary, fontSize: 12, lineHeight: 18, marginTop: SPACING.xs },
   trainActions: { gap: SPACING.sm },
-  actionSectionLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 10, marginBottom: SPACING.xs },
+  actionSectionLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 11, marginBottom: SPACING.xs },
   actionCopy: { flex: 1, alignItems: 'flex-start', minWidth: 0, gap: 3 },
-  actionHelper: { color: alpha(COLORS.background, 0.72), fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
-  coachHelper: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
+  actionHelper: { color: alpha(COLORS.background, 0.72), fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
+  coachHelper: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
   startBtn: { backgroundColor: COLORS.cardElevated, borderRadius: RADIUS.button, overflow: 'hidden', paddingVertical: SPACING.lg, paddingHorizontal: SPACING.lg, width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, marginBottom: SPACING.xs },
   startBtnText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 15, letterSpacing: 0.1 },
   coachBtn: { backgroundColor: COLORS.cardElevated, borderRadius: RADIUS.button, paddingVertical: SPACING.lg, paddingHorizontal: SPACING.lg, width: '100%', alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderLight, flexDirection: 'row', justifyContent: 'flex-start', gap: SPACING.md },
@@ -2076,7 +2076,7 @@ const S = StyleSheet.create({
   exTabDone:    { opacity: 0.45 },
   exTabText:    { ...BODY, color: COLORS.textMuted, fontSize: 11, fontFamily: FONTS.semibold },
   exTabTextActive:{ color: COLORS.primaryGreen },
-  exTabSets: { ...BODY, color: COLORS.textMuted, fontSize: 10, marginTop: 2 },
+  exTabSets: { ...BODY, color: COLORS.textMuted, fontSize: 11, marginTop: 2 },
   exTabSetsActive:{ color: alpha(COLORS.primaryGreen, 0.7) },
   exTabSetsDone:{ color: COLORS.borderLight },
 
@@ -2087,7 +2087,7 @@ const S = StyleSheet.create({
                     marginTop: SPACING.sm, padding: SPACING.lg, borderWidth: 1, borderColor: COLORS.cardBorder },
   exCardHeader:   { flexDirection: 'row', justifyContent: 'space-between',
                     alignItems: 'flex-start', marginBottom: SPACING.sm },
-  setCount: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 10, marginBottom: 2 },
+  setCount: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 11, marginBottom: 2 },
   exerciseName:   { color: COLORS.text, fontFamily: FONTS.extrabold, fontSize: 20 },
   exerciseTarget: { ...BODY, color: COLORS.textSecondary, fontSize: 13, marginTop: 2 },
   nextExInline:   { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs,
@@ -2116,7 +2116,7 @@ const S = StyleSheet.create({
   inputHint: { color: COLORS.textMuted, fontSize: 11, marginTop: -SPACING.xs, marginBottom: SPACING.sm },
 
   rpeRow:    { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.md },
-  rpeLabel: { ...EYEBROW, color: COLORS.textSecondary, fontSize: 10, width: 30 },
+  rpeLabel: { ...EYEBROW, color: COLORS.textSecondary, fontSize: 11, width: 30 },
   rpeChips:  { flexDirection: 'row', gap: SPACING.xs },
   rpeChip:   { paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, borderRadius: RADIUS.badge,
                backgroundColor: COLORS.inputBg, borderWidth: 1, borderColor: COLORS.borderLight },
@@ -2133,7 +2133,7 @@ const S = StyleSheet.create({
   // Logs
   logsScroll:       { flex: 1, paddingHorizontal: SPACING.md },
   logsReveal: { flex: 1 },
-  logsLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 10,
+  logsLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 11,
                       marginBottom: SPACING.sm, marginTop: SPACING.xs },
   noLogs: { ...BODY, color: COLORS.textDim, fontSize: 13, textAlign: 'center', paddingTop: SPACING.md },
   exerciseGroup:    { marginBottom: SPACING.sm, backgroundColor: COLORS.cardElevated, borderRadius: RADIUS.card,
@@ -2155,22 +2155,22 @@ const S = StyleSheet.create({
   // than driving it.
   sessionGuidanceCard: { marginHorizontal: SPACING.md, marginVertical: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.card, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, gap: SPACING.sm },
   sessionGuidanceHeader: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  sessionGuidanceTitle: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 9, letterSpacing: 1 },
+  sessionGuidanceTitle: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 11, letterSpacing: 1 },
   sessionGuidanceBlock: { gap: 3 },
-  sessionGuidanceLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 8, letterSpacing: 0.9 },
+  sessionGuidanceLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 11, letterSpacing: 0.9 },
   sessionGuidanceText: { ...BODY, color: COLORS.textSecondary, fontSize: 11, lineHeight: 16 },
   planUnavailableBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm, marginHorizontal: SPACING.lg, marginTop: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.button, backgroundColor: alpha(COLORS.recoveryMed, 0.09), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.24) },
-  planUnavailableText: { ...BODY, flex: 1, color: COLORS.recoveryMed, fontSize: 10, lineHeight: 15 },
+  planUnavailableText: { ...BODY, flex: 1, color: COLORS.recoveryMed, fontSize: 11, lineHeight: 15 },
   pendingSyncBanner: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginHorizontal: SPACING.lg, marginTop: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.button, backgroundColor: alpha(COLORS.recoveryMed, 0.09), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.28) },
   pendingSyncText: { ...BODY, color: COLORS.textSecondary, fontSize: 11, flex: 1 },
-  pendingSyncAction: { color: COLORS.recoveryMed, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8 },
+  pendingSyncAction: { color: COLORS.recoveryMed, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.8 },
   sessionActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm },
   pauseBtn: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: RADIUS.button, borderWidth: 1, borderColor: COLORS.borderLight, backgroundColor: COLORS.card },
-  pauseBtnText: { color: COLORS.text, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.5 },
+  pauseBtnText: { color: COLORS.text, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.5 },
   abandonBtn: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: RADIUS.button, borderWidth: 1, borderColor: alpha(COLORS.recoveryLow, 0.35), backgroundColor: COLORS.card },
-  abandonBtnText: { color: COLORS.recoveryLow, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.4 },
+  abandonBtnText: { color: COLORS.recoveryLow, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.4 },
   pausedBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: SPACING.lg, marginTop: SPACING.sm, padding: SPACING.sm, borderRadius: RADIUS.button, backgroundColor: alpha(COLORS.recoveryMed, 0.1), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.25) },
-  pausedBannerText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10, flex: 1 },
+  pausedBannerText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11, flex: 1 },
   finishBtn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
                    gap: SPACING.sm, margin: SPACING.md, backgroundColor: alpha(COLORS.primaryGreen, 0.08), borderRadius: RADIUS.button,
                    paddingVertical: SPACING.lg, borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.25) },

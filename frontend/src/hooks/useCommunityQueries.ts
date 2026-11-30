@@ -64,3 +64,91 @@ export function useLeaveCommunityItem() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: qk.community.feed() }),
   });
 }
+
+
+export interface CommunityGroup {
+  id: string;
+  name: string;
+  role: 'owner' | 'member';
+  display_name: string;
+  show_on_leaderboard: boolean;
+  member_count: number;
+}
+
+export interface CommunityLeaderboard {
+  group: { id: string; name: string };
+  period: 'week' | 'month';
+  start_date: string;
+  end_date: string;
+  member_count: number;
+  opted_in_count: number;
+  my_leaderboard_opt_in: boolean;
+  leaderboard: Array<{ display_name: string; sessions_completed: number; active_days: number; rank: number }>;
+  privacy: string;
+}
+
+export function useCommunityGroups() {
+  return useQuery<{ groups: CommunityGroup[] }>({
+    queryKey: qk.community.groups(),
+    queryFn: async () => (await communityApi.getGroups()).data,
+    staleTime: STALE.short,
+  });
+}
+
+export function useCommunityLeaderboard(groupId: string | null, period: 'week' | 'month') {
+  return useQuery<CommunityLeaderboard>({
+    queryKey: groupId ? qk.community.leaderboard(groupId, period) : [...qk.community.all, 'leaderboard', 'none', period],
+    queryFn: async () => {
+      if (!groupId) throw new Error('Choose a training group first.');
+      const timezoneName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      return (await communityApi.getLeaderboard(groupId, period, timezoneName)).data;
+    },
+    enabled: Boolean(groupId),
+    staleTime: STALE.short,
+  });
+}
+
+export function useCreateCommunityGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; displayName: string }) => communityApi.createGroup(input.name, input.displayName),
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey: qk.community.groups() }),
+  });
+}
+
+export function useJoinCommunityGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { inviteCode: string; displayName: string }) => communityApi.joinGroup(input.inviteCode, input.displayName),
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey: qk.community.groups() }),
+  });
+}
+
+export function useUpdateCommunityGroupVisibility() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { groupId: string; showOnLeaderboard: boolean; displayName?: string }) =>
+      communityApi.updateGroupVisibility(input.groupId, {
+        show_on_leaderboard: input.showOnLeaderboard,
+        ...(input.displayName ? { display_name: input.displayName } : {}),
+      }),
+    onSuccess: async (_data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: qk.community.groups() });
+      await queryClient.invalidateQueries({ queryKey: [...qk.community.all, 'leaderboard', variables.groupId] });
+    },
+  });
+}
+
+export function useRotateCommunityInviteCode() {
+  return useMutation({
+    mutationFn: (groupId: string) => communityApi.rotateInviteCode(groupId),
+  });
+}
+
+export function useLeaveCommunityGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (groupId: string) => communityApi.leaveGroup(groupId),
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey: qk.community.groups() }),
+  });
+}

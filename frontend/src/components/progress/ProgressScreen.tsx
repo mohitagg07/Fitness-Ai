@@ -94,13 +94,13 @@ function ProteinAdherenceBar({ history }: { history: any[] }) {
 const P = StyleSheet.create({
   container: { backgroundColor: COLORS.cardElevated, borderRadius: 23, padding: 18, borderWidth: 1, borderColor: COLORS.borderLight, marginBottom: 16 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  label: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },
+  label: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 1.5 },
   pct: { fontFamily: FONTS.bold,  fontSize: 13, fontWeight: '700' },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 60 },
   barCol: { flex: 1, alignItems: 'center', gap: 4 },
   barTrack: { flex: 1, width: '100%', backgroundColor: COLORS.border, borderRadius: 4, justifyContent: 'flex-end', overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border },
   barFill: { width: '100%', borderRadius: 4 },
-  dayLabel: { fontFamily: FONTS.semibold,  color: COLORS.textMuted, fontSize: 10, fontWeight: '600' },
+  dayLabel: { fontFamily: FONTS.semibold,  color: COLORS.textMuted, fontSize: 11, fontWeight: '600' },
   empty: { paddingVertical: 16, alignItems: 'center' },
   emptyText: { fontFamily: FONTS.regular,  color: COLORS.textMuted, fontSize: 13 },
 });
@@ -135,8 +135,8 @@ function MacroRing({ pct, color, label, value }: { pct: number | null; color: st
         </Svg>
       </View>
       <Text style={{ color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 12, fontWeight: '700' }}>{value}</Text>
-      <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1 }}>{label}</Text>
-      {!hasTarget && <Text style={{ color: COLORS.textDim, fontFamily: FONTS.semibold, fontSize: 8, letterSpacing: 0.45 }}>TARGET NOT SET</Text>}
+      <Text style={{ color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>{label}</Text>
+      {!hasTarget && <Text style={{ color: COLORS.textDim, fontFamily: FONTS.semibold, fontSize: 10, letterSpacing: 0.45 }}>TARGET NOT SET</Text>}
     </View>
   );
 }
@@ -881,11 +881,11 @@ const styles = StyleSheet.create({
   },
   progressNavRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 4 },
   overviewBack: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 9, borderRadius: 12, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
-  overviewBackText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10 },
+  overviewBackText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 11 },
   hubScroll: { flex: 1, minHeight: 0 },
   hubContent: { paddingHorizontal: 18, paddingTop: 17, paddingBottom: 36, gap: 12 },
   hubIntro: { gap: 5, marginBottom: 7 },
-  hubEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.25 },
+  hubEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.25 },
   hubHeading: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 25, lineHeight: 31, letterSpacing: -0.6 },
   hubSubheading: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18, maxWidth: 360 },
   hubGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 1 },
@@ -896,10 +896,10 @@ const styles = StyleSheet.create({
   hubArrow: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(4,8,10,0.42)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' },
   hubCopy: { minWidth: 0, gap: 4 },
   hubTitle: { color: '#FFFFFF', fontFamily: FONTS.numericSemibold, fontSize: 15, lineHeight: 19 },
-  hubDescription: { color: 'rgba(255,255,255,0.84)', fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
+  hubDescription: { color: 'rgba(255,255,255,0.84)', fontFamily: FONTS.regular, fontSize: 11, lineHeight: 14 },
   header: { paddingHorizontal: 20, paddingBottom: 19, borderBottomWidth: 1, borderBottomColor: COLORS.border, gap: 7 },
   headerTopRow: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: 7 },
-  headerEyebrow: { fontFamily: FONTS.bold,  color: COLORS.primaryGreen, fontSize: 10, fontWeight: '800', letterSpacing: 1.75 },
+  headerEyebrow: { fontFamily: FONTS.bold,  color: COLORS.primaryGreen, fontSize: 11, fontWeight: '800', letterSpacing: 1.75 },
   headerDescription: { fontFamily: FONTS.regular,  color: COLORS.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 2 },
   headerSub: { fontFamily: FONTS.semibold,  color: COLORS.text, fontSize: 27, lineHeight: 32, fontWeight: '600', letterSpacing: -0.7 },
   tabBarScroll: { borderBottomWidth: 0, flexGrow: 0, backgroundColor: 'transparent' },
@@ -916,11 +916,11 @@ const styles = StyleSheet.create({
   sectionIntroTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 13 },
   sectionIntroText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 16 },
   errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 10, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.cardElevated },
-  errorBannerText: { fontFamily: FONTS.regular,  color: COLORS.textSecondary, flex: 1, fontSize: 10, lineHeight: 15 },
+  errorBannerText: { fontFamily: FONTS.regular,  color: COLORS.textSecondary, flex: 1, fontSize: 11, lineHeight: 15 },
   errorRetry: { fontFamily: FONTS.bold,  color: COLORS.primaryGreen, fontSize: 11, fontWeight: '700' },
   scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40 },
   logCard: { backgroundColor: 'transparent', borderRadius: 0, paddingHorizontal: 0, paddingVertical: 13, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, marginBottom: 17 },
-  sectionLabel: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 1.5, marginBottom: 10 },
+  sectionLabel: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 1.5, marginBottom: 10 },
   helperText: { fontFamily: FONTS.regular,  color: COLORS.textMuted, fontSize: 11, lineHeight: 16, marginBottom: 10 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   numInput: { fontFamily: FONTS.numericSemibold,  flex: 1, backgroundColor: COLORS.inputBg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, color: COLORS.text, fontSize: 20, fontWeight: '700', borderWidth: 1, borderColor: COLORS.border },
@@ -941,16 +941,16 @@ const styles = StyleSheet.create({
   mealRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: COLORS.border },
   mealCopy: { flex: 1, minWidth: 0, gap: 3 },
   mealName: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 13 },
-  mealMeta: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10 },
+  mealMeta: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11 },
   mealCalories: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 12 },
   statsGrid: { flexDirection: 'row', gap: 0, marginBottom: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border },
   statCard: { flex: 1, minWidth: 0, backgroundColor: 'transparent', borderRadius: 0, paddingHorizontal: 5, paddingVertical: 14, alignItems: 'center', borderWidth: 0 },
   statVal: { fontFamily: FONTS.numericSemibold,  color: COLORS.primaryGreen, fontSize: 18, fontWeight: '800' },
-  statLabel: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 1, marginTop: 2 },
+  statLabel: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 1, marginTop: 2 },
   chartCard: { backgroundColor: 'transparent', borderRadius: 0, paddingHorizontal: 0, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border, marginBottom: 17 },
   nutritionCover: { minHeight: 190, borderRadius: 18, overflow: 'hidden', position: 'relative', marginBottom: 17, backgroundColor: COLORS.cardElevated },
   nutritionCoverContent: { flex: 1, minHeight: 190, padding: 16, justifyContent: 'flex-end', alignItems: 'flex-start' },
-  nutritionCoverEyebrow: { color: 'rgba(255,255,255,0.88)', fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.2, marginBottom: 6 },
+  nutritionCoverEyebrow: { color: 'rgba(255,255,255,0.88)', fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.2, marginBottom: 6 },
   nutritionCoverTitle: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 29, lineHeight: 34 },
   nutritionCoverUnit: { color: 'rgba(255,255,255,0.92)', fontFamily: FONTS.semibold, fontSize: 15 },
   nutritionCoverDescription: { color: 'rgba(255,255,255,0.86)', fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15, marginTop: 3, marginBottom: 12 },
@@ -959,7 +959,7 @@ const styles = StyleSheet.create({
   streaksRow: { flexDirection: 'row', gap: 0, marginBottom: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border },
   streakCard: { flex: 1, backgroundColor: 'transparent', borderRadius: 0, paddingHorizontal: 8, paddingVertical: 12, alignItems: 'center', borderWidth: 0 },
   streakVal: { fontFamily: FONTS.numericSemibold,  color: COLORS.text, fontSize: 22, fontWeight: '800', marginTop: 4 },
-  streakLabel: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.5, marginTop: 2 },
+  streakLabel: { fontFamily: FONTS.bold,  color: COLORS.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.5, marginTop: 2 },
   recoveryRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   recoveryDate: { fontFamily: FONTS.regular,  color: COLORS.textMuted, fontSize: 11, width: 36 },
   recoveryTrack: { flex: 1, height: 4, backgroundColor: COLORS.inputBg, borderRadius: 2, overflow: 'hidden' },
