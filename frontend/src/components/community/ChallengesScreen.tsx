@@ -27,6 +27,19 @@ import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
 import CommunityGroupsCard from './CommunityGroupsCard';
 
+const EVENT_PHOTOS = {
+  strength: 'https://images.unsplash.com/photo-1661439193765-392d81462003?auto=format&fit=crop&w=700&q=82',
+  mobility: 'https://images.unsplash.com/photo-1770026136858-6f12670dd131?auto=format&fit=crop&w=700&q=82',
+  community: COMMUNITY_HERO_IMAGE,
+};
+
+function eventPhoto(item: CommunityEvent): string {
+  const context = `${item.title} ${item.description} ${item.format}`.toLowerCase();
+  if (/(mobility|stretch|yoga|recovery|flexibility)/.test(context)) return EVENT_PHOTOS.mobility;
+  if (/(strength|weights|lifting|gym|resistance)/.test(context)) return EVENT_PHOTOS.strength;
+  return EVENT_PHOTOS.community;
+}
+
 function formatDate(value: string | null | undefined): string {
   if (!value) return 'Starts when you join';
   const date = new Date(value + (value.length === 10 ? 'T12:00:00' : ''));
@@ -157,18 +170,29 @@ function EventCard({
 }) {
   return (
     <View style={styles.eventCard}>
-      <View style={styles.eventDateBlock}>
-        <Text style={styles.eventMonth}>{new Date(item.starts_on + 'T12:00:00').toLocaleDateString('en-IN', { month: 'short' }).toUpperCase()}</Text>
-        <Text style={styles.eventDay}>{new Date(item.starts_on + 'T12:00:00').getDate()}</Text>
-      </View>
+      <ImageBackground
+        source={{ uri: eventPhoto(item) }}
+        imageStyle={styles.eventPhotoImage}
+        style={styles.eventPhoto}
+        resizeMode="cover"
+      >
+        <LinearGradient
+          colors={['rgba(4,11,13,0.04)', 'rgba(4,11,13,0.72)']}
+          style={StyleSheet.absoluteFillObject}
+        />
+        <View style={styles.eventDateOverlay}>
+          <Text style={styles.eventMonth}>{new Date(item.starts_on + 'T12:00:00').toLocaleDateString('en-IN', { month: 'short' }).toUpperCase()}</Text>
+          <Text style={styles.eventDay}>{new Date(item.starts_on + 'T12:00:00').getDate()}</Text>
+        </View>
+      </ImageBackground>
       <View style={styles.eventCopy}>
         <View style={styles.eventTagRow}>
-          <Text style={styles.eventTag}>{item.format}</Text>
-          <Text style={styles.eventDuration}>{item.duration_minutes} MIN</Text>
+          <Text style={styles.eventTag} numberOfLines={1}>{item.format}</Text>
+          <Text style={styles.eventDuration} numberOfLines={1}>{item.duration_minutes} MIN</Text>
         </View>
-        <Text style={styles.eventTitle}>{item.title}</Text>
-        <Text style={styles.eventDescription}>{item.description}</Text>
-        <Text style={styles.eventTime}>{item.time_label} · {formatDate(item.starts_on)}</Text>
+        <Text style={styles.eventTitle} numberOfLines={2}>{item.title}</Text>
+        <Text style={styles.eventDescription} numberOfLines={2}>{item.description}</Text>
+        <Text style={styles.eventTime} numberOfLines={1}>{item.time_label} · {formatDate(item.starts_on)}</Text>
       </View>
       <PressableScale
         style={[styles.eventAction, item.rsvped && styles.eventActionJoined]}
@@ -407,18 +431,20 @@ const styles = StyleSheet.create({
   challengeActionText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11 },
   otherGrid: { gap: 2 },
   eventDisclaimer: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15, marginTop: -4, marginBottom: 10 },
-  eventCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 16, padding: 12, marginBottom: 9 },
-  eventDateBlock: { width: 48, height: 56, borderRadius: 12, backgroundColor: COLORS.backgroundTop, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' },
-  eventMonth: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1 },
-  eventDay: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 20, lineHeight: 22 },
-  eventCopy: { flex: 1, minWidth: 0, gap: 3 },
-  eventTagRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  eventTag: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.8 },
-  eventDuration: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.7 },
-  eventTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 16 },
-  eventDescription: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 13 },
-  eventTime: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11, marginTop: 2 },
-  eventAction: { width: 35, height: 35, borderRadius: 11, borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.35), backgroundColor: alpha(COLORS.primaryGreen, 0.07), alignItems: 'center', justifyContent: 'center' },
+  eventCard: { flexDirection: 'row', alignItems: 'stretch', gap: 11, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 18, padding: 10, marginBottom: 10, minHeight: 116 },
+  eventPhoto: { width: 82, minHeight: 96, borderRadius: 13, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: COLORS.backgroundTop },
+  eventPhotoImage: { borderRadius: 13 },
+  eventDateOverlay: { alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
+  eventMonth: { color: '#D6F4F7', fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1, includeFontPadding: false },
+  eventDay: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 25, lineHeight: 29, includeFontPadding: false },
+  eventCopy: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 4 },
+  eventTagRow: { flexDirection: 'row', alignItems: 'center', gap: 7, minWidth: 0 },
+  eventTag: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.55, flexShrink: 1 },
+  eventDuration: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10, letterSpacing: 0.35, flexShrink: 0 },
+  eventTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 13, lineHeight: 17, includeFontPadding: false },
+  eventDescription: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15, includeFontPadding: false },
+  eventTime: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 10, marginTop: 1, includeFontPadding: false },
+  eventAction: { width: 38, minHeight: 38, alignSelf: 'center', flexShrink: 0, borderRadius: 12, borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.42), backgroundColor: alpha(COLORS.primaryGreen, 0.09), alignItems: 'center', justifyContent: 'center' },
   eventActionJoined: { borderColor: alpha(COLORS.primaryGreen, 0.7), backgroundColor: alpha(COLORS.primaryGreen, 0.18) },
   errorCard: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: COLORS.card, borderRadius: 13, padding: 12, borderWidth: 1, borderColor: COLORS.border, marginBottom: 14 },
   errorText: { flex: 1, color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
