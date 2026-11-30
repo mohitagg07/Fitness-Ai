@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { Tabs, router } from 'expo-router';
 import Constants from 'expo-constants';
-import { Platform, View, Text, ActivityIndicator, StyleSheet, Animated, InteractionManager } from 'react-native';
+import { Platform, View, Text, ActivityIndicator, StyleSheet, Animated, InteractionManager, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -85,6 +85,11 @@ function TabBarIcon({
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  // Five equal tab slots become cramped on compact phones and when the user
+  // has increased system text size. Keep the destinations recognisable with
+  // shorter labels instead of allowing the native tab bar to clip them.
+  const compactTabLabels = windowWidth < 390 || fontScale > 1.15;
   const isAndroidExpoGo = Platform.OS === 'android' && Constants.appOwnership === 'expo';
   const [authChecked, setAuthChecked] = useState(false);
   const prefetchDashboard = usePrefetchDashboard();
@@ -277,26 +282,28 @@ export default function TabsLayout() {
           borderBottomWidth: 0,
           borderRadius: 0,
           paddingBottom: bottomInset,
-          paddingTop: 7,
-          height: 62 + bottomInset,
+          paddingTop: 8,
+          height: 70 + bottomInset,
+          minHeight: 70 + bottomInset,
         },
         tabBarActiveTintColor: COLORS.tabActive,
         tabBarInactiveTintColor: COLORS.tabInactive,
         tabBarShowLabel: true,
         tabBarLabelStyle: {
           fontFamily: FONTS.semibold,
-          fontSize: 10,
+          fontSize: 10.5,
           fontWeight: '600',
-          letterSpacing: -0.1,
+          letterSpacing: -0.15,
           marginTop: 2,
-          lineHeight: 13,
+          lineHeight: 14,
           textAlign: 'center',
           includeFontPadding: false,
+          flexShrink: 1,
         },
         tabBarItemStyle: {
           flex: 1,
           minWidth: 0,
-          paddingHorizontal: 0,
+          paddingHorizontal: 1,
           justifyContent: 'center',
         },
         tabBarIconStyle: { marginTop: 0, marginBottom: 0 },
@@ -315,7 +322,24 @@ export default function TabsLayout() {
           options={{
             title: tab.title,
             // Keep the five primary destinations clearly named.
-            tabBarLabel: tab.name === 'coach' ? 'Coach' : tab.title,
+            tabBarLabel: compactTabLabels
+              ? ({ color }) => (
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.84}
+                  style={[styles.tabLabel, { color }]}
+                >
+                  {tab.name === 'nutrition'
+                    ? 'Fuel'
+                    : tab.name === 'progress'
+                      ? 'Stats'
+                      : tab.name === 'coach'
+                        ? 'Coach'
+                        : tab.title}
+                </Text>
+              )
+              : tab.name === 'coach' ? 'Coach' : tab.title,
             tabBarAccessibilityLabel: tab.title,
             tabBarIcon: ({ color, focused }) => (
               <TabBarIcon tab={tab} color={color} focused={focused} />
@@ -338,6 +362,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabContent: { width: '100%', alignItems: 'center', justifyContent: 'center' },
+  tabLabel: {
+    width: '100%',
+    flexShrink: 1,
+    paddingHorizontal: 1,
+    color: COLORS.tabInactive,
+    fontFamily: FONTS.semibold,
+    fontSize: 10.5,
+    fontWeight: '600',
+    letterSpacing: -0.15,
+    lineHeight: 14,
+    textAlign: 'center',
+    includeFontPadding: false,
+  },
   icon: {
     width: 34,
     height: 25,
