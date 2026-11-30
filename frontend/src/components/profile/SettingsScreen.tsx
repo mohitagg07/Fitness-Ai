@@ -210,7 +210,7 @@ export default function SettingsScreen() {
           />
           <SettingsRow
             icon="key-outline"
-            title="Password & sign-in"
+            title="Reset password"
             description="Request a secure password reset link"
             onPress={() => router.push('/reset-password')}
           />
