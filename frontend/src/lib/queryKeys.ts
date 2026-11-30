@@ -77,6 +77,10 @@ export const qk = {
     all: ['rewards'] as const,
     summary: () => [...qk.rewards.all, 'summary'] as const,
   },
+  community: {
+    all: ['community'] as const,
+    feed: () => [...qk.community.all, 'feed'] as const,
+  },
   decisions: {
     all: ['decisions'] as const,
     list: (limit: number) => [...qk.decisions.all, limit] as const,
@@ -89,6 +93,7 @@ export const qk = {
   coach: {
     all: ['coach'] as const,
     memory: () => [...qk.coach.all, 'memory'] as const,
+    memorySettings: () => [...qk.coach.all, 'memory-settings'] as const,
     history: (limit: number) => [...qk.coach.all, 'history', limit] as const,
   },
   bodyWeight: {

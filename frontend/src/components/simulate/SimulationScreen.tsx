@@ -1,25 +1,32 @@
-// VYRN — What If? Simulation Engine
-// Priority 5: Users pick a scenario + time horizon and see projected metrics
-// with confidence scores, timelines, and VYRN's recommendation.
-// Uses a custom slider (no external dependency).
-
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, TouchableOpacity,
   ActivityIndicator,
+  ImageBackground,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS } from '../../theme/colors';
-import { FONTS } from '../../theme/typography';
-import { simulationApi, describeApiError } from '../../utils/api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+import { simulationApi, describeApiError } from '../../utils/api';
+import { COLORS, alpha } from '../../theme/colors';
+import { FONTS } from '../../theme/typography';
+import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
+import ExerciseMuscleScene from '../coach/ExerciseMuscleScene';
+import PressableScale from '../ui/PressableScale';
+import Reveal from '../shared/Reveal';
+
 type ScenarioId = 'protein' | 'missWorkouts' | 'sleep' | 'calSurplus';
+type MovementId = 'squat' | 'bench' | 'deadlift' | 'pushup';
 
 interface Scenario {
   id: ScenarioId;
   icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
+  detail: string;
 }
 
 interface SimMetric {
@@ -39,60 +46,67 @@ interface SimResult {
   n_points?: number;
 }
 
-// ── Data ──────────────────────────────────────────────────────────────────────
 const SCENARIOS: Scenario[] = [
-  { id: 'protein',      icon: 'restaurant-outline', label: 'Protein +30 g/day' },
-  { id: 'missWorkouts', icon: 'play-skip-forward-outline', label: 'Miss 2 workouts/wk' },
-  { id: 'sleep',        icon: 'moon-outline',       label: 'Sleep +1 hr/night' },
-  { id: 'calSurplus',   icon: 'flame-outline',      label: 'Calorie surplus +300' },
+  { id: 'protein', icon: 'nutrition-outline', label: 'Protein +30 g/day', detail: 'Raise daily protein intake' },
+  { id: 'missWorkouts', icon: 'calendar-outline', label: 'Miss 2 workouts/week', detail: 'Explore a lower training frequency' },
+  { id: 'sleep', icon: 'moon-outline', label: 'Sleep +1 hour/night', detail: 'Explore a longer sleep window' },
+  { id: 'calSurplus', icon: 'flame-outline', label: 'Energy intake +300 kcal', detail: 'Explore a modest daily surplus' },
 ];
 
-// ── Custom Slider ─────────────────────────────────────────────────────────────
-function WeeksSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const MIN = 1, MAX = 12;
-  const STEPS = Array.from({ length: MAX - MIN + 1 }, (_, i) => i + MIN);
+const MOVEMENTS: Array<{
+  id: MovementId;
+  label: string;
+  muscles: string[];
+}> = [
+  { id: 'squat', label: 'Squat', muscles: ['quads', 'glutes', 'hamstrings', 'core'] },
+  { id: 'bench', label: 'Bench press', muscles: ['chest', 'shoulders', 'triceps'] },
+  { id: 'deadlift', label: 'Deadlift', muscles: ['back', 'lats', 'glutes', 'hamstrings', 'core'] },
+  { id: 'pushup', label: 'Push-up', muscles: ['chest', 'shoulders', 'triceps', 'core'] },
+];
 
+function WeeksSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
-    <View style={sl.row}>
-      {STEPS.map((step) => (
-        <TouchableOpacity
+    <View style={styles.slider}>
+      {Array.from({ length: 12 }, (_, index) => index + 1).map((step) => (
+        <PressableScale
           key={step}
-          style={[
-            sl.pip,
-            {
-              backgroundColor: step <= value ? COLORS.recoveryHigh : '#1F1F1F',
-              transform: [{ scale: step === value ? 1.3 : 1 }],
-            },
-          ]}
+          style={[styles.sliderStep, { backgroundColor: step <= value ? COLORS.primaryGreen : COLORS.border }, step === value && styles.sliderStepActive]}
           onPress={() => onChange(step)}
+          accessibilityRole="button"
+          accessibilityLabel={String(step) + (step === 1 ? ' week' : ' weeks')}
         />
       ))}
     </View>
   );
 }
 
-const sl = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingVertical: 8,
-  },
-  pip: {
-    flex: 1,
-    height: 6,
-    borderRadius: 3,
-  },
-});
+function ResultMetric({ metric }: { metric: SimMetric }) {
+  const color = metric.positive === true
+    ? COLORS.recoveryHigh
+    : metric.positive === false
+      ? COLORS.recoveryLow
+      : COLORS.text;
+  return (
+    <View style={styles.metricCell}>
+      <Text style={styles.metricLabel}>{metric.label}</Text>
+      <Text style={[styles.metricValue, { color }]}>{metric.value}</Text>
+    </View>
+  );
+}
 
-// ── Main Screen ───────────────────────────────────────────────────────────────
 export default function SimulationScreen() {
+  const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<ScenarioId>('protein');
-  const [weeks,    setWeeks]    = useState(4);
-  const [result,   setResult]   = useState<SimResult | null>(null);
-  const [loading,  setLoading]  = useState(false);
-
+  const [movement, setMovement] = useState<MovementId>('squat');
+  const [weeks, setWeeks] = useState(4);
+  const [result, setResult] = useState<SimResult | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const selectedMovement = useMemo(
+    () => MOVEMENTS.find((item) => item.id === movement) || MOVEMENTS[0],
+    [movement],
+  );
 
   const simulate = async () => {
     setLoading(true);
@@ -109,254 +123,235 @@ export default function SimulationScreen() {
   };
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>What If Engine</Text>
-      <Text style={styles.subtitle}>Simulate changes before committing</Text>
-
-      {/* Scenario grid */}
-      <Text style={styles.sectionLabel}>What if I change…</Text>
-      <View style={styles.grid}>
-        {SCENARIOS.map((s) => (
-          <TouchableOpacity
-            key={s.id}
-            style={[styles.scenarioBtn, selected === s.id && styles.scenarioBtnActive]}
-            onPress={() => setSelected(s.id)}
-          >
-            <Ionicons
-              name={s.icon}
-              size={22}
-              color={selected === s.id ? COLORS.recoveryHigh : '#888'}
-              style={styles.scenarioIcon}
-            />
-            <Text style={[styles.scenarioLabel, selected === s.id && { color: COLORS.recoveryHigh }]}>
-              {s.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Time horizon */}
-      <View style={styles.sliderCard}>
-        <View style={styles.sliderHeader}>
-          <Text style={styles.sectionLabel}>Time horizon</Text>
-          <Text style={styles.weeksValue}>{weeks} {weeks === 1 ? 'week' : 'weeks'}</Text>
-        </View>
-        <WeeksSlider value={weeks} onChange={setWeeks} />
-        <View style={styles.sliderLabels}>
-          <Text style={styles.sliderEdge}>1 week</Text>
-          <Text style={styles.sliderEdge}>12 weeks</Text>
-        </View>
-      </View>
-
-      {/* Run button */}
-      <TouchableOpacity
-        style={[styles.runBtn, loading && { opacity: 0.5 }]}
-        onPress={simulate}
-        disabled={loading}
+    <View style={styles.root}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 16) + 35 }]}
       >
-        <Ionicons name="flash" size={16} color="#0A0A0A" style={{ marginRight: 6 }} />
-        <Text style={styles.runBtnText}>Run Simulation</Text>
-      </TouchableOpacity>
-
-      {/* Loading */}
-      {loading && (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator color={COLORS.strainGlow} size="small" />
-          <Text style={styles.loadingText}>COMPUTING…</Text>
-          <View style={styles.skeletonRow}>
-            {['Biomechanics', 'Recovery', 'Volume', 'Adaptation'].map((s) => (
-              <View key={s} style={styles.skeleton}>
-                <Text style={styles.skeletonText}>{s}</Text>
-              </View>
-            ))}
+        <View style={styles.topline}>
+          <View>
+            <Text style={styles.eyebrow}>VYRN PERFORMANCE LAB</Text>
+            <Text style={styles.title}>Training simulation</Text>
+            <Text style={styles.subtitle}>Explore scenarios using your recorded training and profile context.</Text>
+          </View>
+          <View style={styles.topIcon}>
+            <Ionicons name="flask-outline" size={19} color={COLORS.primaryGreen} />
           </View>
         </View>
-      )}
 
-      {error && !loading && (
-        <View style={styles.errorCard} accessibilityRole="alert">
-          <Ionicons name="alert-circle-outline" size={20} color={COLORS.recoveryLow} />
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      )}
+        <Reveal>
+          <ImageBackground source={HOME_HERO_IMAGE} imageStyle={styles.heroImage} style={styles.hero}>
+            <LinearGradient
+              colors={['rgba(4,11,13,0.05)', 'rgba(4,11,13,0.58)', 'rgba(4,11,13,0.97)']}
+              locations={[0, 0.43, 1]}
+              style={StyleSheet.absoluteFillObject}
+            />
+            <View style={styles.heroCopy}>
+              <Text style={styles.heroEyebrow}>MODEL YOUR NEXT MOVE</Text>
+              <Text style={styles.heroTitle}>Test the scenario before you change the plan.</Text>
+              <Text style={styles.heroBody}>These are directional estimates built from available records — not guarantees or medical predictions.</Text>
+            </View>
+          </ImageBackground>
+        </Reveal>
 
-      {/* Result */}
-      {result && !loading && (
-        <View style={styles.resultCard}>
-          <View style={styles.resultHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.resultEyebrow}>SIMULATION RESULT</Text>
-              <Text style={styles.resultHeadline}>{result.headline}</Text>
-            </View>
-            <View style={styles.confBlock}>
-              <Text style={styles.confEyebrow}>ESTIMATE CONFIDENCE</Text>
-              <Text style={styles.confValue}>{result.confidence}%</Text>
-            </View>
+        <View style={styles.sectionHeading}>
+          <View>
+            <Text style={styles.sectionEyebrow}>3D MOVEMENT REFERENCE</Text>
+            <Text style={styles.sectionTitle}>{selectedMovement.label}</Text>
           </View>
+          <View style={styles.modelBadge}>
+            <Ionicons name="cube-outline" size={12} color={COLORS.primaryGreen} />
+            <Text style={styles.modelBadgeText}>INTERACTIVE MODEL</Text>
+          </View>
+        </View>
+        <View style={styles.modelCard}>
+          <View style={styles.modelGlow} />
+          <ExerciseMuscleScene muscles={selectedMovement.muscles} size={220} />
+          <Text style={styles.modelHint}>Rotate the muscle model · choose a movement below</Text>
+        </View>
+        <View style={styles.movementRow}>
+          {MOVEMENTS.map((item) => (
+            <PressableScale
+              key={item.id}
+              style={[styles.movementChip, movement === item.id && styles.movementChipActive]}
+              onPress={() => setMovement(item.id)}
+            >
+              <Text style={[styles.movementChipText, movement === item.id && styles.movementChipTextActive]}>{item.label}</Text>
+            </PressableScale>
+          ))}
+        </View>
 
-          {result.data_note && (
-            <View style={[
-              styles.dataNote,
-              { borderColor: result.has_data ? COLORS.cardBorder : COLORS.recoveryMed },
-            ]}>
-              <Ionicons
-                name={result.has_data ? 'analytics-outline' : 'information-circle-outline'}
-                size={16}
-                color={result.has_data ? COLORS.strain : COLORS.recoveryMed}
-              />
-              <Text style={styles.dataNoteText}>{result.data_note}</Text>
+        <View style={styles.sectionHeading}>
+          <View>
+            <Text style={styles.sectionEyebrow}>WHAT-IF ENGINE</Text>
+            <Text style={styles.sectionTitle}>Choose a scenario</Text>
+          </View>
+          <Text style={styles.sectionMeta}>1–12 WEEKS</Text>
+        </View>
+        <View style={styles.scenarioGrid}>
+          {SCENARIOS.map((scenario) => {
+            const active = selected === scenario.id;
+            return (
+              <PressableScale
+                key={scenario.id}
+                style={[styles.scenarioCard, active && styles.scenarioCardActive]}
+                onPress={() => setSelected(scenario.id)}
+              >
+                <View style={[styles.scenarioIcon, active && styles.scenarioIconActive]}>
+                  <Ionicons name={scenario.icon} size={17} color={active ? COLORS.primaryGreen : COLORS.textMuted} />
+                </View>
+                <Text style={[styles.scenarioTitle, active && styles.scenarioTitleActive]}>{scenario.label}</Text>
+                <Text style={styles.scenarioDetail}>{scenario.detail}</Text>
+              </PressableScale>
+            );
+          })}
+        </View>
+
+        <View style={styles.horizonCard}>
+          <View style={styles.horizonHeader}>
+            <View>
+              <Text style={styles.sectionEyebrow}>TIME HORIZON</Text>
+              <Text style={styles.horizonTitle}>Project across {weeks} {weeks === 1 ? 'week' : 'weeks'}</Text>
             </View>
+            <Text style={styles.horizonValue}>{weeks}W</Text>
+          </View>
+          <WeeksSlider value={weeks} onChange={setWeeks} />
+          <View style={styles.horizonEdges}>
+            <Text style={styles.horizonEdge}>1 WEEK</Text>
+            <Text style={styles.horizonEdge}>12 WEEKS</Text>
+          </View>
+        </View>
+
+        <PressableScale style={[styles.runButton, loading && styles.runButtonDisabled]} disabled={loading} onPress={() => void simulate()}>
+          {loading ? <ActivityIndicator size="small" color={COLORS.background} /> : (
+            <>
+              <Ionicons name="flash" size={16} color={COLORS.background} />
+              <Text style={styles.runButtonText}>RUN SCENARIO</Text>
+              <Ionicons name="arrow-forward" size={16} color={COLORS.background} />
+            </>
           )}
+        </PressableScale>
 
-          <View style={styles.metricsGrid}>
-            {result.metrics.map((m, i) => (
-              <View key={i} style={styles.metricCell}>
-                <Text style={styles.metricLabel}>{m.label}</Text>
-                <Text
-                  style={[
-                    styles.metricValue,
-                    {
-                      color:
-                        m.positive === true  ? COLORS.recoveryHigh :
-                        m.positive === false ? COLORS.recoveryLow  : COLORS.text,
-                    },
-                  ]}
-                >
-                  {m.value}
-                </Text>
+        {loading ? (
+          <View style={styles.loadingCard}>
+            <ActivityIndicator color={COLORS.primaryGreen} />
+            <Text style={styles.loadingText}>Evaluating your recorded history…</Text>
+          </View>
+        ) : null}
+
+        {error && !loading ? (
+          <View style={styles.errorCard}>
+            <Ionicons name="alert-circle-outline" size={18} color={COLORS.recoveryLow} />
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
+
+        {result && !loading ? (
+          <Reveal>
+            <View style={styles.resultCard}>
+              <View style={styles.resultTopline}>
+                <Text style={styles.resultEyebrow}>SIMULATION RESULT</Text>
+                <View style={styles.confidencePill}>
+                  <Text style={styles.confidenceLabel}>CONFIDENCE</Text>
+                  <Text style={styles.confidenceValue}>{result.confidence}%</Text>
+                </View>
               </View>
-            ))}
-          </View>
-
-          <View style={styles.timelineBox}>
-            <Text style={[styles.boxLabel, { color: COLORS.strain }]}>TIMELINE</Text>
-            <Text style={styles.boxText}>{result.timeline}</Text>
-          </View>
-
-          <View style={styles.recBox}>
-            <Text style={[styles.boxLabel, { color: COLORS.recoveryHigh }]}>RECOMMENDATION</Text>
-            <Text style={styles.boxText}>{result.recommendation}</Text>
-          </View>
-          <Text style={styles.disclaimer}>
-            Directional estimate, not a guarantee or a medical prediction.
-            Confidence reflects the model's data coverage, not a statistical probability.
-          </Text>
-        </View>
-      )}
-    </ScrollView>
+              <Text style={styles.resultTitle}>{result.headline}</Text>
+              {result.data_note ? (
+                <View style={styles.dataNote}>
+                  <Ionicons name={result.has_data ? 'analytics-outline' : 'information-circle-outline'} size={15} color={result.has_data ? COLORS.primaryBlue : COLORS.recoveryMed} />
+                  <Text style={styles.dataNoteText}>{result.data_note}</Text>
+                </View>
+              ) : null}
+              <View style={styles.metricsGrid}>
+                {result.metrics.map((metric, index) => <ResultMetric key={metric.label + index} metric={metric} />)}
+              </View>
+              <View style={styles.resultSection}>
+                <Text style={styles.resultSectionLabel}>TIMELINE</Text>
+                <Text style={styles.resultSectionText}>{result.timeline}</Text>
+              </View>
+              <View style={styles.resultSection}>
+                <Text style={styles.resultSectionLabel}>RECOMMENDATION</Text>
+                <Text style={styles.resultSectionText}>{result.recommendation}</Text>
+              </View>
+              <Text style={styles.disclaimer}>
+                Directional estimate, not a guarantee or medical prediction. Confidence reflects source coverage, not a statistical probability.
+              </Text>
+            </View>
+          </Reveal>
+        ) : null}
+      </ScrollView>
+    </View>
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  root:    { flex: 1, backgroundColor: COLORS.background },
-  content: { padding: 16, paddingBottom: 40 },
-
-  title: {
-    fontFamily: FONTS.bold, fontSize: 22, fontWeight: '700',
-    color: COLORS.text, marginBottom: 4,
-  },
-  subtitle: {
-    fontFamily: FONTS.regular, fontSize: 13,
-    color: COLORS.textSecondary, marginBottom: 20,
-  },
-  sectionLabel: {
-    fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700',
-    letterSpacing: 1.3, color: COLORS.textMuted, textTransform: 'uppercase', marginBottom: 10,
-  },
-
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
-  scenarioBtn: {
-    width: '48%', backgroundColor: COLORS.cardElevated, borderRadius: 10,
-    borderWidth: 1, borderColor: COLORS.borderLight, padding: 12,
-  },
-  scenarioBtnActive: { borderColor: COLORS.recoveryHigh, backgroundColor: '#16EC0610' },
-  scenarioIcon:  { marginBottom: 6 },
-  scenarioLabel: { fontFamily: FONTS.medium, fontSize: 12, fontWeight: '500', color: COLORS.textSecondary },
-
-  sliderCard: {
-    backgroundColor: COLORS.cardElevated, borderRadius: 10,
-    borderWidth: 1, borderColor: COLORS.borderLight, padding: 14, marginBottom: 14,
-  },
-  sliderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  weeksValue: { fontFamily: FONTS.numericBold, fontSize: 16, fontWeight: '700', color: COLORS.strainGlow },
-  sliderLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-  sliderEdge: { fontFamily: FONTS.regular, fontSize: 10, color: COLORS.textMuted },
-
-  runBtn: {
-    backgroundColor: COLORS.recoveryHigh, borderRadius: 10,
-    padding: 14, alignItems: 'center', marginBottom: 16,
-    flexDirection: 'row', justifyContent: 'center',
-  },
-  runBtnText: { fontFamily: FONTS.bold, fontSize: 13, fontWeight: '700', color: '#000', letterSpacing: 0.5 },
-
-  loadingContainer: { alignItems: 'center', paddingVertical: 24, gap: 10 },
-  loadingText: { fontFamily: FONTS.numericMedium, fontSize: 12, color: COLORS.strainGlow, letterSpacing: 1.5 },
-  skeletonRow: { flexDirection: 'row', gap: 8 },
-  skeleton: { backgroundColor: '#161616', borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6 },
-  skeletonText: { fontFamily: FONTS.regular, fontSize: 10, color: COLORS.textMuted },
-
-  resultCard: {
-    backgroundColor: COLORS.card, borderRadius: 12,
-    borderWidth: 1, borderColor: COLORS.cardBorder, padding: 14,
-  },
-  dataNote: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-    borderWidth: 1, borderRadius: 9, padding: 10, marginBottom: 12,
-    backgroundColor: COLORS.cardElevated,
-  },
-  dataNoteText: {
-    flex: 1, fontFamily: FONTS.regular, fontSize: 11,
-    color: COLORS.textSecondary, lineHeight: 16,
-  },
-  errorCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: COLORS.card, borderColor: COLORS.recoveryLow,
-    borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 14,
-  },
-  errorText: {
-    flex: 1, fontFamily: FONTS.regular, fontSize: 12,
-    color: COLORS.textSecondary, lineHeight: 17,
-  },
-  resultHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 },
-  resultEyebrow: {
-    fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1.3,
-    color: COLORS.strainGlow, textTransform: 'uppercase', marginBottom: 4,
-  },
-  resultHeadline: { fontFamily: FONTS.semibold, fontSize: 15, fontWeight: '600', color: COLORS.text },
-  confBlock: { alignItems: 'flex-end' },
-  confEyebrow: {
-    fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 1.1,
-    color: COLORS.textMuted, textTransform: 'uppercase', marginBottom: 2,
-  },
-  confValue: { fontFamily: FONTS.numericBold, fontSize: 22, fontWeight: '800', color: COLORS.strainGlow },
-
-  metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  metricCell: {
-    width: '48%', backgroundColor: COLORS.cardElevated,
-    borderRadius: 8, borderWidth: 1, borderColor: COLORS.borderLight, padding: 10,
-  },
-  metricLabel: {
-    fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700', letterSpacing: 0.8,
-    color: COLORS.textMuted, textTransform: 'uppercase', marginBottom: 6,
-  },
-  metricValue: { fontFamily: FONTS.numericBold, fontSize: 14, fontWeight: '700' },
-
-  timelineBox: {
-    backgroundColor: '#0093E710', borderRadius: 8,
-    borderWidth: 1, borderColor: '#0093E730', padding: 10, marginBottom: 8,
-  },
-  recBox: {
-    backgroundColor: '#16EC0610', borderRadius: 8,
-    borderWidth: 1, borderColor: '#16EC0630', padding: 10,
-  },
-  boxLabel: {
-    fontFamily: FONTS.bold, fontSize: 10, fontWeight: '700',
-    letterSpacing: 1.3, textTransform: 'uppercase', marginBottom: 5,
-  },
-  boxText: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.textSecondary, lineHeight: 18 },
-  disclaimer: {
-    fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15,
-    color: COLORS.textMuted, marginTop: 10,
-  },
+  root: { flex: 1, backgroundColor: COLORS.background },
+  content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 18, gap: 0 },
+  topline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 17, gap: 12 },
+  eyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.4 },
+  title: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 33, marginTop: 4 },
+  subtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17, maxWidth: 360, marginTop: 4 },
+  topIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' },
+  hero: { minHeight: 180, borderRadius: 19, overflow: 'hidden', backgroundColor: COLORS.backgroundTop, justifyContent: 'flex-end', marginBottom: 22 },
+  heroImage: { borderRadius: 19 },
+  heroCopy: { padding: 16, gap: 7 },
+  heroEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1.2 },
+  heroTitle: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 21, lineHeight: 27, maxWidth: 340 },
+  heroBody: { color: 'rgba(255,255,255,0.82)', fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15, maxWidth: 370 },
+  sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 10, marginTop: 3, gap: 10 },
+  sectionEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1.2 },
+  sectionTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17, lineHeight: 23, marginTop: 3 },
+  sectionMeta: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.8 },
+  modelBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.2), backgroundColor: alpha(COLORS.primaryGreen, 0.06), paddingHorizontal: 8, paddingVertical: 5 },
+  modelBadgeText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 7, letterSpacing: 0.6 },
+  modelCard: { minHeight: 250, borderRadius: 20, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 },
+  modelGlow: { position: 'absolute', width: 185, height: 185, borderRadius: 92, backgroundColor: alpha(COLORS.primaryBlue, 0.035), borderWidth: 1, borderColor: alpha(COLORS.primaryBlue, 0.15) },
+  modelHint: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 8, marginTop: -7, paddingBottom: 12 },
+  movementRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 21 },
+  movementChip: { paddingHorizontal: 10, paddingVertical: 9, borderRadius: 11, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
+  movementChipActive: { borderColor: alpha(COLORS.primaryGreen, 0.46), backgroundColor: alpha(COLORS.primaryGreen, 0.08) },
+  movementChipText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 9 },
+  movementChipTextActive: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold },
+  scenarioGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 16 },
+  scenarioCard: { width: '48%', minHeight: 93, padding: 11, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, gap: 5 },
+  scenarioCardActive: { borderColor: alpha(COLORS.primaryGreen, 0.5), backgroundColor: alpha(COLORS.primaryGreen, 0.055) },
+  scenarioIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: COLORS.cardElevated },
+  scenarioIconActive: { backgroundColor: alpha(COLORS.primaryGreen, 0.1) },
+  scenarioTitle: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10, lineHeight: 14 },
+  scenarioTitleActive: { color: COLORS.primaryGreen },
+  scenarioDetail: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 8, lineHeight: 12 },
+  horizonCard: { backgroundColor: COLORS.card, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, padding: 14, marginBottom: 14 },
+  horizonHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  horizonTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 14, marginTop: 3 },
+  horizonValue: { color: COLORS.primaryGreen, fontFamily: FONTS.numericBold, fontSize: 19 },
+  slider: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 14 },
+  sliderStep: { flex: 1, height: 5, borderRadius: 4 },
+  sliderStepActive: { height: 8 },
+  horizonEdges: { flexDirection: 'row', justifyContent: 'space-between' },
+  horizonEdge: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 7, letterSpacing: 0.8 },
+  runButton: { minHeight: 52, borderRadius: 14, backgroundColor: COLORS.primaryGreen, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  runButtonDisabled: { opacity: 0.55 },
+  runButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.7, flex: 1 },
+  loadingCard: { marginTop: 14, minHeight: 80, borderRadius: 14, backgroundColor: COLORS.card, alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: COLORS.border },
+  loadingText: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 10 },
+  errorCard: { flexDirection: 'row', gap: 9, alignItems: 'center', marginTop: 14, borderRadius: 13, backgroundColor: COLORS.card, borderWidth: 1, borderColor: alpha(COLORS.recoveryLow, 0.25), padding: 12 },
+  errorText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15, flex: 1 },
+  resultCard: { marginTop: 17, borderRadius: 18, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.borderLight, padding: 15, gap: 11 },
+  resultTopline: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
+  resultEyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1.2 },
+  confidencePill: { alignItems: 'flex-end', gap: 3, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9, backgroundColor: COLORS.cardElevated },
+  confidenceLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 6, letterSpacing: 0.8 },
+  confidenceValue: { color: COLORS.primaryGreen, fontFamily: FONTS.numericBold, fontSize: 16 },
+  resultTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 18, lineHeight: 24 },
+  dataNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 12, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border },
+  dataNoteText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 14, flex: 1 },
+  metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border },
+  metricCell: { width: '50%', paddingVertical: 12, paddingHorizontal: 5, gap: 4 },
+  metricLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.7 },
+  metricValue: { fontFamily: FONTS.numericSemibold, fontSize: 16 },
+  resultSection: { gap: 4 },
+  resultSectionLabel: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.9 },
+  resultSectionText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
+  disclaimer: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 8, lineHeight: 13 },
 });

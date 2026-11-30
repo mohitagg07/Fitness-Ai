@@ -408,8 +408,9 @@ The database is created in Supabase. Run the SQL files below **in this exact ord
 15. `MIGRATION_v14_complete_training_journey.sql` — adds user-approved versioned workout plans, session lifecycle transitions and immutable workout-session prescriptions.
 16. `MIGRATION_v15_coach_memory_consent.sql` — adds the durable, default-off athlete preference for automatic Coach memory extraction.
 17. `MIGRATION_v16_athlete_rewards.sql` — adds a service-role-only, idempotent athlete points ledger and an atomically maintained reward balance.
+18. `MIGRATION_v17_community_challenges.sql` — adds server-managed athlete participation in challenges and self-guided events; progress is computed from completed workout sessions.
 
-Migrations v6–v16 are additive. Existing user data is preserved; these migrations add columns, policies, constraints, functions and reward tables rather than resetting existing tables. Some are idempotent, but stop and resolve any SQL error before proceeding. **Do not drop existing tables or reset a database containing real user data.** Apply v13, v14, v15 and v16 in sequence after v12 and before deploying the builds that depend on those schemas. The automatic-memory toggle requires v15. The verified Rewards screen requires v16 and the matching backend deployment. Reward points are issued only by the server for a saved planned workout (once per day), a first recovery check-in per local date, and recorded protein/water targets; PRs remain achievements but do not pay points. Duplicate events cannot mint points twice.
+Migrations v6–v17 are additive. Existing user data is preserved; these migrations add columns, policies, constraints, functions and reward tables rather than resetting existing tables. Some are idempotent, but stop and resolve any SQL error before proceeding. **Do not drop existing tables or reset a database containing real user data.** Apply v13, v14, v15, v16 and v17 in sequence after v12 and before deploying the builds that depend on those schemas. The automatic-memory toggle requires v15. The verified Rewards screen requires v16 and the matching backend deployment. Reward points are issued only by the server for a saved planned workout (once per day), a first recovery check-in per local date, and recorded protein/water targets; PRs remain achievements but do not pay points. Duplicate events cannot mint points twice.
 
 The base schema includes:
 
@@ -1141,3 +1142,13 @@ administrator explicitly by running the commented SQL statement in
 `MIGRATION_v6_security_roles.sql` from the Supabase SQL Editor as a database
 owner. Existing users remain ordinary users by default; no account is
 promoted automatically.
+
+
+### Challenges, events and social sign-in release notes
+
+- Apply `MIGRATION_v17_community_challenges.sql` after v16. The API exposes `GET /api/community` and authenticated join/leave endpoints under `/api/community/{challenge|event}/...`. Challenge completion counts are derived from completed, user-owned workout sessions; the app never accepts a client-submitted progress total.
+- The initial event catalogue is self-guided (not a live-hosted event directory). Event RSVP state is persisted per athlete.
+- Google and Apple sign-in use Supabase Auth OAuth. Enable each provider in Supabase Authentication → Sign In / Providers, add its provider client ID/secret, and add `vyrn://auth/callback` to the Supabase redirect URL allow-list. Provider credentials are supplied in Supabase; they are not bundled in the app.
+- The OAuth PKCE handoff stores a short-lived verifier with the API process that started the flow. Run the API as one worker/replica while using this in-memory flow store; multi-worker or multi-replica deployments require a shared encrypted PKCE-flow store before scaling out.
+- Form Analysis is a 3D guided movement reference with exercise-specific cues. It is not advertised as video-based pose estimation and does not show AI form scores until a validated camera/pose pipeline is integrated.
+- VYRN keeps LangGraph as the single AI orchestration layer. Coach, nutrition, recovery, program and research agents share the current user-scoped context/tools; no CrewAI runtime is added alongside it.

@@ -154,7 +154,14 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> dict:
         raise credentials_exception
 
     await _ensure_profile_exists(user_id)
-    return {"user_id": user_id, "email": payload.get("email")}
+    return {
+        "user_id": user_id,
+        "email": payload.get("email"),
+        # Preserve narrowly scoped token purpose so recovery-only endpoints
+        # can reject ordinary access tokens instead of treating every signed
+        # JWT as equivalent.
+        "auth_purpose": payload.get("auth_purpose"),
+    }
 
 
 def require_admin_user(

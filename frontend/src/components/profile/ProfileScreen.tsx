@@ -20,7 +20,7 @@ import {
   Alert, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -129,6 +129,20 @@ export default function ProfileScreen() {
   const { user, logout } = useStore((s) => ({ user: s.user, logout: s.logout }));
   const [editVisible, setEditVisible] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const routeParams = useLocalSearchParams<{ edit?: string }>();
+  const handledEditParam = React.useRef<string | null>(null);
+
+  useEffect(() => {
+    const target = routeParams.edit;
+    if (!target) {
+      handledEditParam.current = null;
+      return;
+    }
+    if ((target !== 'training' && target !== 'nutrition') || handledEditParam.current === target) return;
+    handledEditParam.current = target;
+    setEditVisible(true);
+    router.setParams({ edit: undefined } as any);
+  }, [routeParams.edit]);
 
   const {
     data: meData, isPending: loading, error: meError, refetch: refetchMe,
@@ -431,11 +445,22 @@ export default function ProfileScreen() {
             <Ionicons name="options-outline" size={13} color={COLORS.textSecondary} />
             <Text style={styles.cardLabel}>SETTINGS</Text>
           </View>
+          <PressableScale style={styles.settingsRow} onPress={() => router.push('/(tabs)/challenges' as any)}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.settingsRowText}>Challenges & events</Text>
+              <Text style={styles.emptyHint}>Join a consistency challenge or self-guided event</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          </PressableScale>
           <PressableScale style={styles.settingsRow} onPress={() => router.push('/(tabs)/rewards' as any)}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.settingsRowText}>Rewards & milestones</Text>
               <Text style={styles.emptyHint}>Verified points and achievements</Text>
             </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          </PressableScale>
+          <PressableScale style={styles.settingsRow} onPress={() => router.push('/(tabs)/settings' as any)}>
+            <Text style={styles.settingsRowText}>Settings & privacy</Text>
             <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
           </PressableScale>
           <PressableScale style={styles.settingsRow} onPress={() => setEditVisible(true)}>

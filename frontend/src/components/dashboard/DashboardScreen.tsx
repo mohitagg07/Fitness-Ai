@@ -18,7 +18,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../../store';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useMissionSummary, useRefreshDashboard, useWeeklyStats } from '../../hooks/useDashboardQueries';
-import { describeApiError, notificationsApi, recoveryApi } from '../../utils/api';
+import { describeApiError, notificationsApi, progressApi, recoveryApi } from '../../utils/api';
+import { useCommunityFeed } from '../../hooks/useCommunityQueries';
 import { COLORS, alpha, recoveryColor } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import ProfileAvatar from '../shared/ProfileAvatar';
@@ -88,6 +89,7 @@ interface DashboardSummary {
     calories_remaining?: number;
     protein_remaining_g?: number;
     water_remaining_ml?: number;
+    water_pct?: number;
   };
   workout_streak?: number;
   protein_streak?: number;
@@ -164,6 +166,8 @@ export default function DashboardScreen() {
   const { data: weeklyStats } = useWeeklyStats() as {
     data?: { sessions_completed?: number };
   };
+  const { data: communityFeed } = useCommunityFeed();
+  const [loggingWater, setLoggingWater] = useState(false);
   const [recoveryCheckInVisible, setRecoveryCheckInVisible] = useState(false);
   const [savingRecoveryCheckIn, setSavingRecoveryCheckIn] = useState(false);
   const [existingRecoveryCheckIn, setExistingRecoveryCheckIn] = useState<RecoveryCheckInValues | null>(null);
@@ -247,6 +251,19 @@ export default function DashboardScreen() {
       });
     return () => { alive = false; };
   }, []);
+
+  const logWater = async () => {
+    if (loggingWater) return;
+    setLoggingWater(true);
+    try {
+      await progressApi.logNutrition({ meal_name: 'Water', water_ml: 250 });
+      await refreshDashboard();
+    } catch (error) {
+      Alert.alert('Water not logged', describeApiError(error).message);
+    } finally {
+      setLoggingWater(false);
+    }
+  };
 
   const saveRecoveryCheckIn = async (values: RecoveryCheckInValues) => {
     if (savingRecoveryCheckIn) return;
@@ -558,6 +575,27 @@ export default function DashboardScreen() {
               </Text>
               <Text style={styles.snapshotLabel}>PROTEIN LEFT</Text>
             </View>
+            <View style={styles.snapshotDivider} />
+            <PressableScale
+              style={styles.snapshotCell}
+              onPress={() => void logWater()}
+              disabled={loggingWater}
+              accessibilityRole="button"
+              accessibilityLabel="Log 250 millilitres of water"
+            >
+              <View style={[styles.snapshotIcon, { backgroundColor: alpha(COLORS.water, 0.12) }]}>
+                {loggingWater
+                  ? <ActivityIndicator size="small" color={COLORS.water} />
+                  : <Ionicons name="water-outline" size={16} color={COLORS.water} />}
+              </View>
+              <Text style={styles.snapshotValue}>
+                {summary?.nutrition_status?.water_remaining_ml == null
+                  ? '—'
+                  : String(Math.max(0, Math.round(summary.nutrition_status.water_remaining_ml))) + ' ml'}
+              </Text>
+              <Text style={styles.snapshotLabel}>WATER LEFT</Text>
+              <Text style={styles.snapshotActionLabel}>+250 ML</Text>
+            </PressableScale>
           </View>
         </Reveal>
 
@@ -702,6 +740,31 @@ export default function DashboardScreen() {
         </View>
 
         <RewardsSummaryCard />
+        <PressableScale
+          style={styles.challengePreview}
+          onPress={() => router.push('/(tabs)/challenges' as any)}
+          accessibilityRole="button"
+          accessibilityLabel="Open challenges and events"
+        >
+          <View style={styles.challengePreviewIcon}>
+            <Ionicons name="flag-outline" size={17} color={COLORS.primaryGreen} />
+          </View>
+          <View style={styles.challengePreviewCopy}>
+            <Text style={styles.challengePreviewEyebrow}>CHALLENGES & EVENTS</Text>
+            <Text style={styles.challengePreviewTitle}>
+              {communityFeed?.challenges.find((item) => item.status === 'active')?.title || 'Build your next streak.'}
+            </Text>
+            <Text style={styles.challengePreviewMeta}>
+              {(() => {
+                const active = communityFeed?.challenges.find((item) => item.status === 'active');
+                return active
+                  ? String(active.completed_workouts) + ' / ' + String(active.target_workouts) + ' verified workouts · ' + String(active.progress_pct) + '%'
+                  : 'Join the 30-day consistency challenge or view upcoming events';
+              })()}
+            </Text>
+          </View>
+          <Ionicons name="arrow-forward" size={16} color={COLORS.primaryGreen} />
+        </PressableScale>
         <ConsistencyScoreCard />
         {summary ? (
           <MomentumCard
@@ -1021,7 +1084,14 @@ const styles = StyleSheet.create({
   estimatedTargetsAction: { color: COLORS.recoveryMed, fontFamily: FONTS.semibold, fontSize: 10, marginTop: 4 },
   snapshotCell: { flex: 1, minWidth: 0, minHeight: 94, alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 11, paddingHorizontal: 3, borderRadius: 15, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
   snapshotIcon: { width: 29, height: 27, borderRadius: 9, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', marginBottom: 1 },
-  snapshotValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 20, lineHeight: 23 },
+  snapshotValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17, lineHeight: 21, textAlign: 'center' },
+  snapshotActionLabel: { color: COLORS.water, fontFamily: FONTS.bold, fontSize: 7, letterSpacing: 0.8, marginTop: 1 },
+  challengePreview: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 76, padding: 13, borderRadius: 16, marginBottom: 19, backgroundColor: COLORS.card, borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.22) },
+  challengePreviewIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: alpha(COLORS.primaryGreen, 0.09), borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.18), alignItems: 'center', justifyContent: 'center' },
+  challengePreviewCopy: { flex: 1, minWidth: 0, gap: 3 },
+  challengePreviewEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1 },
+  challengePreviewTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 13, lineHeight: 17 },
+  challengePreviewMeta: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 13 },
   snapshotLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 0.45, textAlign: 'center' },
   snapshotDivider: { width: 0, height: 0 },
   sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 },

@@ -20,7 +20,7 @@ import * as Haptics from 'expo-haptics';
 import { FlashList, FlashListRef } from '@shopify/flash-list';
 import Svg, { Circle, Path, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { coachApi, describeApiError, nutritionApi, trainingPlanApi } from '../../utils/api';
 import { useCoachChatStream } from '../../hooks/useCoachChatStream';
@@ -1000,7 +1000,17 @@ function weekdayKeyLocal(): string {
 export default function CoachScreen() {
   const responsive = useResponsiveLayout();
   const insets = useSafeAreaInsets();
+  const routeParams = useLocalSearchParams<{ prompt?: string }>();
   const [input, setInput] = useState('');
+  const handledPrompt = useRef<string | null>(null);
+
+  useEffect(() => {
+    const prompt = typeof routeParams.prompt === 'string' ? routeParams.prompt.trim() : '';
+    if (!prompt || handledPrompt.current === prompt) return;
+    handledPrompt.current = prompt;
+    setInput(prompt);
+    router.setParams({ prompt: undefined } as any);
+  }, [routeParams.prompt]);
   const [isListening, setIsListening] = useState(false);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const speechModuleRef = useRef<any>(null);

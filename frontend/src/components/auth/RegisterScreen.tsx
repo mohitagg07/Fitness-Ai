@@ -1,129 +1,188 @@
-import { COLORS } from '../../theme/colors';
 import React, { useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  Alert, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator,
+  ActivityIndicator,
+  Alert,
+  ImageBackground,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { authApi } from '../../utils/api';
 import { useStore } from '../../store';
+import { COLORS } from '../../theme/colors';
+import { FONTS } from '../../theme/typography';
+import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
 import Logo from '../shared/Logo';
+import PressableScale from '../ui/PressableScale';
+import ProviderAuthButtons from './ProviderAuthButtons';
 
 export default function RegisterScreen() {
+  const insets = useSafeAreaInsets();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const { setAuth } = useStore();
 
   const handleRegister = async () => {
-    if (!fullName.trim() || !email.trim() || !password.trim()) {
-      Alert.alert('Missing fields', 'Please fill in all fields.');
+    if (!fullName.trim() || !email.trim() || !password) {
+      Alert.alert('A few details are missing', 'Enter your name, email address and password to create your VYRN account.');
       return;
     }
     if (password.length < 8) {
-      Alert.alert('Weak password', 'Password must be at least 8 characters.');
+      Alert.alert('Choose a stronger password', 'Use at least 8 characters for your password.');
       return;
     }
+
     setLoading(true);
     try {
-      const res = await authApi.register({
+      const response = await authApi.register({
         full_name: fullName.trim(),
         email: email.trim(),
         password,
       });
-      if (res.data?.verification_required) {
+      if (response.data?.verification_required) {
         Alert.alert(
-          'Verify your email',
-          res.data.message || 'Check your inbox and confirm your email before signing in.'
+          'Check your inbox',
+          response.data.message || 'We sent a confirmation link. Verify your email, then sign in to continue.',
+          [{ text: 'Continue to sign in', onPress: () => router.replace('/login') }],
         );
-        router.replace('/login');
         return;
       }
-      const { access_token, user_id } = res.data;
+      const { access_token, user_id } = response.data || {};
       if (!access_token || !user_id) {
-        throw new Error('Registration did not return a sign-in session. Please try logging in.');
+        throw new Error('Your account was created, but sign-in could not be completed. Try signing in with your email.');
       }
-      await setAuth({ id: user_id, email: email.trim(), full_name: fullName.trim() }, access_token);
-      // A brand-new registration always creates a fresh profile row with
-      // onboarding_complete: False (see backend api/routes/auth.py) — so a
-      // new account should never land straight on the dashboard. This
-      // used to router.replace('/(tabs)') unconditionally, meaning every
-      // new user skipped onboarding entirely and got dropped into an
-      // unconfigured app (no goal, no equipment, no experience level set).
+      await setAuth(
+        { id: user_id, email: email.trim(), full_name: fullName.trim() },
+        access_token,
+      );
+      // New accounts must finish profile setup before the dashboard/Coach starts.
       router.replace('/onboarding');
-    } catch (err: any) {
-      const msg = err?.code === 'ECONNABORTED'
-        ? 'The signup request timed out. Your account may still have been created; check your inbox before trying again.'
-        : err?.response?.data?.detail || err?.message || 'Registration failed.';
-      Alert.alert('Registration error', msg);
+    } catch (error: any) {
+      Alert.alert(
+        'Could not create your account',
+        error?.response?.data?.detail || error?.message || 'Please check your connection and try again.',
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
-        <TouchableOpacity onPress={() => router.back()} style={styles.back}>
-          <Ionicons name="chevron-back" size={18} color={COLORS.primaryGreen} />
-          <Text style={styles.backText}>Back</Text>
-        </TouchableOpacity>
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 16) + 22 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <ImageBackground source={HOME_HERO_IMAGE} resizeMode="cover" style={styles.hero}>
+          <LinearGradient
+            colors={['rgba(4,11,13,0.15)', 'rgba(4,11,13,0.57)', 'rgba(4,11,13,0.98)']}
+            locations={[0, 0.38, 1]}
+            style={StyleSheet.absoluteFillObject}
+          />
+          <View style={styles.heroBrand}>
+            <Logo size="md" />
+            <Text style={styles.wordmark}>VYRN</Text>
+          </View>
+          <View style={styles.heroCopy}>
+            <Text style={styles.eyebrow}>YOUR PERSONAL AI FITNESS SYSTEM</Text>
+            <Text style={styles.heroTitle}>Start your personal AI fitness journey.</Text>
+            <Text style={styles.heroBody}>Build your athlete profile once. VYRN connects your training, food and recovery from day one.</Text>
+          </View>
+        </ImageBackground>
 
-        <View style={styles.brandHeader}>
-          <Logo size="md" />
-          <Text style={styles.brandCaption}>ADAPTIVE PERFORMANCE SYSTEM</Text>
-        </View>
+        <View style={styles.formSection}>
+          <Text style={styles.formTitle}>Create your account</Text>
+          <Text style={styles.formSubtitle}>Your plan starts with a few details.</Text>
 
-        <Text style={styles.title}>Create your account.</Text>
-        <Text style={styles.subtitle}>Set up your VYRN profile and build a routine around your real life.</Text>
+          <ProviderAuthButtons compact />
 
-        <View style={styles.form}>
+          <View style={styles.separator}>
+            <View style={styles.line} />
+            <Text style={styles.separatorText}>OR USE EMAIL</Text>
+            <View style={styles.line} />
+          </View>
+
           <Text style={styles.label}>FULL NAME</Text>
-          <TextInput
-            style={styles.input}
-            value={fullName}
-            onChangeText={setFullName}
-            placeholder="John Smith"
-            placeholderTextColor={COLORS.textMuted}
-            autoCorrect={false}
-          />
+          <View style={styles.inputWrap}>
+            <Ionicons name="person-outline" size={17} color={COLORS.textMuted} />
+            <TextInput
+              value={fullName}
+              onChangeText={setFullName}
+              placeholder="Your name"
+              placeholderTextColor={COLORS.textDim}
+              style={styles.input}
+              autoCapitalize="words"
+              autoCorrect={false}
+              textContentType="name"
+              returnKeyType="next"
+            />
+          </View>
 
-          <Text style={styles.label}>EMAIL</Text>
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@email.com"
-            placeholderTextColor={COLORS.textMuted}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
+          <Text style={styles.label}>EMAIL ADDRESS</Text>
+          <View style={styles.inputWrap}>
+            <Ionicons name="mail-outline" size={17} color={COLORS.textMuted} />
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              placeholderTextColor={COLORS.textDim}
+              style={styles.input}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              textContentType="emailAddress"
+              returnKeyType="next"
+            />
+          </View>
 
           <Text style={styles.label}>PASSWORD</Text>
-          <TextInput
-            style={styles.input}
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Min. 8 characters"
-            placeholderTextColor={COLORS.textMuted}
-            secureTextEntry
-          />
+          <View style={styles.inputWrap}>
+            <Ionicons name="lock-closed-outline" size={17} color={COLORS.textMuted} />
+            <TextInput
+              value={password}
+              onChangeText={setPassword}
+              placeholder="At least 8 characters"
+              placeholderTextColor={COLORS.textDim}
+              style={styles.input}
+              secureTextEntry={!showPassword}
+              textContentType="newPassword"
+              returnKeyType="go"
+              onSubmitEditing={() => void handleRegister()}
+            />
+            <PressableScale onPress={() => setShowPassword((value) => !value)} hitSlop={8}>
+              <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={COLORS.textMuted} />
+            </PressableScale>
+          </View>
 
-          <TouchableOpacity
-            style={[styles.btn, loading && styles.btnDisabled]}
-            onPress={handleRegister}
-            disabled={loading}
-          >
-            {loading
-              ? <ActivityIndicator color="#000" />
-              : <Text style={styles.btnText}>CREATE ACCOUNT</Text>}
-          </TouchableOpacity>
+          <PressableScale style={[styles.primaryButton, loading && styles.buttonDisabled]} onPress={() => void handleRegister()} disabled={loading}>
+            {loading ? <ActivityIndicator color={COLORS.background} /> : (
+              <>
+                <Text style={styles.primaryButtonText}>CREATE MY VYRN ACCOUNT</Text>
+                <Ionicons name="arrow-forward" size={17} color={COLORS.background} />
+              </>
+            )}
+          </PressableScale>
+          <Text style={styles.legalText}>By continuing, you agree to use accurate training and health information. Your data stays linked to your account and powers your private coaching experience.</Text>
+
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>Already have an account?</Text>
+            <PressableScale onPress={() => router.replace('/login')}>
+              <Text style={styles.footerLink}>Sign in</Text>
+            </PressableScale>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -131,37 +190,29 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  inner: { flexGrow: 1, padding: 24, paddingTop: 42, paddingBottom: 34, justifyContent: 'center' },
-  brandHeader: { alignItems: 'flex-start', gap: 3, marginBottom: 24 },
-  brandCaption: { color: COLORS.textMuted, fontSize: 9, fontWeight: '700', letterSpacing: 1.55, marginLeft: 2 },
-  back: { marginBottom: 32, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  backText: { color: COLORS.primaryGreen, fontSize: 14, fontWeight: '600' },
-  title: { color: COLORS.text, fontSize: 30, fontWeight: '700', marginBottom: 8, letterSpacing: -0.5 },
-  subtitle: { color: COLORS.textSecondary, fontSize: 14, marginBottom: 30, lineHeight: 20 },
-  form: { gap: 12 },
-  label: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '700', letterSpacing: 1.1, marginBottom: 4 },
-  input: {
-    backgroundColor: COLORS.inputBg,
-    borderRadius: 15,
-    minHeight: 52,
-    paddingHorizontal: 15,
-    paddingVertical: 13,
-    color: COLORS.text,
-    fontSize: 15,
-    borderWidth: 1,
-    borderColor: COLORS.borderLight,
-    marginBottom: 8,
-  },
-  btn: {
-    backgroundColor: COLORS.primaryGreen,
-    borderRadius: 16,
-    minHeight: 54,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  btnDisabled: { opacity: 0.6 },
-  btnText: { color: COLORS.background, fontSize: 15, fontWeight: '700', letterSpacing: 0.2 },
+  root: { flex: 1, backgroundColor: COLORS.background },
+  content: { paddingHorizontal: 17, gap: 18 },
+  hero: { minHeight: 244, borderRadius: 21, overflow: 'hidden', backgroundColor: COLORS.backgroundTop, justifyContent: 'space-between', padding: 17 },
+  heroBrand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wordmark: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 17, letterSpacing: 2.2 },
+  heroCopy: { gap: 6, paddingBottom: 2 },
+  eyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1.4 },
+  heroTitle: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 33, letterSpacing: -0.6, maxWidth: 330 },
+  heroBody: { color: 'rgba(255,255,255,0.84)', fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17, maxWidth: 340 },
+  formSection: { paddingHorizontal: 3, gap: 11 },
+  formTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 24, letterSpacing: -0.4 },
+  formSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, marginTop: -7 },
+  separator: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 1 },
+  line: { height: 1, flex: 1, backgroundColor: COLORS.border },
+  separatorText: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1 },
+  label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.1 },
+  inputWrap: { minHeight: 50, paddingHorizontal: 13, gap: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.inputBg, borderRadius: 13, borderWidth: 1, borderColor: COLORS.border },
+  input: { flex: 1, minHeight: 49, color: COLORS.text, fontFamily: FONTS.regular, fontSize: 13, paddingVertical: 10 },
+  primaryButton: { minHeight: 53, borderRadius: 14, paddingHorizontal: 16, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  primaryButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.7 },
+  buttonDisabled: { opacity: 0.55 },
+  legalText: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 14, marginTop: 0 },
+  footerRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 2 },
+  footerText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11 },
+  footerLink: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 11 },
 });

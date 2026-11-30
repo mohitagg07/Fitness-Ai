@@ -11,6 +11,7 @@ from api.routes.profile import router as profile_router
 from api.routes.workouts import router as workout_router
 from api.routes.progress import router as progress_router
 from api.routes.coach import router as coach_router
+from api.routes.community import router as community_router
 from api.routes.nutrition import router as nutrition_router
 from api.routes.dashboard import router as dashboard_router
 from api.routes.memory import router as memory_router
@@ -88,6 +89,7 @@ app.include_router(habits_router,   prefix="/api/habits",   tags=["Habit Intelli
 app.include_router(recovery_router, prefix="/api/recovery", tags=["Recovery"])
 app.include_router(training_plans_router, prefix="/api/training-plans", tags=["Training Plans"])
 app.include_router(rewards_router, prefix="/api/rewards", tags=["Athlete Rewards"])
+app.include_router(community_router, prefix="/api/community", tags=["Challenges and Events"])
 
 
 @app.get("/")
