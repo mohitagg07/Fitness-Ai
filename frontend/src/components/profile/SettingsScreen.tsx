@@ -344,7 +344,7 @@ export default function SettingsScreen() {
               </PressableScale>
             )}
           </View>
-          <PressableScale style={styles.systemSettingsLink} onPress={() => router.push('/(tabs)/coach' as any)}>
+          <PressableScale style={styles.systemSettingsLink} onPress={() => { blurWebFocus(); router.push('/(tabs)/coach' as any); }}>
             <Text style={styles.systemSettingsText}>Review Coach memory in Coach</Text>
             <Ionicons name="arrow-forward" size={13} color={COLORS.primaryGreen} />
           </PressableScale>
