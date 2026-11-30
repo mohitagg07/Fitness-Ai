@@ -816,7 +816,7 @@ export default function DashboardScreen() {
             title="Recovery"
             subtitle="Readiness & trends"
             accent={COLORS.sleep}
-            onPress={() => navigateTo('/(tabs)/progress')}
+            onPress={() => navigateTo({ pathname: '/(tabs)/progress', params: { tab: 'recovery' } } as any)}
           />
         </View>
 
