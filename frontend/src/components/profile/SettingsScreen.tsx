@@ -310,7 +310,7 @@ export default function SettingsScreen() {
         <SettingsGroup title="DATA & PRIVACY" icon="lock-closed-outline">
           <View style={styles.notificationRow}>
             <View style={[styles.rowIcon, { backgroundColor: alpha(COLORS.sleep, 0.1), borderColor: alpha(COLORS.sleep, 0.2) }]}>
-              <Ionicons name="brain-outline" size={17} color={COLORS.sleep} />
+              <Ionicons name="chatbubble-ellipses-outline" size={17} color={COLORS.sleep} />
             </View>
             <View style={styles.rowCopy}>
               <Text style={styles.rowTitle}>Remember useful Coach context</Text>
