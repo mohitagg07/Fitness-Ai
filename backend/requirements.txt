@@ -26,6 +26,10 @@ langgraph==1.2.24
 # Vector DB
 chromadb==1.5.9
 
+# Camera-based pose estimation. Pin the legacy Solutions API because
+# services/pose_analysis.py uses mp.solutions.pose; newer releases removed it.
+mediapipe==0.10.21
+
 # HTTP
 httpx==0.28.1
 
