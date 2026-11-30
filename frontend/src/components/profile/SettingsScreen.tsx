@@ -239,7 +239,7 @@ export default function SettingsScreen() {
             <Text style={styles.accountHeroEmail}>{user?.email || 'Personalise your training identity'}</Text>
           </View>
           <View style={styles.accountHeroAction}>
-            <Ionicons name="arrow-up-right" size={18} color={COLORS.background} />
+            <Ionicons name="arrow-up-right-box" size={18} color={COLORS.background} />
           </View>
         </PressableScale>
 
