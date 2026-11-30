@@ -27,6 +27,7 @@ import { registerForPushNotificationsAsync, unregisterPushNotificationsAsync } f
 import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
 import Logo from '../shared/Logo';
+import NotificationPreferencesCard from './NotificationPreferencesCard';
 
 function SettingsRow({
   icon,
@@ -249,11 +250,12 @@ export default function SettingsScreen() {
               />
             )}
           </View>
-          <Text style={styles.groupFootnote}>Turning this off unregisters the VYRN push token. Device-level notification permission can be changed in system settings.</Text>
+          <Text style={styles.groupFootnote}>The device registration switch above connects this phone to push delivery. Categories and quiet hours below sync to your account across devices.</Text>
           <PressableScale style={styles.systemSettingsLink} onPress={() => void Linking.openSettings()}>
             <Text style={styles.systemSettingsText}>Open device notification settings</Text>
             <Ionicons name="open-outline" size={13} color={COLORS.primaryGreen} />
           </PressableScale>
+          <NotificationPreferencesCard />
         </SettingsGroup>
 
         <SettingsGroup title="TRAINING PREFERENCES" icon="barbell-outline">
