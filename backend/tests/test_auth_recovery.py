@@ -130,3 +130,12 @@ def test_password_reset_flow_allows_time_for_email_delivery(monkeypatch) -> None
     finally:
         auth_routes._OAUTH_FLOWS.pop(result["flow_id"], None)
 
+
+
+def test_google_is_the_only_supported_social_oauth_provider() -> None:
+    from pydantic import ValidationError
+    from api.routes.auth import OAuthStartRequest
+
+    assert OAuthStartRequest(provider="google").provider == "google"
+    with pytest.raises(ValidationError):
+        OAuthStartRequest(provider="apple")
