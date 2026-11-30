@@ -22,6 +22,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, LayoutAnim
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { blurWebFocus } from '../../utils/blurWebFocus';
 import { decisionsApi } from '../../utils/api';
 import { COLORS } from '../../theme/colors';
 import { RADIUS, SPACING } from '../../theme/spacing';
@@ -94,7 +95,7 @@ function TodaysDecisionCard() {
           <Ionicons name="analytics" size={13} color={cc} />
           <Text style={styles.headerLabel}>Today's Decision</Text>
         </View>
-        <TouchableOpacity onPress={() => router.push('/(tabs)/decisions')} style={styles.historyLink}>
+        <TouchableOpacity onPress={() => { blurWebFocus(); router.push('/(tabs)/decisions'); }} style={styles.historyLink}>
           <Text style={styles.historyLinkText}>History</Text>
           <Ionicons name="chevron-forward" size={12} color={COLORS.textMuted} />
         </TouchableOpacity>
