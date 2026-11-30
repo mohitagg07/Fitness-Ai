@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
-  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,9 +20,11 @@ import { actions } from '../../store';
 import { storage } from '../../utils/storage';
 import { COLORS, alpha } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
-import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
+import { LOGIN_HERO_IMAGE } from '../../assets/authHeroImages';
 import Logo from '../shared/Logo';
 import PressableScale from '../ui/PressableScale';
+import Button from '../ui/Button';
+import Reveal from '../shared/Reveal';
 import ProviderAuthButtons from './ProviderAuthButtons';
 
 export default function LoginScreen() {
@@ -51,7 +52,8 @@ export default function LoginScreen() {
         const data = profileResponse.data;
         actions.setProfile(data.profile || {}, data.injuries || [], data.personal_records || []);
         onboarded = data.profile?.onboarding_complete !== false;
-      } catch (profileError) {
+      } catch (profileError: any) {
+        if ([401, 403].includes(profileError?.response?.status)) throw profileError;
         if (__DEV__) console.warn('[VYRN] Profile could not be refreshed after sign-in', profileError);
       }
       router.replace(onboarded ? '/(tabs)' : '/onboarding');
@@ -69,22 +71,39 @@ export default function LoginScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 10, paddingBottom: Math.max(insets.bottom, 16) + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        <ImageBackground source={HOME_HERO_IMAGE} resizeMode="cover" style={styles.hero}>
-          <LinearGradient
-            colors={['rgba(4,11,13,0.12)', 'rgba(4,11,13,0.48)', 'rgba(4,11,13,0.98)']}
-            locations={[0, 0.35, 1]}
-            style={StyleSheet.absoluteFillObject}
-          />
-          <View style={styles.brandRow}>
-            <Logo size="md" />
-            <Text style={styles.wordmark}>VYRN</Text>
+        <Reveal distance={12} duration={480}>
+          <View style={styles.hero}>
+            <Image
+              source={{ uri: LOGIN_HERO_IMAGE }}
+              style={StyleSheet.absoluteFillObject}
+              contentFit="cover"
+              transition={420}
+              cachePolicy="memory-disk"
+              accessibilityLabel="Athlete lifting a barbell in a gym"
+            />
+            <LinearGradient
+              colors={['rgba(4,11,13,0.04)', 'rgba(4,11,13,0.30)', 'rgba(4,11,13,0.93)']}
+              locations={[0, 0.44, 1]}
+              style={StyleSheet.absoluteFillObject}
+            />
+            <LinearGradient
+              colors={['rgba(0,207,240,0.13)', 'rgba(0,207,240,0.00)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFillObject}
+              pointerEvents="none"
+            />
+            <View style={styles.brandRow}>
+              <Logo size="md" />
+              <Text style={styles.wordmark}>VYRN</Text>
+            </View>
+            <View style={styles.heroCopy}>
+              <Text style={styles.heroEyebrow}>YOUR PERFORMANCE, CONNECTED</Text>
+              <Text style={styles.heroTitle}>A coach that gets to know you.</Text>
+              <Text style={styles.heroBody}>Training, nutrition and recovery — built around your real history.</Text>
+            </View>
           </View>
-          <View style={styles.heroCopy}>
-            <Text style={styles.heroEyebrow}>YOUR PERFORMANCE, CONNECTED</Text>
-            <Text style={styles.heroTitle}>A coach that gets to know you.</Text>
-            <Text style={styles.heroBody}>Training, nutrition and recovery — built around your real history.</Text>
-          </View>
-        </ImageBackground>
+        </Reveal>
 
         <View style={styles.formSection}>
           <Text style={styles.formTitle}>Welcome back.</Text>
@@ -139,14 +158,14 @@ export default function LoginScreen() {
             </PressableScale>
           </View>
 
-          <PressableScale style={[styles.primaryButton, loading && styles.buttonDisabled]} onPress={() => void handleLogin()} disabled={loading}>
-            {loading ? <ActivityIndicator color={COLORS.background} /> : (
-              <>
-                <Text style={styles.primaryButtonText}>SIGN IN TO VYRN</Text>
-                <Ionicons name="arrow-forward" size={17} color={COLORS.background} />
-              </>
-            )}
-          </PressableScale>
+          <Button
+            label="SIGN IN TO VYRN"
+            onPress={() => void handleLogin()}
+            loading={loading}
+            size="lg"
+            fullWidth
+            style={{ marginTop: 4 }}
+          />
 
           <View style={styles.signupRow}>
             <Text style={styles.signupText}>New to VYRN?</Text>
@@ -166,7 +185,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   content: { paddingHorizontal: 17, gap: 18 },
-  hero: { minHeight: 245, borderRadius: 21, overflow: 'hidden', backgroundColor: COLORS.backgroundTop, justifyContent: 'space-between', padding: 17 },
+  hero: { minHeight: 245, borderRadius: 21, overflow: 'hidden', backgroundColor: COLORS.backgroundTop, borderWidth: 1, borderColor: alpha(COLORS.actionGradientEnd, 0.20), justifyContent: 'space-between', padding: 17 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wordmark: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 17, letterSpacing: 2.2 },
   heroCopy: { gap: 6, paddingBottom: 2 },
@@ -184,9 +203,6 @@ const styles = StyleSheet.create({
   input: { color: COLORS.text, flex: 1, minHeight: 50, fontFamily: FONTS.regular, fontSize: 13, paddingVertical: 10 },
   passwordLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   forgotText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 10 },
-  primaryButton: { minHeight: 53, borderRadius: 14, paddingHorizontal: 16, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  primaryButtonText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.7 },
-  buttonDisabled: { opacity: 0.55 },
   signupRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 2 },
   signupText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11 },
   signupLink: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 11 },
