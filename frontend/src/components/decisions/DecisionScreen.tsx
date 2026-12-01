@@ -67,7 +67,7 @@ function outcomeLabel(outcome: Decision['outcome']) {
   return 'PENDING';
 }
 
-function confidenceColor(pct: number) {
+function signalFitColor(pct: number) {
   if (pct >= 80) return COLORS.recoveryHigh;
   if (pct >= 60) return COLORS.recoveryMed;
   return COLORS.recoveryLow;
@@ -180,6 +180,9 @@ export default function DecisionScreen() {
       <View style={[styles.header, { paddingTop: insets.top + SPACING.lg }]} >
         <Text style={styles.headerTitle}>DECISION HISTORY</Text>
         <Text style={styles.headerSub}>Every AI recommendation, tracked with evidence</Text>
+        <Text style={styles.signalFitExplainer}>
+          Signal fit is the weighted share of available evidence supporting a decision, not a probability of correctness.
+        </Text>
       </View>
 
       {/* AI Accuracy Badge */}
@@ -189,10 +192,10 @@ export default function DecisionScreen() {
             <Ionicons name="shield-checkmark" size={28} color={COLORS.recoveryHigh} />
             <View style={{ marginLeft: 12 }}>
               <Text style={styles.accuracyPct}>{accuracy.accuracy_pct}%</Text>
-              <Text style={styles.accuracyLabel}>AI ACCURACY</Text>
+              <Text style={styles.accuracyLabel}>ATHLETE FEEDBACK</Text>
             </View>
           </View>
-          <Text style={styles.accuracySub}>{accuracy.correct} of {accuracy.total_resolved} resolved</Text>
+          <Text style={styles.accuracySub}>{accuracy.correct} of {accuracy.total_resolved} marked correct</Text>
         </View>
       )}
 
@@ -239,7 +242,7 @@ function DecisionCard({
   onToggle: () => void;
   onMarkOutcome: (o: string) => void;
 }) {
-  const cc = confidenceColor(decision.confidence_pct);
+  const cc = signalFitColor(decision.confidence_pct);
   const oc = outcomeColor(decision.outcome);
 
   return (
@@ -252,7 +255,7 @@ function DecisionCard({
         </View>
         <View style={styles.confidenceBadge}>
           <Text style={[styles.confidencePct, { color: cc }]}>{decision.confidence_pct}%</Text>
-          <Text style={styles.confidenceLabel}>CONF.</Text>
+          <Text style={styles.confidenceLabel}>SIGNAL FIT</Text>
         </View>
       </View>
 
@@ -342,6 +345,7 @@ const styles = StyleSheet.create({
   header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 16 },
   headerTitle: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 22, fontWeight: '700', letterSpacing: 0.2 },
   headerSub: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18, marginTop: 5 },
+  signalFitExplainer: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15, marginTop: 8, maxWidth: 330 },
   accuracyCard: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     backgroundColor: COLORS.card, borderRadius: 16, marginHorizontal: 16,

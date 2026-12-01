@@ -7,8 +7,8 @@
 // and a persistence layer (/api/decisions) since earlier work: every
 // signal (recovery, sleep, protein, strength trend, injury status) is read
 // from real logged data, `favorable` is a plain threshold check, and
-// confidence_pct is a weighted average of those signals — never asked of
-// an LLM. None of that was reachable from the Dashboard itself before;
+// confidence_pct is a deterministic weighted signal-alignment score — never
+// asked of an LLM and not a calibrated probability. None of that was reachable from the Dashboard itself before;
 // it only lived on a hidden `/decisions` history tab nobody would find.
 //
 // This card calls POST /decisions/save (idempotent — safe every app open)
@@ -45,7 +45,7 @@ interface TodayDecision {
   why_not?: WhyNotItem[];
 }
 
-function confidenceColor(pct: number) {
+function signalFitColor(pct: number) {
   if (pct >= 80) return COLORS.recoveryHigh;
   if (pct >= 60) return COLORS.recoveryMed;
   return COLORS.recoveryLow;
@@ -86,7 +86,7 @@ function TodaysDecisionCard() {
     return null; // Fail quiet — the rest of the dashboard still works.
   }
 
-  const cc = confidenceColor(decision.confidence_pct);
+  const cc = signalFitColor(decision.confidence_pct);
 
   return (
     <View style={styles.card}>
@@ -105,9 +105,13 @@ function TodaysDecisionCard() {
         <Text style={styles.decisionText}>{decision.decision}</Text>
         <View style={styles.confidenceBadge}>
           <Text style={[styles.confidencePct, { color: cc }]}>{decision.confidence_pct}%</Text>
-          <Text style={styles.confidenceLabel}>CONFIDENCE</Text>
+          <Text style={styles.confidenceLabel}>SIGNAL FIT</Text>
         </View>
       </View>
+
+      <Text style={styles.signalFitHint}>
+        Weighted evidence support, not a probability of correctness.
+      </Text>
 
       {/* Evidence signal pills */}
       {decision.signals?.length > 0 && (
@@ -203,6 +207,7 @@ const styles = StyleSheet.create({
   confidenceBadge: { alignItems: 'center' },
   confidencePct: { fontSize: 22, fontWeight: '800' },
   confidenceLabel: { color: COLORS.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.8, marginTop: 1 },
+  signalFitHint: { color: COLORS.textMuted, fontSize: 10, lineHeight: 14, marginTop: -8, marginBottom: 10 },
 
   signalsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
   signalPill: {

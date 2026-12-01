@@ -784,7 +784,7 @@ class EvidenceSignal(BaseModel):
     label: str            # "Recovery", "Sleep", "Protein", "Bench Trend", "Shoulder Pain"
     value: str             # human-readable current value: "84%", "7h42m", "162g", "+5kg", "None"
     favorable: bool        # True = this signal supports today's decision, False = against it
-    weight: float = 1.0    # relative weight this signal had in the confidence calc, for transparency
+    weight: float = 1.0    # relative weight in the signal-alignment calculation
 
 
 class WhyNotItem(BaseModel):
@@ -794,8 +794,8 @@ class WhyNotItem(BaseModel):
 
 class DecisionCenter(BaseModel):
     decision: str                      # "Heavy Push Day", "Rest Day", "Deload Week"
-    confidence_pct: int = Field(ge=0, le=100)
-    signals: List[EvidenceSignal]      # the real numbers confidence was computed from
+    confidence_pct: int = Field(ge=0, le=100)  # legacy name: weighted signal alignment, not probability
+    signals: List[EvidenceSignal]      # source values used to calculate signal alignment
     reasoning: str                     # short LLM sentence explaining the decision, grounded in `signals`
     expected_outcome: Optional[str] = None
     alternative: Optional[str] = None  # what to do instead if a named signal worsens

@@ -1,27 +1,19 @@
 """
 AI Decision Center — backs the "Today's Decision" card.
 
-Design principle, stated explicitly because it's the entire point of this
-file: confidence is NEVER asked of an LLM. An LLM hallucinating "94%
-confidence" is a number nobody can audit or trust. Instead:
+The displayed percentage is a deterministic **signal-alignment score**:
+the weighted share of available evidence signals that support the selected
+decision. The historical API field remains named `confidence_pct` for
+backward compatibility, but this score is NOT a calibrated probability
+that the recommendation is correct.
 
-  1. Every signal below (recovery score, sleep, protein adherence, bench
-     trend, injury status) is read from data that already exists and
-     already drives other parts of the app (recovery_agent,
-     progress_agent, nutrition targets, injury_profiles, exercise_logs).
-  2. `favorable` is a deterministic boolean per signal — a plain
-     threshold check, no LLM involved.
-  3. confidence_pct is a weighted average of `favorable` signals — pure
-     arithmetic, reproducible, and traceable back to the exact signals
-     shown alongside it.
-  4. The LLM is used ONLY to phrase `reasoning` as a sentence — and it is
-     given the already-computed signals/decision as fixed input, so it
-     describes them rather than invents new ones. If the LLM call fails,
-     a deterministic template sentence is used instead — the card never
-     silently degrades to fabricated text.
+1. Signals are read from existing athlete records and domain services.
+2. Each signal's favourable status is a deterministic threshold result.
+3. The score is reproducible weighted arithmetic over those visible signals.
+4. The LLM only phrases the explanation; it cannot invent the score or facts.
 
-This keeps the "Confidence 96%" promise honest: every percent point in it
-traces back to a real signal the user can see right next to it.
+Outcome accuracy is tracked separately and is based on athlete feedback for
+resolved decisions.
 """
 import logging
 from datetime import date, timedelta
@@ -36,6 +28,20 @@ from services.agent_state_store import get_agent_state
 from services.nutrition import calculate_macros
 
 logger = logging.getLogger(__name__)
+
+
+def compute_signal_alignment_pct(signals: list[EvidenceSignal]) -> int:
+    """Weighted share of available evidence signals marked favourable.
+
+    This is a transparent alignment indicator, not a probability or a
+    calibrated measure of recommendation correctness.
+    """
+    weighted = [signal for signal in signals if signal.weight > 0]
+    total_weight = sum(signal.weight for signal in weighted)
+    if total_weight <= 0:
+        return 0
+    favorable_weight = sum(signal.weight for signal in weighted if signal.favorable)
+    return round((favorable_weight / total_weight) * 100)
 
 
 def _recent_bench_style_trend(
@@ -297,11 +303,9 @@ def build_decision_center(
     else:
         decision = "Training Day"
 
-    # ── Confidence: weighted % of favorable signals. Pure arithmetic —
-    # every input is one of the EvidenceSignal rows shown right above it.
-    total_weight = sum(s.weight for s in signals)
-    favorable_weight = sum(s.weight for s in signals if s.favorable and s.weight > 0)
-    confidence_pct = round((favorable_weight / total_weight) * 100) if total_weight else 0
+    # ── Signal alignment: weighted share of evidence that supports this decision.
+    # Keep the API/storage field name confidence_pct for existing clients.
+    signal_alignment_pct = compute_signal_alignment_pct(signals)
 
     # ── Reasoning: short deterministic fallback always available; an LLM
     # paraphrase is attempted but never required for the card to work. ──
@@ -370,7 +374,7 @@ def build_decision_center(
 
     return DecisionCenter(
         decision=decision,
-        confidence_pct=confidence_pct,
+        confidence_pct=signal_alignment_pct,
         signals=signals,
         reasoning=reasoning,
         expected_outcome=expected_outcome,
