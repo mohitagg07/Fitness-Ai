@@ -36,6 +36,7 @@ import MomentumCard from './MomentumCard';
 import Reveal from '../shared/Reveal';
 import { resolveFocusVisual } from './focusVisuals';
 import SinceYesterdayCard from './SinceYesterdayCard';
+import HabitRhythmCard from './HabitRhythmCard';
 import { blurWebFocus } from '../../utils/blurWebFocus';
 
 interface DashboardSummary {
@@ -861,6 +862,8 @@ export default function DashboardScreen() {
               : null}
           />
         ) : null}
+
+        <HabitRhythmCard />
 
         <View style={styles.coachNote}>
           <View style={styles.coachNoteHeader}>

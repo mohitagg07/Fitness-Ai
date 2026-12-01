@@ -5,7 +5,7 @@
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  missionApi, dashboardApi, analyticsApi, reviewApi, programApi,
+  missionApi, dashboardApi, analyticsApi, reviewApi, programApi, habitApi,
 } from '../utils/api';
 import api from '../utils/api';
 import { qk, STALE } from '../lib/queryKeys';
@@ -84,6 +84,14 @@ export function useConsistency(enabled = true) {
   });
 }
 
+export function useHabitProfile() {
+  return useQuery({
+    queryKey: qk.habits.profile(),
+    queryFn: async () => (await habitApi.getProfile()).data,
+    staleTime: STALE.medium,
+  });
+}
+
 export function useRefreshDashboard() {
   const queryClient = useQueryClient();
   return useCallback(() => Promise.all([
@@ -93,6 +101,7 @@ export function useRefreshDashboard() {
     queryClient.invalidateQueries({ queryKey: qk.program.all }),
     queryClient.invalidateQueries({ queryKey: qk.coachTimeline.all }),
     queryClient.invalidateQueries({ queryKey: qk.consistency.all }),
+    queryClient.invalidateQueries({ queryKey: qk.habits.all }),
   ]), [queryClient]);
 }
 

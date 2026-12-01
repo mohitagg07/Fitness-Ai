@@ -177,6 +177,8 @@ def build_habit_profile(
             "late_days": [],
             "weekend_nutrition_dip": None,
             "typical_schedule": {},
+            "computed_from_sessions": total_sessions,
+            "minimum_sessions_required": MIN_SESSIONS_FOR_HABITS,
         }
 
     avoided = _avoided_days(sessions)
@@ -208,6 +210,7 @@ def build_habit_profile(
         "typical_schedule": schedule.get("days", {}),
         "summary": " ".join(notes),
         "computed_from_sessions": total_sessions,
+        "minimum_sessions_required": MIN_SESSIONS_FOR_HABITS,
     }
 
 
@@ -229,6 +232,7 @@ def cache_habit_profile(
         **agent_state,
         "habit_profile": profile,
         "habit_profile_at": str(athlete_today),
+        "habit_profile_timezone_name": timezone_name,
     })
     return profile
 
@@ -242,7 +246,14 @@ def get_cached_habit_profile(user_id: str, timezone_name: str = "UTC") -> dict:
     agent_state = get_agent_state(user_id)
     cached = agent_state.get("habit_profile")
     cached_at = agent_state.get("habit_profile_at")
+    cached_timezone = agent_state.get("habit_profile_timezone_name")
     athlete_today = local_today(timezone_name)
-    if cached and cached_at == str(athlete_today):
+    if (
+        cached
+        and cached_at == str(athlete_today)
+        and cached_timezone == timezone_name
+    ):
         return cached
-    return build_habit_profile(user_id, athlete_today, timezone_name)
+    # Refresh the shared cache when either the athlete-local date or timezone
+    # changes. This avoids reusing a UTC/previous-zone schedule as local truth.
+    return cache_habit_profile(user_id, athlete_today, timezone_name)

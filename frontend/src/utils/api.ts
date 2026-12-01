@@ -397,6 +397,12 @@ export const missionApi = {
   }),
 };
 
+export const habitApi = {
+  getProfile: () => api.get('/habits', {
+    params: { timezone_name: getLocalTimezoneName() },
+  }),
+};
+
 export const recoveryApi = {
   getTodayCheckIn: () => api.get('/recovery/check-in/today', {
     params: { timezone_name: getLocalTimezoneName() },

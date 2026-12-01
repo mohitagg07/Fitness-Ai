@@ -52,6 +52,10 @@ export const qk = {
   consistency: {
     all: ['consistency'] as const,
   },
+  habits: {
+    all: ['habits'] as const,
+    profile: () => [...qk.habits.all, 'profile'] as const,
+  },
   profile: {
     all: ['profile'] as const,
     me: () => [...qk.profile.all, 'me'] as const,
