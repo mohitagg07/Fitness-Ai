@@ -32,7 +32,15 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-interface Signal { label: string; value: string; favorable: boolean; }
+interface Signal { label: string; value: string; favorable: boolean; weight?: number; }
+
+function signalIsWeighted(signal: Signal): boolean {
+  if (typeof signal.weight === 'number') return signal.weight > 0;
+  const label = signal.label.toLowerCase();
+  const value = signal.value.toLowerCase();
+  if (label.startsWith('reported ') || label === 'recovery data coverage') return false;
+  return !/not reported|not logged|insufficient|no injury information/.test(value);
+}
 interface WhyNotItem { option: string; reason: string; }
 interface TodayDecision {
   id: string;
@@ -87,6 +95,8 @@ function TodaysDecisionCard() {
   }
 
   const cc = signalFitColor(decision.confidence_pct);
+  const weightedSignalCount = (decision.signals || []).filter(signalIsWeighted).length;
+  const signalCount = decision.signals?.length || 0;
 
   return (
     <View style={styles.card}>
@@ -116,26 +126,37 @@ function TodaysDecisionCard() {
       {/* Evidence signal pills */}
       {decision.signals?.length > 0 && (
         <View style={styles.signalsRow}>
-          {decision.signals.map((s, i) => (
-            <View
-              key={i}
-              style={[
-                styles.signalPill,
-                { borderColor: (s.favorable ? COLORS.recoveryHigh : COLORS.recoveryLow) + '55' },
-              ]}
-            >
-              <Ionicons
-                name={s.favorable ? 'checkmark-circle' : 'close-circle'}
-                size={10}
-                color={s.favorable ? COLORS.recoveryHigh : COLORS.recoveryLow}
-              />
-              <Text style={styles.signalLabel}>{s.label}</Text>
-              <Text style={[styles.signalValue, { color: s.favorable ? COLORS.recoveryHigh : COLORS.textSecondary }]}>
-                {s.value}
-              </Text>
-            </View>
-          ))}
+          {decision.signals.map((s, i) => {
+            const weighted = signalIsWeighted(s);
+            const signalColor = weighted
+              ? (s.favorable ? COLORS.recoveryHigh : COLORS.recoveryLow)
+              : COLORS.textMuted;
+            return (
+              <View
+                key={i}
+                style={[
+                  styles.signalPill,
+                  { borderColor: weighted ? signalColor + '55' : COLORS.border },
+                ]}
+              >
+                <Ionicons
+                  name={!weighted ? 'information-circle-outline' : s.favorable ? 'checkmark-circle' : 'close-circle'}
+                  size={10}
+                  color={signalColor}
+                />
+                <Text style={styles.signalLabel}>{s.label}</Text>
+                <Text style={[styles.signalValue, { color: weighted && s.favorable ? COLORS.recoveryHigh : COLORS.textSecondary }]}>
+                  {s.value}
+                </Text>
+              </View>
+            );
+          })}
         </View>
+      )}
+      {signalCount > 0 && (
+        <Text style={styles.signalCoverageHint}>
+          {weightedSignalCount} of {signalCount} signals contribute to Signal Fit. Grey signals are contextual or unavailable, not negative.
+        </Text>
       )}
 
       <TouchableOpacity
@@ -208,6 +229,7 @@ const styles = StyleSheet.create({
   confidencePct: { fontSize: 22, fontWeight: '800' },
   confidenceLabel: { color: COLORS.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.8, marginTop: 1 },
   signalFitHint: { color: COLORS.textMuted, fontSize: 10, lineHeight: 14, marginTop: -8, marginBottom: 10 },
+  signalCoverageHint: { color: COLORS.textMuted, fontSize: 9, lineHeight: 13, marginTop: 4, marginBottom: 6 },
 
   signalsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
   signalPill: {

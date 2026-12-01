@@ -29,6 +29,7 @@ interface Signal {
   label: string;
   value: string;
   favorable: boolean;
+  weight?: number;
 }
 
 interface Decision {
@@ -53,6 +54,14 @@ interface Accuracy {
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+function signalIsWeighted(signal: Signal): boolean {
+  if (typeof signal.weight === 'number') return signal.weight > 0;
+  const label = signal.label.toLowerCase();
+  const value = signal.value.toLowerCase();
+  if (label.startsWith('reported ') || label === 'recovery data coverage') return false;
+  return !/not reported|not logged|insufficient|no injury information/.test(value);
+}
+
 function outcomeColor(outcome: Decision['outcome']) {
   if (outcome === 'correct') return COLORS.recoveryHigh;
   if (outcome === 'incorrect') return COLORS.recoveryLow;
@@ -181,7 +190,7 @@ export default function DecisionScreen() {
         <Text style={styles.headerTitle}>DECISION HISTORY</Text>
         <Text style={styles.headerSub}>Every AI recommendation, tracked with evidence</Text>
         <Text style={styles.signalFitExplainer}>
-          Signal fit is the weighted share of available evidence supporting a decision, not a probability of correctness.
+          Signal fit is the weighted share of available evidence supporting a decision, not a probability of correctness. Grey signals are contextual or unavailable and do not count as negative evidence.
         </Text>
       </View>
 
@@ -268,17 +277,23 @@ function DecisionCard({
       {/* Signal pills */}
       {decision.signals && decision.signals.length > 0 && (
         <View style={styles.signalsRow}>
-          {decision.signals.map((s, i) => (
-            <View key={i} style={[styles.signalPill, { borderColor: s.favorable ? COLORS.recoveryHigh + '60' : COLORS.recoveryLow + '60' }]}>
-              <Ionicons
-                name={s.favorable ? 'checkmark-circle' : 'close-circle'}
-                size={10}
-                color={s.favorable ? COLORS.recoveryHigh : COLORS.recoveryLow}
-              />
-              <Text style={styles.signalLabel}>{s.label}</Text>
-              <Text style={[styles.signalValue, { color: s.favorable ? COLORS.recoveryHigh : COLORS.textSecondary }]}>{s.value}</Text>
-            </View>
-          ))}
+          {decision.signals.map((s, i) => {
+            const weighted = signalIsWeighted(s);
+            const signalColor = weighted
+              ? (s.favorable ? COLORS.recoveryHigh : COLORS.recoveryLow)
+              : COLORS.textMuted;
+            return (
+              <View key={i} style={[styles.signalPill, { borderColor: weighted ? signalColor + '60' : COLORS.border }]}>
+                <Ionicons
+                  name={!weighted ? 'information-circle-outline' : s.favorable ? 'checkmark-circle' : 'close-circle'}
+                  size={10}
+                  color={signalColor}
+                />
+                <Text style={styles.signalLabel}>{s.label}</Text>
+                <Text style={[styles.signalValue, { color: weighted && s.favorable ? COLORS.recoveryHigh : COLORS.textSecondary }]}>{s.value}</Text>
+              </View>
+            );
+          })}
         </View>
       )}
 

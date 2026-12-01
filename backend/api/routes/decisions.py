@@ -124,6 +124,7 @@ async def save_today_decision(
                 "label": s.label,
                 "value": s.value,
                 "favorable": s.favorable,
+                "weight": s.weight,
             }
             for s in center.signals
         ],
