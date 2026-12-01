@@ -21,6 +21,7 @@ from schemas.models import NutritionCreate, Goal
 from core.security import get_current_user
 from db.supabase_client import get_supabase, get_full_user_context, upsert_agent_state
 from services.nutrition import calculate_macros, is_training_day_for_user
+from services.athlete_data_quality import nutrition_measurement_confidence as build_nutrition_measurement_confidence
 from services.timezone import local_today, resolve_timezone_name
 from agents.nutrition_agent import run_nutrition_agent
 from services.rewards import award_daily_nutrition_targets
@@ -31,17 +32,8 @@ router = APIRouter(tags=["Nutrition"])
 
 
 def _nutrition_measurement_confidence(profile: dict) -> dict:
-    required = ("weight_kg", "height_cm", "age", "gender")
-    missing = [name for name in required if profile.get(name) is None]
-    return {
-        "nutrition_target_source": "profile" if not missing else "estimated_defaults",
-        "nutrition_target_confidence": "personalized" if not missing else "estimated",
-        "missing_measurements": missing,
-        "measurement_sources": {
-            name: "profile" if profile.get(name) is not None else "estimated_default"
-            for name in required
-        },
-    }
+    """Compatibility wrapper; canonical provenance rules live in services."""
+    return build_nutrition_measurement_confidence(profile)
 
 
 # ─── Targets ─────────────────────────────────────────────────────────────────

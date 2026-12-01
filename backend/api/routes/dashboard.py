@@ -12,7 +12,7 @@ from db.supabase_client import get_supabase, get_full_user_context
 from schemas.models import Goal
 from services.nutrition import calculate_macros, is_training_day_for_user
 from services.timezone import local_now, resolve_timezone_name
-from api.routes.nutrition import _nutrition_measurement_confidence
+from services.athlete_data_quality import nutrition_measurement_confidence
 from agents.nutrition_agent import run_nutrition_agent
 from agents.workout_agent import run_workout_agent
 from agents.progress_agent import run_progress_agent
@@ -92,12 +92,15 @@ async def get_dashboard_summary(
             asyncio.to_thread(run_progress_agent, user_id, goal, target_date=target_day),
         )
         targets = calculate_macros(weight_kg, height_cm, age, gender, goal, is_training_day=training_day)
+        nutrition_inputs_complete = not nutrition_measurement_confidence(profile)["missing_measurements"]
 
         recovery_decision = await asyncio.to_thread(
             run_recovery_agent,
             user_id,
             sleep_hours=None,
             planned_workout_type=workout_decision.recommended_type,
+            protein_target_g=targets["protein_g"] if nutrition_inputs_complete else None,
+            calorie_target=targets["calories"] if nutrition_inputs_complete else None,
             target_date=target_day,
         )
 
@@ -107,7 +110,7 @@ async def get_dashboard_summary(
         protein_remaining = max(0.0, targets["protein_g"] - consumed["protein_g"])
         water_remaining_ml = max(0, targets["water_ml"] - int(consumed["water_ml"]))
 
-        if recovery_decision.action == "rest":
+        if recovery_decision.action in {"rest", "pain_review", "check_in"}:
             next_task = recovery_decision.message
         elif workout_decision.rescheduled:
             next_task = workout_decision.message
@@ -123,7 +126,7 @@ async def get_dashboard_summary(
         return {
             "date": str(target_day),
             "timezone_name": resolved_timezone,
-            **_nutrition_measurement_confidence(profile),
+            **nutrition_measurement_confidence(profile),
             "greeting": f"Ready to train, {full_name}?",
             "mission_text": next_task,
             "calories_remaining": calories_remaining,

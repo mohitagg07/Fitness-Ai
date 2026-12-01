@@ -99,7 +99,7 @@ def _patch_meal_plan_route(monkeypatch):
             return FakeTable()
 
     monkeypatch.setattr(nutrition_routes, "get_supabase", lambda: FakeSupabase())
-    monkeypatch.setattr(nutrition_routes, "is_training_day_for_user", lambda _user_id: False)
+    monkeypatch.setattr(nutrition_routes, "is_training_day_for_user", lambda _user_id, target_date=None: False)
     monkeypatch.setattr(
         nutrition_routes,
         "get_full_user_context",

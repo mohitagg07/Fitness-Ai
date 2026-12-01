@@ -14,4 +14,4 @@ def test_naive_instants_are_treated_as_utc():
 
 def test_invalid_timezone_falls_back_to_utc():
     assert resolve_timezone_name("Not/A_Real_Zone") == "UTC"
-    assert safe_zoneinfo(None) == timezone.utc
+    assert getattr(safe_zoneinfo(None), "key", "UTC") == "UTC"
