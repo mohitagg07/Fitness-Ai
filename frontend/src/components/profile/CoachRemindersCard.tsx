@@ -7,6 +7,7 @@ import Constants from 'expo-constants';
 import { COLORS, alpha } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import PressableScale from '../ui/PressableScale';
+import { notificationsApi } from '../../utils/api';
 import {
   DEFAULT_WELLNESS_REMINDERS,
   loadWellnessReminderSettings,
@@ -22,23 +23,60 @@ export default function CoachRemindersCard() {
   const [settings, setSettings] = useState<WellnessReminderSettings>(DEFAULT_WELLNESS_REMINDERS);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [syncState, setSyncState] = useState<'loading' | 'account' | 'device'>('loading');
   const androidExpoGo = Platform.OS === 'android' && Constants.appOwnership === 'expo';
 
   useEffect(() => {
     let cancelled = false;
-    void loadWellnessReminderSettings().then(async (saved) => {
-      if (cancelled) return;
-      setSettings(saved);
-      setLoaded(true);
+    void (async () => {
+      const local = await loadWellnessReminderSettings();
       try {
-        await syncWellnessReminders(saved);
-      } catch (error) {
-        console.warn('[VYRN] Reminder schedules could not be restored', error);
+        const response = await notificationsApi.getWellnessPreferences();
+        const data = response.data || {};
+        const accountSettings: WellnessReminderSettings = {
+          hydration: data.hydration_enabled === true,
+          protein: data.protein_enabled === true,
+          sleep: data.sleep_enabled === true,
+          bedtime: typeof data.bedtime_local === 'string' ? data.bedtime_local.slice(0, 5) : DEFAULT_WELLNESS_REMINDERS.bedtime,
+          gymTime: typeof data.gym_time_local === 'string' ? data.gym_time_local.slice(0, 5) : '',
+        };
+        if (cancelled) return;
+        setSettings(accountSettings);
+        setSyncState('account');
+        await saveWellnessReminderSettings(accountSettings);
+      } catch {
+        if (cancelled) return;
+        setSettings(local);
+        setSyncState('device');
+        try { await syncWellnessReminders(local); }
+        catch (error) { console.warn('[VYRN] Reminder schedules could not be restored', error); }
+      } finally {
+        if (!cancelled) setLoaded(true);
       }
-    });
+    })();
     return () => { cancelled = true; };
   }, []);
 
+  const persistSettings = async (next: WellnessReminderSettings) => {
+    await saveWellnessReminderSettings(next);
+    setSettings(next);
+    try {
+      await notificationsApi.updateWellnessPreferences({
+        hydration_enabled: next.hydration,
+        protein_enabled: next.protein,
+        sleep_enabled: next.sleep,
+        bedtime_local: next.bedtime,
+        gym_time_local: next.gymTime || null,
+      });
+      setSyncState('account');
+    } catch {
+      setSyncState('device');
+      Alert.alert(
+        'Saved on this device',
+        'Your reminder still works on this device, but account sync is unavailable. Apply MIGRATION_v22_wellness_reminder_preferences.sql to enable sync across devices.',
+      );
+    }
+  };
   const setReminder = async (key: ReminderKey, enabled: boolean) => {
     if (!loaded || saving) return;
     if (enabled) {
@@ -55,10 +93,9 @@ export default function CoachRemindersCard() {
     const next = { ...settings, [key]: enabled };
     setSaving(true);
     try {
-      await saveWellnessReminderSettings(next);
-      setSettings(next);
+      await persistSettings(next);
     } catch {
-      Alert.alert('Could not update reminders', 'Please try again. Your current settings have been kept.');
+      Alert.alert('Could not update reminders', 'Your current settings have been kept. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -72,7 +109,7 @@ export default function CoachRemindersCard() {
     }
     setSaving(true);
     try {
-      await saveWellnessReminderSettings(settings);
+      await persistSettings(settings);
     } catch {
       Alert.alert('Could not save bedtime', 'Please try again.');
     } finally {
@@ -88,7 +125,7 @@ export default function CoachRemindersCard() {
     }
     setSaving(true);
     try {
-      await saveWellnessReminderSettings(settings);
+      await persistSettings(settings);
     } catch {
       Alert.alert('Could not save gym time', 'Please try again.');
     } finally {
@@ -121,6 +158,7 @@ export default function CoachRemindersCard() {
       <Text style={styles.description}>
         Turn on only the check-ins you want. These reminders are scheduled on this device and are off by default.
       </Text>
+      <Text style={styles.note}>{syncState === 'loading' ? 'Loading reminder settings…' : syncState === 'account' ? 'Your reminder preferences sync across your devices.' : 'Device-only settings until migration v22 is applied.'}</Text>
 
       <ReminderToggle
         title="Hydration check-ins"

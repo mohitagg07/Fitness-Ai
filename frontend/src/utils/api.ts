@@ -506,6 +506,9 @@ export const notificationsApi = {
   getPreferences: () => api.get('/notifications/preferences'),
   updatePreferences: (data: Record<string, boolean | string>) =>
     api.patch('/notifications/preferences', data),
+  getWellnessPreferences: () => api.get('/notifications/wellness-preferences'),
+  updateWellnessPreferences: (data: Record<string, boolean | string | null>) =>
+    api.patch('/notifications/wellness-preferences', data),
 };
 
 // Workout History — Hevy/Strong-style session history + full set detail.

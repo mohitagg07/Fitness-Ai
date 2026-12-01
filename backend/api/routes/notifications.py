@@ -30,6 +30,9 @@ from services.notification_preferences import (
     DEFAULT_PREFERENCES, deliver_preference_aware_push,
     get_notification_preferences, update_notification_preferences,
 )
+from services.wellness_preferences import (
+    get_wellness_preferences, update_wellness_preferences,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Notifications"])
@@ -39,6 +42,27 @@ class PushTokenIn(BaseModel):
     token: str
     platform: str | None = None
 
+
+class WellnessPreferencesUpdate(BaseModel):
+    hydration_enabled: bool | None = None
+    protein_enabled: bool | None = None
+    sleep_enabled: bool | None = None
+    bedtime_local: str | None = Field(default=None, max_length=5)
+    gym_time_local: str | None = Field(default=None, max_length=5)
+
+    @field_validator('bedtime_local', 'gym_time_local')
+    @classmethod
+    def validate_local_clock(cls, value: str | None) -> str | None:
+        if value is None or value == '':
+            return value
+        from datetime import time
+        if len(value) != 5:
+            raise ValueError('Use 24-hour HH:MM format.')
+        try:
+            time.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError('Use 24-hour HH:MM format.') from exc
+        return value
 
 class NotificationPreferencesUpdate(BaseModel):
     push_enabled: bool | None = None
@@ -92,6 +116,29 @@ async def patch_preferences(
     except Exception as exc:
         raise HTTPException(503, "Notification preferences could not be saved. Verify migration v20.") from exc
 
+
+@router.get('/wellness-preferences')
+async def get_wellness_preference_settings(current_user: dict = Depends(get_current_user)):
+    try:
+        return await asyncio.to_thread(get_wellness_preferences, current_user['user_id'])
+    except Exception as exc:
+        raise HTTPException(503, 'Wellness reminder sync is unavailable. Verify MIGRATION_v22_wellness_reminder_preferences.sql.') from exc
+
+
+@router.patch('/wellness-preferences')
+async def patch_wellness_preference_settings(
+    payload: WellnessPreferencesUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    try:
+        changes = payload.model_dump(exclude_unset=True)
+        return await asyncio.to_thread(
+            update_wellness_preferences, current_user['user_id'], changes
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(503, 'Wellness reminders could not be synced. Verify migration v22.') from exc
 
 @router.get("/")
 async def list_notifications(
