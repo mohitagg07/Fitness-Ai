@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 
 import { nutritionApi, progressApi, describeApiError } from '../../utils/api';
 import { COLORS, alpha } from '../../theme/colors';
@@ -31,6 +32,12 @@ import NutritionSearchModal from '../progress/NutritionSearchModal';
 
 type MacroKey = 'protein_g' | 'carbs_g' | 'fat_g';
 type MacroDefinition = { key: MacroKey; label: string; color: string };
+
+const MEAL_PLAN_IMAGES = [
+  'https://images.unsplash.com/photo-1719677775416-1dd6a93f1a73?auto=format&fit=crop&w=240&h=240&q=82',
+  'https://images.unsplash.com/photo-1661257711676-79a0fc533569?auto=format&fit=crop&w=240&h=240&q=82',
+  'https://images.unsplash.com/photo-1644704170910-a0cdf183649b?auto=format&fit=crop&w=240&h=240&q=82',
+];
 
 const MACROS: MacroDefinition[] = [
   { key: 'protein_g', label: 'Protein', color: COLORS.protein },
@@ -519,9 +526,14 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
                     {mealPlan.plans.map((plan: any, index: number) => (
                       <Card key={plan.meal || index} variant="flat" padding="md" style={styles.planMealCard}>
                         <View style={styles.planMealHeader}>
-                          <View style={[styles.mealIcon, { backgroundColor: alpha(index === 0 ? COLORS.calories : index === 1 ? COLORS.protein : COLORS.sleep, 0.12) }]}>
-                            <Ionicons name={index === 0 ? 'sunny-outline' : index === 1 ? 'restaurant-outline' : 'moon-outline'} size={16} color={index === 0 ? COLORS.calories : index === 1 ? COLORS.protein : COLORS.sleep} />
-                          </View>
+                          <Image
+                            source={{ uri: MEAL_PLAN_IMAGES[index % MEAL_PLAN_IMAGES.length] }}
+                            style={styles.planMealImage}
+                            contentFit="cover"
+                            transition={220}
+                            cachePolicy="memory-disk"
+                            accessibilityLabel={`Meal suggestion image for ${plan.meal}`}
+                          />
                           <View style={{ flex: 1, gap: 2 }}>
                             <Text style={styles.planMealTitle}>{plan.meal}</Text>
                             <Text style={styles.mealMeta}>Approx. {plan.approx_protein_g || 0}g protein · {plan.approx_carbs_g || 0}g carbs</Text>
@@ -609,11 +621,12 @@ const styles = StyleSheet.create({
   section: { gap: 12 },
   planHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   planRefresh: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border },
-  planMealCard: { gap: 10 },
-  planMealHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 2 },
-  planMealTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 14 },
-  planMealItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: COLORS.border },
-  planMealFood: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 12 },
+  planMealCard: { gap: 10, borderRadius: 16 },
+  planMealHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
+  planMealImage: { width: 58, height: 58, borderRadius: 12, backgroundColor: COLORS.cardElevated },
+  planMealTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20 },
+  planMealItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 9, borderTopWidth: 1, borderTopColor: COLORS.border },
+  planMealFood: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 13, flex: 1, flexShrink: 1 },
   planMealAmount: { color: COLORS.primaryBlue, fontFamily: FONTS.numericSemibold, fontSize: 12 },
   planFootnote: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
   macroHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
