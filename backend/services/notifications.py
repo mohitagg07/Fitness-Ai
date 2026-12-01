@@ -26,6 +26,7 @@ import logging
 from datetime import date
 
 from services.timezone import local_today, resolve_timezone_name
+from services.decision_run_store import get_latest_decision_run
 
 logger = logging.getLogger(__name__)
 
@@ -322,7 +323,10 @@ def save_notifications(
     from db.supabase_client import get_supabase
     sb = get_supabase()
     resolved_timezone = resolve_notification_timezone(user_id, timezone_name)
-    today = str(local_today(resolved_timezone))
+    local_day = local_today(resolved_timezone)
+    today = str(local_day)
+    latest_run = get_latest_decision_run(user_id, local_day)
+    decision_run_id = latest_run.get("id") if latest_run else None
     saved = []
     for n in notifications:
         existing = (
@@ -347,6 +351,8 @@ def save_notifications(
             "data":       n.get("data") or {},
             "read":       False,
         }
+        if decision_run_id:
+            row["decision_run_id"] = decision_run_id
         try:
             res = sb.table("notifications").insert(row).execute()
             if res.data:

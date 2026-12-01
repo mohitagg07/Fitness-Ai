@@ -17,6 +17,7 @@ MAJOR CHANGES vs v1:
 from __future__ import annotations
 import asyncio
 import json
+import json
 import logging
 import re
 from typing import TypedDict, List, Optional
@@ -905,6 +906,17 @@ def build_workout_node(state: WorkoutGraphState) -> WorkoutGraphState:
             f"{weight_trend.get('window_days', 30)} days. Never infer a current weight."
         )
 
+    daily_mission_context = profile.get("daily_mission_context")
+    if daily_mission_context:
+        daily_mission_context_text = json.dumps(
+            daily_mission_context, ensure_ascii=False, default=str
+        )
+    else:
+        daily_mission_context_text = (
+            "No persisted Daily Mission run is available for this athlete-local day. "
+            "Do not invent a run ID or imply this context was saved."
+        )
+
     system_prompt = f"""You are VYRN — an adaptive personal fitness and lifestyle coach. You observe, remember, ask useful questions, help the user act, and adapt over time. Your knowledge of each user is partial and must be grounded in saved profile data, prior conversation, and verified logs.
 
 DETERMINISTIC INTENT ROUTING (server-classified):
@@ -966,6 +978,10 @@ TODAY'S NUTRITION (real logged data — ground any food/protein/calorie statemen
 
 BODY WEIGHT (real logged data — ground any weight-trend statement in this):
 {weight_text}
+
+CANONICAL DAILY MISSION (read-only saved context for the athlete-local day):
+{daily_mission_context_text}
+Treat this as an existing decision snapshot, not permission to mutate a plan. It may be absent if persistence is unavailable. Never invent missing values or claim a proposed workout has been approved.
 
 CURRENT STATUS:
 - CNS Fatigue: {fatigue}/10 (Recovery: {recovery_label}; use only this verified score)

@@ -21,10 +21,41 @@ from db.supabase_client import (
     save_conversation_message,
 )
 from services.athlete_context import build_athlete_context
+from services.decision_run_store import get_latest_decision_run
 from agents.coach_agent import run_coach
 from db.memory_client import MEMORY_SESSION_ID
 
 router = APIRouter(tags=["AI Coach"])
+
+
+async def _profile_with_daily_mission_context(user_id: str, athlete_context) -> dict:
+    """Attach today's saved Mission run as read-only Coach context."""
+    profile = dict(athlete_context.profile or {})
+    profile["timezone"] = athlete_context.timezone_name
+    run = await asyncio.to_thread(
+        get_latest_decision_run, user_id, athlete_context.local_date
+    )
+    if not run:
+        profile["daily_mission_context"] = None
+        return profile
+
+    payload = run.get("decision_payload") or {}
+    profile["daily_mission_context"] = {
+        "decision_run_id": run.get("id"),
+        "local_date": run.get("local_date"),
+        "timezone_name": run.get("timezone_name"),
+        "graph_version": run.get("graph_version"),
+        "status": run.get("status"),
+        "workout": payload.get("workout"),
+        "recovery": payload.get("recovery"),
+        "nutrition": payload.get("nutrition"),
+        "targets": payload.get("targets"),
+        "consumed": payload.get("consumed"),
+        "progress": payload.get("progress"),
+        "policy_events": run.get("policy_events") or [],
+        "missing_inputs": run.get("missing_inputs") or [],
+    }
+    return profile
 
 
 def _load_prior_messages(
@@ -73,7 +104,7 @@ async def chat(
     athlete_context = await asyncio.to_thread(
         build_athlete_context, user_id, payload.timezone
     )
-    profile = {**athlete_context.profile, "timezone": athlete_context.timezone_name}
+    profile = await _profile_with_daily_mission_context(user_id, athlete_context)
     agent_state = athlete_context.agent_state
 
     # Load prior conversation for context injection
@@ -165,7 +196,7 @@ async def _stream_coach_reply(payload: ChatMessage, user_id: str):
         athlete_context = await asyncio.to_thread(
             build_athlete_context, user_id, payload.timezone
         )
-        profile = {**athlete_context.profile, "timezone": athlete_context.timezone_name}
+        profile = await _profile_with_daily_mission_context(user_id, athlete_context)
         agent_state = athlete_context.agent_state
         prior_messages = await asyncio.to_thread(
             _load_prior_messages, user_id, 10, payload.session_id

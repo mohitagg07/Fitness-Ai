@@ -56,3 +56,4 @@ def test_save_notifications_deduplicates_by_athlete_local_date(monkeypatch):
 
     assert captured["filters"]["notif_date"] == "2026-12-01"
     assert saved[0]["notif_date"] == "2026-12-01"
+    assert captured["insert"]["decision_run_id"] == "run-123"

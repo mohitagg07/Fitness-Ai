@@ -24,6 +24,7 @@ from core.security import get_current_user
 from db.supabase_client import get_supabase
 from agents.decision_engine import build_decision_center
 from services.athlete_context import build_athlete_context
+from services.decision_run_store import get_latest_decision_run
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Decision History"])
@@ -79,6 +80,8 @@ async def save_today_decision(
         raise HTTPException(503, "Athlete context is temporarily unavailable.") from e
     today_date = athlete_context.local_date
     today = str(today_date)
+    latest_run = get_latest_decision_run(user_id, today_date)
+    decision_run_id = latest_run.get("id") if latest_run else None
     existing = (
         sb.table("ai_decisions")
         .select("id, decision, confidence_pct")
@@ -88,7 +91,12 @@ async def save_today_decision(
         .execute()
     )
     if existing.data:
-        return {"saved": False, "existing": existing.data[0], "reason": "already_saved_today"}
+        return {
+            "saved": False,
+            "existing": existing.data[0],
+            "reason": "already_saved_today",
+            "decision_run_id": decision_run_id,
+        }
 
     # Build the decision from the same context used to determine its local date.
     try:
@@ -126,10 +134,16 @@ async def save_today_decision(
         "outcome": "pending",
         "outcome_note": None,
     }
+    if decision_run_id:
+        row["decision_run_id"] = decision_run_id
     try:
         res = sb.table("ai_decisions").insert(row).execute()
         saved = res.data[0] if res.data else row
-        return {"saved": True, "decision": saved}
+        return {
+            "saved": True,
+            "decision": saved,
+            "decision_run_id": decision_run_id,
+        }
     except Exception as e:
         raise HTTPException(500, f"Failed to persist decision: {e}")
 

@@ -13,6 +13,7 @@ from schemas.models import Goal
 from services.nutrition import calculate_macros, is_training_day_for_user
 from agents.daily_mission_graph import run_daily_mission_graph
 from services.athlete_context import build_athlete_context
+from services.decision_run_store import get_latest_decision_run
 from agents.nutrition_agent import run_nutrition_agent
 from agents.workout_agent import run_workout_agent
 from agents.progress_agent import run_progress_agent
@@ -155,7 +156,11 @@ async def get_decision_center(
             athlete_context.local_date,
             athlete_context.timezone_name,
         )
-        return decision.model_dump()
+        latest_run = get_latest_decision_run(user_id, athlete_context.local_date)
+        response = decision.model_dump()
+        response["decision_run_id"] = latest_run.get("id") if latest_run else None
+        response["decision_run_status"] = latest_run.get("status") if latest_run else None
+        return response
     except Exception as e:
         logger.exception(f"get_decision_center failed: {e}")
         return JSONResponse(
