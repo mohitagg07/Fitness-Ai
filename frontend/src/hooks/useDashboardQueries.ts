@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   missionApi, dashboardApi, analyticsApi, reviewApi, programApi, habitApi,
 } from '../utils/api';
-import api from '../utils/api';
+import api, { getLocalTimezoneName } from '../utils/api';
 import { qk, STALE } from '../lib/queryKeys';
 
 async function fetchMissionSummary() {
@@ -78,7 +78,9 @@ export function useCoachTimeline(limit = 15) {
 export function useConsistency(enabled = true) {
   return useQuery({
     queryKey: qk.consistency.all,
-    queryFn: async () => (await api.get('/progress/consistency')).data,
+    queryFn: async () => (await api.get('/progress/consistency', {
+      params: { timezone_name: getLocalTimezoneName() },
+    })).data,
     staleTime: STALE.short,
     enabled,
   });

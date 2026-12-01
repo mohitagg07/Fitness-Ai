@@ -5,7 +5,11 @@ main.py mounts this at prefix="/api/progress".
 import asyncio
 
 from fastapi import APIRouter, Depends, Query
-from schemas.models import MetricsCreate
+from schemas.models import MetricsCreate, Goal
+from agents.recovery_agent import run_recovery_agent
+from agents.workout_agent import run_workout_agent
+from services.athlete_context import build_athlete_context
+from services.nutrition import calculate_macros, is_training_day_for_user
 from core.security import get_current_user
 from db.supabase_client import get_supabase
 from agents.consistency_agent import run_consistency_agent
@@ -344,10 +348,51 @@ async def get_consistency(
     (see agents/consistency_agent.py) — used by the Progress tab so the
     number and message stay identical wherever it's shown.
     """
-    result = run_consistency_agent(
-        current_user["user_id"],
-        target_date=local_today(timezone_name),
+    user_id = current_user["user_id"]
+    athlete = build_athlete_context(user_id, timezone_name)
+    profile = athlete.profile
+    target_day = athlete.local_date
+    goal_value = profile.get("goal") or "maintain"
+    goal = Goal(goal_value) if goal_value in Goal._value2member_map_ else Goal.maintain
+
+    workout = run_workout_agent(
+        user_id,
+        preferred_time=profile.get("workout_time_preference"),
+        target_date=target_day,
+    )
+    training_day = is_training_day_for_user(user_id, target_date=target_day)
+    measured_weight = profile.get("weight_kg")
+    measured_height = profile.get("height_cm")
+    measured_age = profile.get("age")
+    measured_gender = profile.get("gender")
+    measurements_complete = not athlete.profile_measurement_quality["missing_measurements"]
+
+    # Keep the recovery calculation identical to Daily Mission, including
+    # its documented fallback inputs. Only pass a protein target to the
+    # consistency score when the athlete has complete measurements.
+    targets = calculate_macros(
+        weight_kg=measured_weight if measured_weight is not None else 75,
+        height_cm=measured_height if measured_height is not None else 175,
+        age=measured_age if measured_age is not None else 28,
+        gender=measured_gender or "male",
+        goal=goal,
+        is_training_day=training_day,
+    )
+    recovery = run_recovery_agent(
+        user_id,
+        sleep_hours=profile.get("sleep_hours"),
+        planned_workout_type=workout.recommended_type,
+        protein_target_g=targets["protein_g"],
+        calorie_target=targets["calories"],
+        target_date=target_day,
         timezone_name=timezone_name,
+    )
+    result = run_consistency_agent(
+        user_id,
+        protein_target_g=targets["protein_g"] if measurements_complete else None,
+        target_date=target_day,
+        timezone_name=timezone_name,
+        recovery_decision=recovery,
     )
     return {
         "status":   result.status,
