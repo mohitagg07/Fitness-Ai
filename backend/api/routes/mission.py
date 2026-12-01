@@ -310,7 +310,12 @@ async def get_today_mission(
     measurement_sources = nutrition_quality["measurement_sources"]
     food_pref = profile.get("food_preference") or "non-veg"
     coach_style = profile.get("coach_style") or "friendly"
-    typical_schedule = await asyncio.to_thread(get_typical_schedule, user_id)
+    typical_schedule = await asyncio.to_thread(
+        get_typical_schedule,
+        user_id,
+        target_date=target_day,
+        timezone_name=athlete_context.timezone_name,
+    )
     training_time = _build_training_window(profile, typical_schedule, local_datetime)
 
     training_day = is_training_day_for_user(user_id, target_date=target_day)
@@ -342,7 +347,12 @@ async def get_today_mission(
             preferred_time=profile.get("workout_time_preference"),
             target_date=target_day,
         ),
-        asyncio.to_thread(run_progress_agent, user_id, goal),
+        asyncio.to_thread(
+            run_progress_agent,
+            user_id,
+            goal,
+            target_date=target_day,
+        ),
     )
 
     targets = calculate_macros(weight_kg, height_cm, age, gender, goal, is_training_day=training_day)
