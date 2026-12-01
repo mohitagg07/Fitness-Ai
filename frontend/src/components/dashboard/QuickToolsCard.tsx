@@ -28,7 +28,7 @@ const TOOLS: Array<{
 }> = [
   { icon: 'analytics-outline', label: 'Decisions', sub: 'Past calls & outcomes', color: COLORS.strainGlow, route: '/(tabs)/decisions' },
   { icon: 'flask-outline', label: 'What If?', sub: 'Simulate a change', color: COLORS.recoveryMed, route: '/(tabs)/simulate' },
-  { icon: 'body-outline', label: 'Form Check', sub: 'Camera feedback', color: COLORS.recoveryLow, route: '/(tabs)/formanalysis' },
+  { icon: 'body-outline', label: 'Vision Coach', sub: 'Recorded set analysis', color: COLORS.recoveryLow, route: '/(tabs)/formanalysis' },
 ];
 
 function QuickToolsCard() {

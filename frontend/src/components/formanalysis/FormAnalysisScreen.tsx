@@ -90,6 +90,7 @@ export default function FormAnalysisScreen() {
   const [movementKey, setMovementKey] = useState('squat');
   const [phaseKey, setPhaseKey] = useState<(typeof PHASES)[number]>('setup');
   const [recording, setRecording] = useState(false);
+  const [analysisConsent, setAnalysisConsent] = useState(false);
   const [analysis, setAnalysis] = useState<FormAnalysisResult | null>(null);
   const [history, setHistory] = useState<FormAnalysisResult[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -107,6 +108,13 @@ export default function FormAnalysisScreen() {
 
   const recordAndAnalyze = async () => {
     if (recording) return;
+    if (!analysisConsent) {
+      Alert.alert(
+        'Consent required',
+        'Choose the consent option below before recording. Your clip will be uploaded for temporary pose processing, then deleted; only the derived metrics and coaching cues are saved.',
+      );
+      return;
+    }
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
       Alert.alert(
@@ -157,6 +165,7 @@ export default function FormAnalysisScreen() {
       );
     } finally {
       setRecording(false);
+      setAnalysisConsent(false);
     }
   };
   const movement = useMemo(() => MOVEMENTS.find((item) => item.key === movementKey) || MOVEMENTS[0], [movementKey]);
@@ -184,9 +193,9 @@ export default function FormAnalysisScreen() {
         ]}
       >
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>VYRN PERFORMANCE LAB</Text>
-          <Text style={styles.title}>3D movement studio</Text>
-          <Text style={styles.subtitle}>Explore the muscles involved and work through the key technique checkpoints for each movement.</Text>
+          <Text style={styles.eyebrow}>VYRN VISION COACH</Text>
+          <Text style={styles.title}>Movement studio</Text>
+          <Text style={styles.subtitle}>Record a set for pose-based feedback, then use the interactive 3D reference to understand the movement and its key technique checkpoints.</Text>
         </View>
 
         <View style={styles.captureCard}>
@@ -195,7 +204,7 @@ export default function FormAnalysisScreen() {
               <Ionicons name="videocam-outline" size={19} color={COLORS.primaryGreen} />
             </View>
             <View style={styles.captureCopy}>
-              <Text style={styles.captureEyebrow}>CAMERA-BASED MOVEMENT CHECK</Text>
+              <Text style={styles.captureEyebrow}>RECORDED-SET POSE ANALYSIS</Text>
               <Text style={styles.captureTitle}>Record one set</Text>
               <Text style={styles.captureBody}>Capture 2–30 seconds from a side view. Keep your full body and the main joints visible.</Text>
             </View>
@@ -204,9 +213,34 @@ export default function FormAnalysisScreen() {
             <Ionicons name="eye-outline" size={14} color={COLORS.primaryBlue} />
             <Text style={styles.captureGuideText}>Use a stable phone position, clear lighting and a full-body frame. Select the matching movement below before recording.</Text>
           </View>
-          <PressableScale style={[styles.captureButton, recording && styles.captureButtonBusy]} onPress={() => void recordAndAnalyze()} disabled={recording}>
+          <PressableScale
+            style={styles.consentRow}
+            onPress={() => setAnalysisConsent((current) => !current)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: analysisConsent }}
+            accessibilityLabel="Consent to upload this recorded clip for temporary pose processing. The raw clip is deleted after analysis."
+          >
+            <View style={[styles.consentBox, analysisConsent && styles.consentBoxChecked]}>
+              {analysisConsent ? <Ionicons name="checkmark" size={13} color={COLORS.background} /> : null}
+            </View>
+            <View style={styles.consentCopy}>
+              <Text style={styles.consentTitle}>I consent to temporary video processing</Text>
+              <Text style={styles.consentDetail}>Required for this recording only. Raw video is deleted after analysis; derived metrics and cues are saved to your private history.</Text>
+            </View>
+          </PressableScale>
+          <PressableScale
+            style={[
+              styles.captureButton,
+              (recording || !analysisConsent) && styles.captureButtonBusy,
+              !analysisConsent && styles.captureButtonDisabled,
+            ]}
+            onPress={() => void recordAndAnalyze()}
+            disabled={recording || !analysisConsent}
+          >
             {recording ? <ActivityIndicator size="small" color={COLORS.background} /> : <Ionicons name="radio-button-on" size={16} color={COLORS.background} />}
-            <Text style={styles.captureButtonText}>{recording ? 'ANALYSING RECORDED SET…' : 'RECORD & ANALYSE SET'}</Text>
+            <Text style={styles.captureButtonText}>
+              {recording ? 'ANALYSING RECORDED SET…' : analysisConsent ? 'RECORD & ANALYSE SET' : 'CONSENT TO ENABLE CAMERA'}
+            </Text>
             {!recording ? <Ionicons name="arrow-forward" size={16} color={COLORS.background} /> : null}
           </PressableScale>
           <Text style={styles.privacyNote}>You choose when to record. The clip is processed temporarily and deleted after analysis; only the measured metrics and coaching cues are saved to your private history.</Text>
@@ -420,6 +454,13 @@ const styles = StyleSheet.create({
   captureGuideText: { color: COLORS.textSecondary, flex: 1, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
   captureButton: { minHeight: 46, borderRadius: 13, paddingHorizontal: 13, backgroundColor: COLORS.primaryGreen, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
   captureButtonBusy: { opacity: 0.7, justifyContent: 'center' },
+  captureButtonDisabled: { backgroundColor: COLORS.textDim },
+  consentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 11, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card },
+  consentBox: { width: 21, height: 21, borderRadius: 6, borderWidth: 1, borderColor: COLORS.textMuted, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  consentBoxChecked: { backgroundColor: COLORS.primaryGreen, borderColor: COLORS.primaryGreen },
+  consentCopy: { flex: 1, gap: 4 },
+  consentTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11 },
+  consentDetail: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
   captureButtonText: { flex: 1, color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.7 },
   privacyNote: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13 },
   analysisResult: { gap: 10, padding: 13, borderRadius: 15, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.borderLight },
