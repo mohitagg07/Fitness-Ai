@@ -192,8 +192,8 @@ def build_previous_session_comparison(
 @router.post("/sessions", status_code=201)
 async def create_session(
     payload: SessionCreate,
-    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
     user_id = current_user["user_id"]
     if payload.plan_version_id and not payload.client_request_id:
