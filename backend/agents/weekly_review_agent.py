@@ -55,6 +55,7 @@ class WeeklyReview:
     next_week_strategy: str         # LLM-generated narrative
     confidence: str                 # "Low" | "Medium" | "High"
     generated_at: str
+    performance_summary: dict = field(default_factory=dict)
 
 
 def _week_range(
@@ -104,7 +105,7 @@ def _get_week_exercise_logs(
     ).isoformat()
     res = (
         sb.table("exercise_logs")
-        .select("exercise_name, weight_kg, reps, logged_at, is_warmup")
+        .select("exercise_name, weight_kg, reps, rpe, logged_at, is_warmup")
         .eq("user_id", user_id)
         .gte("logged_at", start_utc)
         .lt("logged_at", end_utc)
@@ -143,6 +144,143 @@ def _get_prev_week_bests(
         if ex and w > bests.get(ex, 0):
             bests[ex] = w
     return bests
+
+
+REP_BANDS = (
+    (1, 3, "1–3 reps"),
+    (4, 6, "4–6 reps"),
+    (7, 9, "7–9 reps"),
+    (10, 12, "10–12 reps"),
+    (13, 15, "13–15 reps"),
+    (16, 20, "16–20 reps"),
+    (21, 10_000, "21+ reps"),
+)
+
+
+def _rep_band(reps: int) -> str | None:
+    for lower, upper, label in REP_BANDS:
+        if lower <= reps <= upper:
+            return label
+    return None
+
+
+def _best_sets_by_rep_band(logs: list[dict]) -> dict[tuple[str, str], dict]:
+    """Pick the heaviest valid working set for each exercise and rep band."""
+    best: dict[tuple[str, str], dict] = {}
+    for row in logs:
+        if row.get("is_warmup") is True:
+            continue
+        exercise = str(row.get("exercise_name") or "").strip()
+        try:
+            weight = float(row.get("weight_kg") or 0)
+            reps = int(row.get("reps") or 0)
+        except (TypeError, ValueError):
+            continue
+        band = _rep_band(reps)
+        if not exercise or weight <= 0 or reps <= 0 or band is None:
+            continue
+        key = (exercise.casefold(), band)
+        current = best.get(key)
+        if current is None or weight > current["weight_kg"]:
+            best[key] = {
+                "exercise": exercise,
+                "weight_kg": weight,
+                "reps": reps,
+                "rep_band": band,
+            }
+    return best
+
+
+def _build_performance_summary(
+    current_logs: list[dict],
+    previous_logs: list[dict],
+    current_start: date,
+    current_end: date,
+    previous_start: date,
+    previous_end: date,
+) -> dict:
+    """Combine comparable set trends, working volume and measured RPE."""
+    def valid_working_rows(rows: list[dict]) -> list[dict]:
+        output = []
+        for row in rows:
+            if row.get("is_warmup") is True:
+                continue
+            try:
+                weight = float(row.get("weight_kg") or 0)
+                reps = int(row.get("reps") or 0)
+            except (TypeError, ValueError):
+                continue
+            if weight > 0 and reps > 0:
+                output.append({**row, "weight_kg": weight, "reps": reps})
+        return output
+
+    current = valid_working_rows(current_logs)
+    previous = valid_working_rows(previous_logs)
+
+    def volume(rows: list[dict]) -> float:
+        return round(sum(row["weight_kg"] * row["reps"] for row in rows), 1)
+
+    def avg_rpe(rows: list[dict]) -> tuple[float | None, int]:
+        values = []
+        for row in rows:
+            try:
+                value = float(row.get("rpe"))
+            except (TypeError, ValueError):
+                continue
+            if 1 <= value <= 10:
+                values.append(value)
+        return (round(sum(values) / len(values), 1), len(values)) if values else (None, 0)
+
+    current_volume = volume(current)
+    previous_volume = volume(previous)
+    volume_change = (
+        round((current_volume - previous_volume) / previous_volume * 100)
+        if previous_volume > 0 else None
+    )
+    current_rpe, current_rpe_count = avg_rpe(current)
+    previous_rpe, previous_rpe_count = avg_rpe(previous)
+
+    current_bests = _best_sets_by_rep_band(current)
+    previous_bests = _best_sets_by_rep_band(previous)
+    comparisons = []
+    for key in current_bests.keys() & previous_bests.keys():
+        now = current_bests[key]
+        before = previous_bests[key]
+        delta = round(now["weight_kg"] - before["weight_kg"], 2)
+        direction = "improved" if delta >= 1.25 else "regressed" if delta <= -1.25 else "similar"
+        comparisons.append({
+            "exercise": now["exercise"],
+            "rep_band": now["rep_band"],
+            "previous_weight_kg": round(before["weight_kg"], 2),
+            "previous_reps": before["reps"],
+            "current_weight_kg": round(now["weight_kg"], 2),
+            "current_reps": now["reps"],
+            "delta_kg": delta,
+            "direction": direction,
+        })
+    comparisons.sort(key=lambda row: abs(row["delta_kg"]), reverse=True)
+
+    return {
+        "current_window": {"start": str(current_start), "end": str(current_end)},
+        "previous_window": {"start": str(previous_start), "end": str(previous_end)},
+        "working_sets": len(current),
+        "previous_working_sets": len(previous),
+        "working_volume_kg_reps": current_volume,
+        "previous_working_volume_kg_reps": previous_volume,
+        "volume_change_pct": volume_change,
+        "average_rpe": current_rpe,
+        "rpe_sets": current_rpe_count,
+        "previous_average_rpe": previous_rpe,
+        "previous_rpe_sets": previous_rpe_count,
+        "exercise_count": len({row.get("exercise_name") for row in current if row.get("exercise_name")}),
+        "comparable_strength_trends": comparisons[:10],
+        "comparable_exercise_bands": len(comparisons),
+        "limitations": [
+            "Strength changes are compared only within the same exercise and rep band.",
+            "Working volume is logged load multiplied by reps; it is not a direct measure of muscle growth.",
+            "RPE is averaged only across sets where the athlete supplied a valid 1–10 rating.",
+        ],
+    }
 
 
 def _get_planned_sessions_count(user_id: str, start: date, end: date) -> int:
@@ -188,10 +326,12 @@ ATHLETE PROFILE:
 COACH MEMORY (personal facts):
 {memories_text}
 
-Write a 3-4 sentence strategy in first-person coach voice. Be specific — mention actual numbers, 
-specific exercises, actual adjustments. Do NOT use bullet points. 
-Reference their actual data (e.g. "Your bench is up 2.5kg — add one more top set next week").
-End with one clear priority action for Monday.
+Write a 3-4 sentence strategy in first-person coach voice. Use only numbers present in the supplied data.
+Strength comparisons are valid only within the same exercise and rep band; never compare unrelated reps.
+Treat volume, RPE and recovery as observations, not proof of causation. If data is sparse, say so.
+Do NOT invent measurements, diagnose injury, prescribe calorie changes, or silently rewrite an approved plan.
+Any program change must be presented as a recommendation for athlete approval.
+Do NOT use bullet points. End with one clear, low-risk priority action for Monday.
 Maximum 80 words."""
 
     try:
@@ -259,7 +399,7 @@ def generate_weekly_review(
     exercise_logs = _get_week_exercise_logs(
         user_id, this_start, this_end, timezone_name
     )
-    prev_bests = _get_prev_week_bests(
+    prev_exercise_logs = _get_week_exercise_logs(
         user_id, prev_start, prev_end, timezone_name
     )
 
@@ -273,25 +413,29 @@ def generate_weekly_review(
             "reps": top.get("reps", 0),
         }
 
-    # Strength gains per exercise
-    curr_bests: dict[str, float] = {}
-    for l in exercise_logs:
-        ex = l.get("exercise_name", "")
-        w = l.get("weight_kg") or 0
-        if ex and w > curr_bests.get(ex, 0):
-            curr_bests[ex] = w
-
-    strength_gains = []
-    for ex, curr_w in curr_bests.items():
-        prev_w = prev_bests.get(ex, 0)
-        if prev_w > 0 and (curr_w - prev_w) >= 1.25:
-            strength_gains.append({
-                "exercise": ex,
-                "prev_kg": prev_w,
-                "curr_kg": curr_w,
-                "delta_kg": round(curr_w - prev_w, 2),
-            })
-    strength_gains.sort(key=lambda x: x["delta_kg"], reverse=True)
+    # Compare exercise performance only within matching rep bands.
+    performance_summary = _build_performance_summary(
+        exercise_logs,
+        prev_exercise_logs,
+        this_start,
+        this_end,
+        prev_start,
+        prev_end,
+    )
+    strength_gains = [
+        {
+            "exercise": trend["exercise"],
+            "rep_band": trend["rep_band"],
+            "prev_kg": trend["previous_weight_kg"],
+            "curr_kg": trend["current_weight_kg"],
+            "prev_reps": trend["previous_reps"],
+            "curr_reps": trend["current_reps"],
+            "delta_kg": trend["delta_kg"],
+        }
+        for trend in performance_summary["comparable_strength_trends"]
+        if trend["direction"] == "improved"
+    ]
+    strength_gains.sort(key=lambda item: item["delta_kg"], reverse=True)
 
     # ── Recovery ───────────────────────────────────────────────────────────
     # Use actual, dated user-entered recovery measurements. CNS fatigue is a
@@ -318,7 +462,10 @@ def generate_weekly_review(
 
     if strength_gains:
         top_gain = strength_gains[0]
-        highlights.append(f"{top_gain['exercise']}: +{top_gain['delta_kg']}kg vs last week.")
+        highlights.append(
+            f"{top_gain['exercise']}: +{top_gain['delta_kg']}kg in comparable "
+            f"{top_gain['rep_band']} working sets."
+        )
 
     if protein_adherence >= 90:
         highlights.append(f"Protein averaging {avg_protein:.0f}g/day — great nutrition discipline.")
@@ -367,6 +514,7 @@ def generate_weekly_review(
         "avg_recovery": avg_recovery,
         "strength_gains": strength_gains[:3],
         "best_lift": best_lift,
+        "performance_summary": performance_summary,
         "highlights": highlights,
         "needs_attention": needs_attention,
     }
@@ -403,4 +551,5 @@ def generate_weekly_review(
         next_week_strategy=narrative,
         confidence=confidence,
         generated_at=datetime.now(timezone.utc).isoformat(),
+        performance_summary=performance_summary,
     )

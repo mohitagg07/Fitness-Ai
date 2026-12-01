@@ -78,9 +78,12 @@ def _read_weekly_cache(
         )
         if res.data:
             row = res.data[0]
+            payload = row.get("payload") or {}
+            if "performance_summary" not in payload:
+                return None
             if require_fresh and not _is_weekly_cache_fresh(row.get("generated_at")):
                 return None
-            return {**row["payload"], "week_label": week_label, "generated_at": row["generated_at"]}
+            return {**payload, "week_label": week_label, "generated_at": row["generated_at"]}
     except Exception as e:
         # Missing table / connectivity issue — fall through to live generation
         # rather than failing the whole request over a cache-layer problem.
@@ -107,6 +110,7 @@ def _write_weekly_cache(user_id: str, week_label: str, review) -> None:
                 "calories_adherence_pct": review.calories_adherence_pct,
                 "best_lift": review.best_lift,
                 "strength_gains": review.strength_gains,
+                "performance_summary": review.performance_summary,
                 "highlights": review.highlights,
                 "needs_attention": review.needs_attention,
                 "next_week_strategy": review.next_week_strategy,
@@ -175,6 +179,7 @@ async def get_weekly_review(
         "calories_adherence_pct": review.calories_adherence_pct,
         "best_lift": review.best_lift,
         "strength_gains": review.strength_gains,
+        "performance_summary": review.performance_summary,
         "highlights": review.highlights,
         "needs_attention": review.needs_attention,
         "next_week_strategy": review.next_week_strategy,

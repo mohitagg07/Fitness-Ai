@@ -32,7 +32,33 @@ interface WeeklyReview {
   calories_target: number;
   calories_adherence_pct: number;
   best_lift: { exercise: string; weight_kg: number; reps: number };
-  strength_gains: Array<{ exercise: string; prev_kg: number; curr_kg: number; delta_kg: number }>;
+  strength_gains: Array<{ exercise: string; prev_kg: number; curr_kg: number; delta_kg: number; rep_band?: string; prev_reps?: number; curr_reps?: number }>;
+  performance_summary?: {
+    current_window?: { start: string; end: string };
+    previous_window?: { start: string; end: string };
+    working_sets?: number;
+    previous_working_sets?: number;
+    working_volume_kg_reps?: number;
+    previous_working_volume_kg_reps?: number;
+    volume_change_pct?: number | null;
+    average_rpe?: number | null;
+    rpe_sets?: number;
+    previous_average_rpe?: number | null;
+    previous_rpe_sets?: number;
+    exercise_count?: number;
+    comparable_strength_trends?: Array<{
+      exercise: string;
+      rep_band: string;
+      previous_weight_kg: number;
+      current_weight_kg: number;
+      previous_reps: number;
+      current_reps: number;
+      delta_kg: number;
+      direction: 'improved' | 'regressed' | 'similar';
+    }>;
+    comparable_exercise_bands?: number;
+    limitations?: string[];
+  };
   highlights: string[];
   needs_attention: string[];
   next_week_strategy: string;
@@ -235,6 +261,76 @@ export default function WeeklyReviewScreen() {
           <Text style={styles.statLabel}>Avg Calories</Text>
         </View>
       </View>
+
+      {/* Evidence-linked training performance */}
+      {review.performance_summary && (
+        <Section title="Training Performance">
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1, backgroundColor: '#0d0d0d', borderRadius: 10, padding: 11 }}>
+              <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>
+                {review.performance_summary.working_sets ?? 0}
+              </Text>
+              <Text style={{ color: COLORS.textDim, fontSize: 10 }}>Working sets</Text>
+            </View>
+            <View style={{ flex: 1, backgroundColor: '#0d0d0d', borderRadius: 10, padding: 11 }}>
+              <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>
+                {Math.round(review.performance_summary.working_volume_kg_reps ?? 0).toLocaleString()}
+              </Text>
+              <Text style={{ color: COLORS.textDim, fontSize: 10 }}>Volume · kg × reps</Text>
+            </View>
+            <View style={{ flex: 1, backgroundColor: '#0d0d0d', borderRadius: 10, padding: 11 }}>
+              <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>
+                {review.performance_summary.average_rpe ?? '—'}
+              </Text>
+              <Text style={{ color: COLORS.textDim, fontSize: 10 }}>
+                Avg RPE · {review.performance_summary.rpe_sets ?? 0} rated sets
+              </Text>
+            </View>
+          </View>
+          {review.performance_summary.volume_change_pct !== null
+            && review.performance_summary.volume_change_pct !== undefined && (
+            <Text style={{ color: COLORS.textMuted, fontSize: 11, marginTop: 9 }}>
+              Logged working volume {review.performance_summary.volume_change_pct >= 0 ? 'increased' : 'decreased'}{' '}
+              {Math.abs(review.performance_summary.volume_change_pct)}% versus the previous week
+              ({review.performance_summary.previous_working_sets ?? 0} working sets).
+            </Text>
+          )}
+          <View style={{ marginTop: 10, gap: 8 }}>
+            {(review.performance_summary.comparable_strength_trends || []).slice(0, 5).map((trend, index) => {
+              const tint = trend.direction === 'improved'
+                ? COLORS.recoveryHigh
+                : trend.direction === 'regressed'
+                  ? COLORS.recoveryLow
+                  : COLORS.textDim;
+              const sign = trend.delta_kg > 0 ? '+' : '';
+              return (
+                <View key={trend.exercise + trend.rep_band + index} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, borderTopWidth: 1, borderTopColor: '#171717' }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{trend.exercise}</Text>
+                    <Text style={{ color: COLORS.textDim, fontSize: 10 }}>
+                      {trend.rep_band} · {trend.previous_weight_kg}kg × {trend.previous_reps} → {trend.current_weight_kg}kg × {trend.current_reps}
+                    </Text>
+                  </View>
+                  <Text style={{ color: tint, fontSize: 12, fontWeight: '700' }}>{sign}{trend.delta_kg}kg</Text>
+                </View>
+              );
+            })}
+            {(review.performance_summary.comparable_strength_trends || []).length === 0 && (
+              <Text style={{ color: COLORS.textMuted, fontSize: 11 }}>
+                Not enough matching exercise and rep-band history to compare strength this week.
+              </Text>
+            )}
+          </View>
+          <Text style={{ color: COLORS.textDim, fontSize: 10, lineHeight: 15, marginTop: 9 }}>
+            Comparisons use the same exercise and rep band. Volume is logged load × reps, not a direct measure of muscle growth. RPE includes only sets you rated.
+          </Text>
+          {review.performance_summary.current_window && (
+            <Text style={{ color: COLORS.textDim, fontSize: 9, marginTop: 5 }}>
+              Current window: {review.performance_summary.current_window.start} to {review.performance_summary.current_window.end}
+            </Text>
+          )}
+        </Section>
+      )}
 
       {/* Best Lift */}
       {review.best_lift?.exercise && (
