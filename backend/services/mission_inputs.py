@@ -49,8 +49,8 @@ def get_today_consumed(user_id: str, target_date: date) -> dict[str, int | float
 
 def build_training_window(
     profile: dict[str, Any],
-    typical_schedule: dict | None,
-    local_datetime: datetime,
+    typical_schedule: dict | None = None,
+    local_datetime: datetime | None = None,
 ) -> dict:
     """Prefer the learned local start time; otherwise use the profile window.
 
@@ -58,13 +58,23 @@ def build_training_window(
     the calendar-intelligence service before arriving here. A learned time is
     labelled as a usual start time, not as a booked appointment.
     """
-    today_name = local_datetime.strftime("%A")
-    schedule = (typical_schedule or {}).get("days") or {}
+    current_local = local_datetime or datetime.now().astimezone()
+    today_name = current_local.strftime("%A")
+    schedule_data = typical_schedule or {}
+    schedule = schedule_data.get("days") or {}
     learned = schedule.get(today_name)
 
     if learned and isinstance(learned.get("typical_hour"), int):
-        local_hour = int(learned["typical_hour"]) % 24
+        learned_hour = int(learned["typical_hour"]) % 24
         local_minute = 0
+        if schedule_data.get("time_basis") == "athlete_local":
+            local_hour = learned_hour
+        else:
+            # Backward compatibility: older schedule inputs store UTC hours.
+            offset = current_local.utcoffset()
+            offset_minutes = int(offset.total_seconds() // 60) if offset else 0
+            local_minutes = (learned_hour * 60 + offset_minutes) % (24 * 60)
+            local_hour, local_minute = divmod(local_minutes, 60)
         clock = f"{(local_hour % 12) or 12}:{local_minute:02d} {'AM' if local_hour < 12 else 'PM'}"
         period = "morning" if local_hour < 12 else "afternoon" if local_hour < 17 else "evening"
         return {

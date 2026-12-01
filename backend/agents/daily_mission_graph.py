@@ -128,7 +128,16 @@ async def _prepare_daily_inputs(state: DailyMissionState) -> dict[str, Any]:
         goal,
         is_training_day=training_day,
     )
-    training_time = build_training_window(profile, typical_schedule, local_datetime)
+    # calendar_intelligence already returns local hour/day values. Mark the
+    # time basis explicitly so the compatibility helper does not apply the
+    # historical UTC-to-local offset a second time.
+    schedule_for_training_window = {
+        **typical_schedule,
+        "time_basis": "athlete_local",
+    }
+    training_time = build_training_window(
+        profile, schedule_for_training_window, local_datetime
+    )
 
     return {
         "full_name": (profile.get("full_name") or "there").split()[0],
