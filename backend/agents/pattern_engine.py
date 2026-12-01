@@ -408,8 +408,15 @@ def detect_workout_time_drift(
 
 
 
-def detect_pr_opportunity(user_id: str, recovery_decision) -> list[PatternInsight]:
-    """Suggest a PR only when current recovery evidence explicitly supports it."""
+def detect_pr_opportunity(user_id: str, recovery_decision=None) -> list[PatternInsight]:
+    """Suggest a PR only when current recovery evidence explicitly supports it.
+
+    The optional argument preserves the legacy callable signature. Without
+    an injected, current recovery decision the safe result is no suggestion;
+    cached CNS defaults are not evidence that a PR attempt is appropriate.
+    """
+    if recovery_decision is None:
+        return []
     action = getattr(recovery_decision, "action", None)
     score_pct = getattr(recovery_decision, "score_pct", None)
     if action != "proceed" or score_pct is None or score_pct < 80:

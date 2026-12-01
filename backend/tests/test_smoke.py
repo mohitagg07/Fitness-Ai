@@ -386,8 +386,9 @@ def test_pattern_pr_lookup_uses_achieved_at_and_keeps_latest_rep_record(monkeypa
     assert records["Squat"]["weight_kg"] == 140
 
 
-def test_pr_opportunity_detector_is_registered_and_returns_insight(monkeypatch) -> None:
+def test_pr_opportunity_detector_requires_current_recovery_evidence(monkeypatch) -> None:
     from agents import pattern_engine
+    from types import SimpleNamespace
 
     monkeypatch.setattr(
         pattern_engine,
@@ -400,8 +401,14 @@ def test_pr_opportunity_detector_is_registered_and_returns_insight(monkeypatch) 
         lambda _user_id: {"Bench Press": {"weight_kg": 100, "reps": 1}},
     )
 
-    insights = pattern_engine.detect_pr_opportunity("user-123")
+    # Preserve the old callable shape, but fail closed when no current
+    # recovery decision is supplied. Cached fatigue defaults are insufficient.
+    assert pattern_engine.detect_pr_opportunity("user-123") == []
 
+    insights = pattern_engine.detect_pr_opportunity(
+        "user-123",
+        SimpleNamespace(action="proceed", score_pct=85),
+    )
     assert len(insights) == 1
     assert insights[0].category == "pr_opportunity"
 
