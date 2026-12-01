@@ -9,6 +9,7 @@ import { COLORS, alpha } from '../../theme/colors';
 import { formAnalysisApi, type FormAnalysisResult } from '../../utils/api';
 import { FONTS } from '../../theme/typography';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
+import { confirmAsync } from '../../utils/confirm';
 import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
 import ExerciseMuscleScene from '../coach/ExerciseMuscleScene';
@@ -94,6 +95,7 @@ export default function FormAnalysisScreen() {
   const [analysis, setAnalysis] = useState<FormAnalysisResult | null>(null);
   const [history, setHistory] = useState<FormAnalysisResult[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [deletingAnalysisId, setDeletingAnalysisId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;

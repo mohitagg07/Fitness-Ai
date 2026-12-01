@@ -79,6 +79,8 @@ def _read_weekly_cache(
         if res.data:
             row = res.data[0]
             payload = row.get("payload") or {}
+            if "performance_summary" not in payload:
+                return None
             if require_fresh and not _is_weekly_cache_fresh(row.get("generated_at")):
                 return None
             return {**payload, "week_label": week_label, "generated_at": row["generated_at"]}
