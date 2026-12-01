@@ -274,7 +274,9 @@ export const workoutApi = {
     const body = typeof feedback === 'number'
       ? { cns_fatigue_after: feedback, ...(legacyMood ? { mood: legacyMood } : {}) }
       : (feedback || {});
-    return api.patch(`/workouts/sessions/${id}/complete`, body);
+    return api.patch(`/workouts/sessions/${id}/complete`, body, {
+      params: { timezone_name: getLocalTimezoneName() },
+    });
   },
   transitionSession: (id: string, action: 'pause' | 'resume' | 'abandon') =>
     api.patch(`/workouts/sessions/${id}/state`, { action }),

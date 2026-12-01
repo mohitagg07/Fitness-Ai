@@ -599,7 +599,8 @@ async def complete_session(
     session_notes: Optional[str] = None,
     mood: Optional[str] = None,
     payload: Optional[SessionCompleteRequest] = Body(default=None),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=80),
 ):
     sb = get_supabase()
     user_id = current_user["user_id"]
@@ -792,7 +793,7 @@ async def complete_session(
         try:
             session_local_date = date.fromisoformat(str(session.get("session_date")))
         except (TypeError, ValueError):
-            session_local_date = date.today()
+            session_local_date = local_today(timezone_name)
         protein_target = None
         calorie_target = None
         required_metrics = ("weight_kg", "height_cm", "age", "gender")
@@ -819,6 +820,7 @@ async def complete_session(
             protein_target_g=protein_target,
             calorie_target=calorie_target,
             target_date=session_local_date,
+            timezone_name=timezone_name,
         )
         # NOTE: recovery_decision.recovery_score is 0-10 (schema-constrained,
         # ge=0/le=10) — comparing it against 70/40 here was a pre-existing
@@ -845,13 +847,14 @@ async def complete_session(
         try:
             session_local_date = date.fromisoformat(str(session.get("session_date")))
         except (TypeError, ValueError):
-            session_local_date = date.today()
+            session_local_date = local_today(timezone_name)
         workout_streak = await asyncio.to_thread(
             _update_agent_state_on_completion,
             user_id,
             cns_fatigue_after,
             session_avg_rpe,
             session_local_date,
+            timezone_name,
         )
     except Exception as e:
         import logging
@@ -886,7 +889,7 @@ async def complete_session(
     # increase points, so this system rewards adherence rather than volume.
     reward_events = []
     has_saved_plan = bool(session.get("planned_workout_snapshot"))
-    training_session_date = str(session.get("session_date") or date.today())
+    training_session_date = str(session.get("session_date") or local_today(timezone_name))
     training_reward = (
         award_points_best_effort(
             user_id,
@@ -1152,6 +1155,7 @@ def _update_agent_state_on_completion(
     cns_fatigue_after: Optional[int],
     session_avg_rpe: Optional[float] = None,
     target_date: Optional[date] = None,
+    timezone_name: str = "UTC",
 ):
     """
     Recompute and persist the agent_state fields that track longitudinal
@@ -1159,7 +1163,7 @@ def _update_agent_state_on_completion(
     is marked complete.
     """
     sb = get_supabase()
-    today = target_date or date.today()
+    today = target_date or local_today(timezone_name)
 
     # Load current agent state
     state_res = sb.table("agent_states").select("*").eq("user_id", user_id).execute()
