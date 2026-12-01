@@ -23,7 +23,7 @@ from core.security import get_current_user
 from db.supabase_client import get_supabase, upsert_agent_state, get_full_user_context
 from services.pr_validator import validate_logged_weight, find_new_personal_records
 from services.rewards import award_points_best_effort
-from services.timezone import local_today
+from services.timezone import local_today, local_day_start_utc
 from typing import Optional, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -1305,16 +1305,18 @@ async def get_strength_progression(
     exercise: str,
     weeks: int = 8,
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
     """
     Returns the weekly best weight (kg) for a given exercise over the last N weeks.
     Used by StrengthProgressionChart on the Progress screen.
     """
-    from datetime import date, timedelta
+    from datetime import timedelta
     import math
 
     sb = get_supabase()
-    cutoff = (date.today() - timedelta(weeks=weeks)).isoformat()
+    cutoff_day = local_today(timezone_name) - timedelta(weeks=weeks)
+    cutoff = local_day_start_utc(timezone_name, cutoff_day).isoformat()
 
     res = (
         sb.table("exercise_logs")

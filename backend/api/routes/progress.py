@@ -14,6 +14,7 @@ from collections import defaultdict
 
 from services.exercise_catalog import list_exercises
 from services.exercise_library import classify_muscle_group
+from services.timezone import local_today, local_day_start_utc
 
 # ✅ NO prefix here — main.py sets prefix="/api/progress"
 router = APIRouter(tags=["Progress"])
@@ -114,20 +115,22 @@ async def get_metrics(
 async def get_volume_heatmap(
     weeks: int = Query(default=8, ge=1, le=16),
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
     """Return daily working-set counts and completed-session volume for 1–16 weeks."""
     sb = get_supabase()
     user_id = current_user["user_id"]
-    today = date.today()
+    today = local_today(timezone_name)
     start_monday = today - timedelta(days=today.weekday() + 7 * (weeks - 1))
-    cutoff = str(start_monday)
+    session_cutoff = str(start_monday)
+    log_cutoff = local_day_start_utc(timezone_name, start_monday).isoformat()
 
     sessions_response = (
         sb.table("workout_sessions")
         .select("session_date, total_volume_kg, completed")
         .eq("user_id", user_id)
         .eq("completed", True)
-        .gte("session_date", cutoff)
+        .gte("session_date", session_cutoff)
         .order("session_date")
         .execute()
     )
@@ -135,7 +138,7 @@ async def get_volume_heatmap(
         sb.table("exercise_logs")
         .select("logged_at, is_warmup")
         .eq("user_id", user_id)
-        .gte("logged_at", cutoff)
+        .gte("logged_at", log_cutoff)
         .execute()
     )
 
@@ -187,6 +190,7 @@ async def get_exercise_catalog(current_user: dict = Depends(get_current_user)):
 async def get_muscle_balance(
     weeks: int = Query(default=4, ge=1, le=16),
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
     """
     Compare classified working-set counts with the most-logged primary group.
@@ -194,7 +198,8 @@ async def get_muscle_balance(
     not fractionally attributed. Percentages are descriptive, not hypertrophy.
     """
     sb = get_supabase()
-    cutoff = str(date.today() - timedelta(weeks=weeks))
+    cutoff_day = local_today(timezone_name) - timedelta(weeks=weeks)
+    cutoff = local_day_start_utc(timezone_name, cutoff_day).isoformat()
     logs_response = (
         sb.table("exercise_logs")
         .select("exercise_name, logged_at, is_warmup")
@@ -332,6 +337,7 @@ async def get_consistency(
 @router.get("/weekly-stats")
 async def get_weekly_stats(
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
     """
     Returns real weekly statistics: sessions this week, total volume this week,
@@ -339,8 +345,9 @@ async def get_weekly_stats(
     """
     sb = get_supabase()
     user_id = current_user["user_id"]
-    today = date.today()
+    today = local_today(timezone_name)
     week_start = today - timedelta(days=today.weekday())
+    log_week_start = local_day_start_utc(timezone_name, week_start).isoformat()
 
     sessions_res = (
         sb.table("workout_sessions")
@@ -357,7 +364,7 @@ async def get_weekly_stats(
         sb.table("exercise_logs")
         .select("rpe, exercise_name")
         .eq("user_id", user_id)
-        .gte("logged_at", str(week_start))
+        .gte("logged_at", log_week_start)
         .execute()
     )
     logs = logs_res.data or []

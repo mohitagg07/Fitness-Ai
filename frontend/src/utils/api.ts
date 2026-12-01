@@ -283,7 +283,9 @@ export const workoutApi = {
   getSessionLogs: (sessionId: string) =>
     api.get(`/workouts/sessions/${sessionId}/logs`),
   getStrengthProgression: (exercise: string, weeks = 8) =>
-    api.get('/workouts/strength-progression', { params: { exercise, weeks } }),
+    api.get('/workouts/strength-progression', {
+      params: { exercise, weeks, timezone_name: getLocalTimezoneName() },
+    }),
   getHistory: (limit = 20, offset = 0) =>
     api.get('/workouts/history', { params: { limit, offset } }),
   getSessionDetail: (sessionId: string) =>
@@ -456,10 +458,16 @@ export const decisionsApi = {
 // Analytics — real chart data computed server-side from exercise_logs /
 // workout_sessions / personal_records. No client-side mock generation.
 export const analyticsApi = {
-  getHeatmap: (weeks = 8) => api.get('/progress/heatmap', { params: { weeks } }),
-  getMuscleBalance: (weeks = 4) => api.get('/progress/muscle-balance', { params: { weeks } }),
+  getHeatmap: (weeks = 8) => api.get('/progress/heatmap', {
+    params: { weeks, timezone_name: getLocalTimezoneName() },
+  }),
+  getMuscleBalance: (weeks = 4) => api.get('/progress/muscle-balance', {
+    params: { weeks, timezone_name: getLocalTimezoneName() },
+  }),
   getPRTimeline: (limit = 20) => api.get('/progress/pr-timeline', { params: { limit } }),
-  getWeeklyStats: () => api.get('/progress/weekly-stats'),
+  getWeeklyStats: () => api.get('/progress/weekly-stats', {
+    params: { timezone_name: getLocalTimezoneName() },
+  }),
 };
 
 // Body Weight — dedicated weight-only read/write over progress_metrics.

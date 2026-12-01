@@ -1,7 +1,7 @@
 """Athlete-local clock helpers shared by date-based domain services."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
@@ -29,3 +29,15 @@ def local_now(timezone_name: str | None, instant: datetime | None = None) -> dat
 
 def local_today(timezone_name: str | None, instant: datetime | None = None) -> date:
     return local_now(timezone_name, instant).date()
+
+
+def local_day_start_utc(timezone_name: str | None, local_day: date) -> datetime:
+    """Convert an athlete-local midnight to the equivalent UTC instant.
+
+    Use for timestamp columns such as logged_at. Date-only columns should
+    receive str(local_day) directly.
+    """
+    local_midnight = datetime.combine(local_day, time.min).replace(
+        tzinfo=safe_zoneinfo(timezone_name)
+    )
+    return local_midnight.astimezone(timezone.utc)
