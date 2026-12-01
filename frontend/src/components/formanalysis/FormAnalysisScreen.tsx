@@ -175,10 +175,53 @@ export default function FormAnalysisScreen() {
   const movement = useMemo(() => MOVEMENTS.find((item) => item.key === movementKey) || MOVEMENTS[0], [movementKey]);
   const phase = movement.phases.find((item) => item.key === phaseKey) || movement.phases[0];
 
+  const handleDeleteAnalysis = async (item: FormAnalysisResult) => {
+    const confirmed = await confirmAsync(
+      'Delete this movement analysis?',
+      'The saved measurements and coaching cues will be removed from your private history. The original video is not stored.',
+      'Delete analysis',
+    );
+    if (!confirmed) return;
+
+    setDeletingAnalysisId(item.id);
+    try {
+      await formAnalysisApi.delete(item.id);
+      setHistory((current) => current.filter((entry) => entry.id !== item.id));
+      if (analysis?.id === item.id) setAnalysis(null);
+    } catch (error: any) {
+      Alert.alert(
+        'Could not delete analysis',
+        error?.response?.data?.detail || error?.message || 'Please try again.',
+      );
+    } finally {
+      setDeletingAnalysisId(null);
+    }
+  };
+
   const askCoach = () => {
+    const metrics = analysis
+      ? Object.entries(analysis.metrics).map(([key, value]) => key + ': ' + (value == null ? 'unavailable' : value)).join('; ')
+      : '';
+    const cues = analysis
+      ? analysis.coaching_cues.map((cue) => cue.title + ': ' + cue.detail).join(' | ')
+      : '';
+    const prompt = analysis
+      ? [
+          'Review this actual VYRN Vision Coach result as a read-only training discussion.',
+          'Separate measured observations from possible explanations. Do not diagnose injury, infer pain or external load, certify technique as safe, or change my approved plan.',
+          'Exercise: ' + analysis.exercise_label + ' (' + analysis.exercise_key + '). Camera view: ' + analysis.camera_view + '.',
+          'Detected repetitions: ' + analysis.reps_counted + '. Clip length: ' + analysis.duration_seconds + ' seconds. Usable sampled frames: ' + analysis.sampled_frames + '.',
+          'Pose landmark confidence: ' + analysis.confidence_pct + '%. This reflects landmark visibility and detection, not the probability that technique is correct.',
+          'Movement consistency estimate: ' + (analysis.movement_score == null ? 'not scored because evidence was insufficient' : analysis.movement_score + '/100') + '.',
+          'Measured metrics: ' + metrics,
+          'Pose-model cues: ' + (cues || 'None returned.'),
+          'Known limitations: ' + analysis.limitations.join(' '),
+          'Explain what these measurements can and cannot tell me, then suggest one conservative technique focus and what additional evidence would improve the review.'
+        ].join('\n')
+      : movement.coachPrompt;
     router.push({
       pathname: '/(tabs)/coach',
-      params: { prompt: movement.coachPrompt },
+      params: { prompt },
     } as any);
   };
 
@@ -257,7 +300,7 @@ export default function FormAnalysisScreen() {
                 </View>
                 <View style={styles.confidencePill}>
                   <Text style={styles.confidenceNumber}>{analysis.confidence_pct}%</Text>
-                  <Text style={styles.confidenceLabel}>CONFIDENCE</Text>
+                  <Text style={styles.confidenceLabel}>POSE CONFIDENCE</Text>
                 </View>
               </View>
               <View style={styles.analysisMetrics}>
@@ -275,7 +318,9 @@ export default function FormAnalysisScreen() {
                   <Text style={styles.analysisMetricValue}>{analysis.duration_seconds.toFixed(1)}s</Text>
                   <Text style={styles.analysisMetricLabel}>CLIP LENGTH</Text>
                 </View>
-              </View>
+              </View>              <Text style={styles.analysisEvidenceNote}>
+                {analysis.sampled_frames} usable frames · {analysis.duration_seconds.toFixed(1)}s captured. Pose confidence measures landmark visibility, not technique accuracy.
+              </Text>
               {analysis.metrics.mean_bottom_angle_deg != null ? (
                 <Text style={styles.metricNote}>Mean bottom joint angle: {analysis.metrics.mean_bottom_angle_deg}° · {String(analysis.metrics.primary_joint || 'joint')}</Text>
               ) : null}
@@ -315,6 +360,18 @@ export default function FormAnalysisScreen() {
                 <Text style={styles.historyDate}>{item.reps_counted} reps · {new Date(item.created_at || Date.now()).toLocaleDateString()}</Text>
               </View>
               <Text style={styles.historyScore}>{item.movement_score == null ? '—' : item.movement_score + '/100'}</Text>
+              <PressableScale
+                style={styles.historyDelete}
+                onPress={() => void handleDeleteAnalysis(item)}
+                disabled={deletingAnalysisId === item.id}
+                accessibilityRole="button"
+                accessibilityLabel={'Delete ' + (item.exercise_label || item.exercise_key) + ' movement analysis'}
+                accessibilityState={{ disabled: deletingAnalysisId === item.id }}
+              >
+                {deletingAnalysisId === item.id
+                  ? <ActivityIndicator size="small" color={COLORS.textMuted} />
+                  : <Ionicons name="trash-outline" size={15} color={COLORS.textMuted} />}
+              </PressableScale>
             </View>
           ))}
         </View>
@@ -479,6 +536,7 @@ const styles = StyleSheet.create({
   analysisMetricValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 14 },
   analysisMetricLabel: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, textAlign: 'center', letterSpacing: 0.5 },
   analysisDivider: { width: 1, height: 27, backgroundColor: COLORS.border },
+  analysisEvidenceNote: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15, paddingTop: 8 },
   metricNote: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 10 },
   cueList: { gap: 9 },
   cueRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
@@ -498,6 +556,7 @@ const styles = StyleSheet.create({
   historyExercise: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 11 },
   historyDate: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10 },
   historyScore: { color: COLORS.primaryGreen, fontFamily: FONTS.numericSemibold, fontSize: 11 },
+  historyDelete: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border },
   modelCard: { borderRadius: 21, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, padding: 15, marginBottom: 23, overflow: 'hidden' },
   modelTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   modelEyebrow: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1 },
