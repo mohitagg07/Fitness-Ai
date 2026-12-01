@@ -536,66 +536,67 @@ function WorkoutHUD() {
             ).length,
           }));
         } else {
-        const eventResponse = await workoutApi.getSessionExerciseEvents(session.id).catch(() => ({ data: { events: [] } }));
-        const exerciseEvents = Array.isArray(eventResponse.data?.events) ? eventResponse.data.events : [];
-        const latestEventByExercise = new Map<string, any>();
-        exerciseEvents.forEach((event: any) => {
-          const original = String(event.exercise_name || '').trim().toLowerCase();
-          if (original) latestEventByExercise.set(original, event);
-        });
-        const names = [...new Set(logs.map((log) => log.exercise_name))];
-        restoredExercises = Array.isArray(plannedExercises) && plannedExercises.length > 0
-          ? plannedExercises.map((planned: any) => {
-              const originalName = String(planned.name || planned.exercise_name || 'Exercise');
-              const event = latestEventByExercise.get(originalName.toLowerCase());
-              const skipped = event?.action === 'skip';
-              const name = event?.action === 'replace'
-                ? String(event.replacement_exercise || originalName)
-                : originalName;
-              const exerciseLogs = logs.filter((log) => log.exercise_name.toLowerCase() === name.toLowerCase());
-              const loadText = planned.load_kg != null
-                ? String(planned.load_kg) + 'kg'
-                : String(planned.load_guidance || '');
-              return {
-                name,
-                original_name: originalName,
-                sets: Number(planned.sets) || 3,
-                reps: String(planned.reps || '8-12'),
-                load: loadText,
-                cue: skipped
-                  ? 'You skipped the remaining sets for this exercise.'
-                  : event?.action === 'replace'
-                    ? 'Replacement for ' + originalName
-                    : String(planned.cue || 'Follow the approved exercise prescription'),
-                rest: String(Number(planned.rest_seconds) || 90) + ' sec',
-                rpe_target: planned.rpe_target ?? null,
-                rir_target: planned.rir_target ?? null,
-                tempo: String(planned.tempo || ''),
-                exercise_id: planned.exercise_id || null,
-                equipment_required: Array.isArray(planned.equipment_required) ? planned.equipment_required : [],
-                muscle_groups: Array.isArray(planned.muscle_groups) ? planned.muscle_groups : [],
-                completed_sets: exerciseLogs.length,
-                skipped,
-                replaced: event?.action === 'replace',
-              };
-            })
-          : names.map((name) => {
-              const exerciseLogs = logs.filter((log) => log.exercise_name === name);
-              const last = exerciseLogs[exerciseLogs.length - 1];
-              return {
-                name,
-                original_name: name,
-                // Legacy sessions without an approved prescription snapshot
-                // cannot truthfully recover planned sets or rep targets.
-                sets: Math.max(1, exerciseLogs.length + 1),
-                reps: last ? String(last.reps) : '',
-                load: last ? `${last.weight_kg}kg` : '',
-                cue: 'Original prescription unavailable. Use the previous logged set only as a reference; no target was saved for this session.',
-                rest: '90 sec default',
-                completed_sets: exerciseLogs.length,
-                target_unknown: true,
-              };
-            });
+          const eventResponse = await workoutApi.getSessionExerciseEvents(session.id).catch(() => ({ data: { events: [] } }));
+          const exerciseEvents = Array.isArray(eventResponse.data?.events) ? eventResponse.data.events : [];
+          const latestEventByExercise = new Map<string, any>();
+          exerciseEvents.forEach((event: any) => {
+            const original = String(event.exercise_name || '').trim().toLowerCase();
+            if (original) latestEventByExercise.set(original, event);
+          });
+          const names = [...new Set(logs.map((log) => log.exercise_name))];
+          restoredExercises = Array.isArray(plannedExercises) && plannedExercises.length > 0
+            ? plannedExercises.map((planned: any) => {
+                const originalName = String(planned.name || planned.exercise_name || 'Exercise');
+                const event = latestEventByExercise.get(originalName.toLowerCase());
+                const skipped = event?.action === 'skip';
+                const name = event?.action === 'replace'
+                  ? String(event.replacement_exercise || originalName)
+                  : originalName;
+                const exerciseLogs = logs.filter((log) => log.exercise_name.toLowerCase() === name.toLowerCase());
+                const loadText = planned.load_kg != null
+                  ? String(planned.load_kg) + 'kg'
+                  : String(planned.load_guidance || '');
+                return {
+                  name,
+                  original_name: originalName,
+                  sets: Number(planned.sets) || 3,
+                  reps: String(planned.reps || '8-12'),
+                  load: loadText,
+                  cue: skipped
+                    ? 'You skipped the remaining sets for this exercise.'
+                    : event?.action === 'replace'
+                      ? 'Replacement for ' + originalName
+                      : String(planned.cue || 'Follow the approved exercise prescription'),
+                  rest: String(Number(planned.rest_seconds) || 90) + ' sec',
+                  rpe_target: planned.rpe_target ?? null,
+                  rir_target: planned.rir_target ?? null,
+                  tempo: String(planned.tempo || ''),
+                  exercise_id: planned.exercise_id || null,
+                  equipment_required: Array.isArray(planned.equipment_required) ? planned.equipment_required : [],
+                  muscle_groups: Array.isArray(planned.muscle_groups) ? planned.muscle_groups : [],
+                  completed_sets: exerciseLogs.length,
+                  skipped,
+                  replaced: event?.action === 'replace',
+                };
+              })
+            : names.map((name) => {
+                const exerciseLogs = logs.filter((log) => log.exercise_name === name);
+                const last = exerciseLogs[exerciseLogs.length - 1];
+                return {
+                  name,
+                  original_name: name,
+                  // Legacy sessions without an approved prescription snapshot
+                  // cannot truthfully recover planned sets or rep targets.
+                  sets: Math.max(1, exerciseLogs.length + 1),
+                  reps: last ? String(last.reps) : '',
+                  load: last ? `${last.weight_kg}kg` : '',
+                  cue: 'Original prescription unavailable. Use the previous logged set only as a reference; no target was saved for this session.',
+                  rest: '90 sec default',
+                  completed_sets: exerciseLogs.length,
+                  target_unknown: true,
+                };
+              });
+
         }
 
         const startedAt = session.started_at || session.created_at;
@@ -606,7 +607,7 @@ function WorkoutHUD() {
           startedAt: Number.isFinite(startedAtMs) ? startedAtMs : Date.now(),
         });
         setExercises(restoredExercises);
-        setIsSessionPaused(session.status === 'paused');
+        setIsSessionPaused(localSnapshot ? localSnapshot.isSessionPaused : session.status === 'paused');
         const nextExerciseIndex = restoredExercises.findIndex(
           (exercise) => !exercise.skipped && exercise.completed_sets < exercise.sets
         );

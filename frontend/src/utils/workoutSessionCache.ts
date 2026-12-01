@@ -67,7 +67,9 @@ export function saveActiveWorkoutSnapshot(ownerId: string, input: SnapshotInput)
     if (!ownerId || !input.session?.id) {
       throw new Error('Only an authenticated, server-created workout session can be cached.');
     }
-    const existing = await readStoredSnapshot().catch(() => null);
+    // Preserve unreadable snapshots rather than overwriting a potentially
+    // recoverable workout after a storage/JSON failure.
+    const existing = await readStoredSnapshot();
     if (existing && existing.ownerId !== ownerId) {
       throw new Error('A workout snapshot belongs to another account. Sign in to that account and resolve it first.');
     }
