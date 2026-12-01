@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { COLORS, alpha } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
@@ -14,10 +13,9 @@ export type SectionTabOption = {
 };
 
 /**
- * A persistent, high-contrast segmented control shared by Train and Nutrition.
- * Inactive options intentionally retain a visible surface, icon and label;
- * selection is communicated by a stronger tint and underline, not by making
- * the other choices disappear into the background.
+ * Compact, high-contrast segmented navigation shared by Train and Nutrition.
+ * Labels stay visible in both states and the selected state uses surface contrast,
+ * not a large glow or oversized button treatment.
  */
 export default function SectionTabs({
   value,
@@ -32,7 +30,7 @@ export default function SectionTabs({
     <View style={styles.rail} accessibilityRole="tablist">
       {options.map((option) => {
         const selected = value === option.key;
-        const contentColor = selected ? COLORS.primaryGreen : '#D7E0E4';
+        const contentColor = selected ? COLORS.primaryGreen : COLORS.textSecondary;
 
         return (
           <PressableScale
@@ -43,23 +41,14 @@ export default function SectionTabs({
             accessibilityState={{ selected }}
             accessibilityLabel={option.label}
           >
-            {selected ? (
-              <LinearGradient
-                colors={[alpha(COLORS.actionGradientStart, 0.18), alpha(COLORS.actionGradientEnd, 0.12)]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFillObject}
-                pointerEvents="none"
-              />
-            ) : null}
             {option.icon ? (
-              <Ionicons name={option.icon} size={17} color={contentColor} />
+              <Ionicons name={option.icon} size={16} color={contentColor} />
             ) : null}
             <Text
               style={[styles.label, { color: contentColor }]}
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.88}
+              minimumFontScale={0.84}
               allowFontScaling
             >
               {option.label}
@@ -76,52 +65,50 @@ const styles = StyleSheet.create({
   rail: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    gap: 7,
-    padding: 6,
-    borderRadius: 17,
+    gap: 4,
+    padding: 4,
+    borderRadius: 14,
     backgroundColor: '#0A1418',
     borderWidth: 1,
-    borderColor: '#2A4248',
+    borderColor: '#263B40',
   },
   item: {
     flex: 1,
     minWidth: 0,
-    minHeight: 57,
-    borderRadius: 12,
-    paddingHorizontal: 5,
-    paddingTop: 7,
-    paddingBottom: 5,
-    flexDirection: 'column',
+    minHeight: 44,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 6,
     overflow: 'hidden',
   },
   itemIdle: {
-    backgroundColor: '#142228',
+    backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: '#30474D',
+    borderColor: 'transparent',
   },
   itemSelected: {
     backgroundColor: '#172A2D',
     borderWidth: 1,
-    borderColor: alpha(COLORS.primaryGreen, 0.52),
+    borderColor: alpha(COLORS.primaryGreen, 0.42),
   },
   label: {
-    fontFamily: FONTS.bold,
+    fontFamily: FONTS.semibold,
     fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.05,
-    lineHeight: 15,
-    flexShrink: 0,
+    fontWeight: '600',
+    letterSpacing: 0,
+    lineHeight: 16,
+    flexShrink: 1,
     textAlign: 'center',
     includeFontPadding: false,
   },
   indicator: {
-    width: 18,
-    height: 2,
+    width: 3,
+    height: 15,
     borderRadius: 2,
-    marginTop: 1,
   },
   indicatorActive: {
     backgroundColor: COLORS.primaryGreen,

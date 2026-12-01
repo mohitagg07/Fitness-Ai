@@ -271,66 +271,80 @@ async def get_meal_plan(
     diet preference and saved food exclusions. Returned portions are estimates;
     meal logging still uses the nutrition search or user-confirmed estimate flow.
     """
-    from agents.nutrition_agent import generate_meal_plan
-
     user_id = current_user["user_id"]
-    sb = get_supabase()
-    today_str = str(date.today())
-    training_day = is_training_day if is_training_day is not None else is_training_day_for_user(user_id)
-    profile, _ = get_full_user_context(user_id)
-    goal_str = profile.get("goal") or "maintain"
-    goal = Goal(goal_str) if goal_str in Goal._value2member_map_ else Goal.maintain
-    targets = calculate_macros(
-        weight_kg=profile.get("weight_kg") or 75,
-        height_cm=profile.get("height_cm") or 175,
-        age=profile.get("age") or 28,
-        gender=profile.get("gender") or "male",
-        goal=goal,
-        is_training_day=training_day,
-    )
-    res = (
-        sb.table("nutrition_logs")
-        .select("calories, protein_g, carbs_g, fat_g, water_ml")
-        .eq("user_id", user_id)
-        .eq("log_date", today_str)
-        .execute()
-    )
-    logs = res.data or []
-    consumed = {
-        "calories": sum(l.get("calories") or 0 for l in logs),
-        "protein_g": round(sum(l.get("protein_g") or 0 for l in logs), 1),
-        "carbs_g": round(sum(l.get("carbs_g") or 0 for l in logs), 1),
-        "fat_g": round(sum(l.get("fat_g") or 0 for l in logs), 1),
-        "water_ml": sum(l.get("water_ml") or 0 for l in logs),
-    }
-    remaining = {
-        "calories": max(0, targets["calories"] - consumed["calories"]),
-        "protein_g": round(max(0.0, targets["protein_g"] - consumed["protein_g"]), 1),
-        "carbs_g": round(max(0.0, targets["carbs_g"] - consumed["carbs_g"]), 1),
-        "fat_g": round(max(0.0, targets["fat_g"] - consumed["fat_g"]), 1),
-        "water_ml": max(0, targets["water_ml"] - consumed["water_ml"]),
-    }
+    try:
+        from agents.nutrition_agent import generate_meal_plan
 
-    plans = generate_meal_plan(
-        protein_remaining_g=remaining["protein_g"],
-        carbs_remaining_g=remaining["carbs_g"],
-        fat_remaining_g=remaining["fat_g"],
-        food_preference=profile.get("food_preference"),
-        allergies=profile.get("allergies") or [],
-        food_restrictions=profile.get("food_restrictions") or [],
-        local_hour=local_hour,
-    )
-    return {
-        "date": today_str,
-        **measurement_confidence,
-        "goal": goal.value,
-        "is_training_day": training_day,
-        "targets": targets,
-        "consumed": consumed,
-        "remaining": remaining,
-        "plans": plans,
-        "portion_note": "Portions and macro amounts are estimates. Confirm each food and serving in Nutrition before logging it.",
-    }
+        sb = get_supabase()
+        today_str = str(date.today())
+        training_day = (
+            is_training_day
+            if is_training_day is not None
+            else is_training_day_for_user(user_id)
+        )
+        profile, _ = get_full_user_context(user_id)
+        measurement_confidence = _nutrition_measurement_confidence(profile)
+        goal_str = profile.get("goal") or "maintain"
+        goal = Goal(goal_str) if goal_str in Goal._value2member_map_ else Goal.maintain
+        targets = calculate_macros(
+            weight_kg=profile.get("weight_kg") or 75,
+            height_cm=profile.get("height_cm") or 175,
+            age=profile.get("age") or 28,
+            gender=profile.get("gender") or "male",
+            goal=goal,
+            is_training_day=training_day,
+        )
+        res = (
+            sb.table("nutrition_logs")
+            .select("calories, protein_g, carbs_g, fat_g, water_ml")
+            .eq("user_id", user_id)
+            .eq("log_date", today_str)
+            .execute()
+        )
+        logs = res.data or []
+        consumed = {
+            "calories": sum(l.get("calories") or 0 for l in logs),
+            "protein_g": round(sum(l.get("protein_g") or 0 for l in logs), 1),
+            "carbs_g": round(sum(l.get("carbs_g") or 0 for l in logs), 1),
+            "fat_g": round(sum(l.get("fat_g") or 0 for l in logs), 1),
+            "water_ml": sum(l.get("water_ml") or 0 for l in logs),
+        }
+        remaining = {
+            "calories": max(0, targets["calories"] - consumed["calories"]),
+            "protein_g": round(max(0.0, targets["protein_g"] - consumed["protein_g"]), 1),
+            "carbs_g": round(max(0.0, targets["carbs_g"] - consumed["carbs_g"]), 1),
+            "fat_g": round(max(0.0, targets["fat_g"] - consumed["fat_g"]), 1),
+            "water_ml": max(0, targets["water_ml"] - consumed["water_ml"]),
+        }
+
+        plans = generate_meal_plan(
+            protein_remaining_g=remaining["protein_g"],
+            carbs_remaining_g=remaining["carbs_g"],
+            fat_remaining_g=remaining["fat_g"],
+            food_preference=profile.get("food_preference"),
+            allergies=profile.get("allergies") or [],
+            food_restrictions=profile.get("food_restrictions") or [],
+            local_hour=local_hour,
+        )
+        return {
+            "date": today_str,
+            **measurement_confidence,
+            "goal": goal.value,
+            "is_training_day": training_day,
+            "targets": targets,
+            "consumed": consumed,
+            "remaining": remaining,
+            "plans": plans,
+            "portion_note": "Portions and macro amounts are estimates. Confirm each food and serving in Nutrition before logging it.",
+        }
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Nutrition meal-plan generation failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Meal suggestions are temporarily unavailable. Your logged food data is safe; please try again shortly.",
+        ) from None
 
 
 @router.get("/grocery-list")

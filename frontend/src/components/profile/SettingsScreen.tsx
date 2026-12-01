@@ -13,7 +13,6 @@ import {
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -223,13 +222,6 @@ export default function SettingsScreen() {
           accessibilityRole="button"
           accessibilityLabel="Open your athlete profile"
         >
-          <LinearGradient
-            colors={['#0A3A3A', '#12342E', '#17291C']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
-          />
-          <View style={styles.accountHeroOrb} />
           <View style={styles.accountHeroAvatar}>
             <Ionicons name="person-outline" size={25} color={COLORS.actionGradientStart} />
           </View>
@@ -299,7 +291,7 @@ export default function SettingsScreen() {
           </Text>
           {Platform.OS !== 'web' ? (
             <PressableScale style={styles.systemSettingsLink} onPress={() => void Linking.openSettings()}>
-              <Text style={styles.systemSettingsText}>Open device notification settings</Text>
+              <Text style={styles.systemSettingsText}>Open phone notification settings</Text>
               <Ionicons name="open-outline" size={13} color={COLORS.primaryGreen} />
             </PressableScale>
           ) : null}
@@ -341,20 +333,6 @@ export default function SettingsScreen() {
             }
             onPress={() => router.push({ pathname: '/(tabs)/profile', params: { edit: 'nutrition' } } as any)}
           />
-        </SettingsGroup>
-
-        <SettingsGroup title="APP APPEARANCE" icon="contrast-outline">
-          <View style={styles.appearanceRow}>
-            <View style={[styles.rowIcon, { backgroundColor: alpha(COLORS.primaryGreen, 0.09), borderColor: alpha(COLORS.primaryGreen, 0.2) }]}>
-              <Ionicons name="moon" size={17} color={COLORS.primaryGreen} />
-            </View>
-            <View style={styles.rowCopy}>
-              <Text style={styles.rowTitle}>Dark performance theme</Text>
-              <Text style={styles.rowDescription}>VYRN graphite · high-contrast ivory · mineral lime</Text>
-            </View>
-            <View style={styles.currentPill}><Text style={styles.currentPillText}>CURRENT</Text></View>
-          </View>
-          <Text style={styles.groupFootnote}>The current app build uses one dark theme. Light and system themes are not exposed until every screen supports them consistently.</Text>
         </SettingsGroup>
 
         <SettingsGroup title="DATA & PRIVACY" icon="lock-closed-outline">
@@ -416,39 +394,35 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
-  content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 18, gap: 17 },
+  content: { width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 18, gap: 14 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 },
   backButton: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   wordmark: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 15, letterSpacing: 2 },
   heading: { gap: 5, marginBottom: 1 },
   eyebrow: { color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.4 },
-  title: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 28, lineHeight: 34 },
+  title: { color: COLORS.text, fontFamily: FONTS.bold, fontSize: 26, lineHeight: 32, letterSpacing: -0.5 },
   subtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 18 },
-  group: { backgroundColor: COLORS.card, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 15, paddingTop: 14, paddingBottom: 11 },
+  group: { backgroundColor: COLORS.card, borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 9 },
   groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingBottom: 10 },
   groupIcon: { width: 29, height: 29, borderRadius: 9, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  accountHero: { minHeight: 98, borderRadius: 21, overflow: 'hidden', borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.28), padding: 15, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  accountHeroOrb: { position: 'absolute', width: 150, height: 150, borderRadius: 75, right: -46, top: -75, borderWidth: 1, borderColor: alpha(COLORS.actionGradientEnd, 0.22), backgroundColor: alpha(COLORS.actionGradientStart, 0.08) },
-  accountHeroAvatar: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.actionGradientStart, 0.13), borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.34) },
+  accountHero: { minHeight: 90, borderRadius: 16, overflow: 'hidden', backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.borderLight, padding: 13, flexDirection: 'row', alignItems: 'center', gap: 11 },
+  accountHeroAvatar: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.actionGradientStart, 0.13), borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.34) },
   accountHeroCopy: { flex: 1, minWidth: 0, gap: 3 },
   accountHeroEyebrow: { color: COLORS.actionGradientStart, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.25 },
-  accountHeroName: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 17 },
-  accountHeroEmail: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10 },
+  accountHeroName: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 20 },
+  accountHeroEmail: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
   accountHeroAction: { width: 31, height: 31, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.actionGradientEnd },
-  groupTitle: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.15 },
-  row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 10 },
-  rowIcon: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  groupTitle: { color: COLORS.textMuted, fontFamily: FONTS.semibold, fontSize: 11, letterSpacing: 0.85 },
+  row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 8 },
+  rowIcon: { width: 35, height: 35, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   rowCopy: { flex: 1, minWidth: 0, gap: 3 },
-  rowTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 16 },
-  rowDescription: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 16 },
+  rowTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 13, lineHeight: 18 },
+  rowDescription: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17 },
   rowValue: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.7 },
-  notificationRow: { minHeight: 67, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 8 },
-  appearanceRow: { minHeight: 59, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 8 },
-  groupFootnote: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14, paddingHorizontal: 1, paddingTop: 4, paddingBottom: 5 },
+  notificationRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: COLORS.border, paddingVertical: 8 },
+    groupFootnote: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15, paddingHorizontal: 1, paddingTop: 4, paddingBottom: 5 },
   systemSettingsLink: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 },
-  systemSettingsText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 10 },
-  currentPill: { borderRadius: 999, backgroundColor: alpha(COLORS.primaryGreen, 0.1), borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.2), paddingHorizontal: 8, paddingVertical: 5 },
-  currentPillText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8 },
-  version: { color: COLORS.textDim, fontFamily: FONTS.medium, fontSize: 10, letterSpacing: 1, textAlign: 'center', paddingVertical: 8 },
+  systemSettingsText: { color: COLORS.primaryGreen, fontFamily: FONTS.semibold, fontSize: 11 },
+  version: { color: COLORS.textDim, fontFamily: FONTS.medium, fontSize: 11, letterSpacing: 1, textAlign: 'center', paddingVertical: 8 },
 });

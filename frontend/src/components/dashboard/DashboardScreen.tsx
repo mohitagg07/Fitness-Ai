@@ -485,8 +485,7 @@ export default function DashboardScreen() {
                   />
                   <LinearGradient
                     colors={['rgba(4,11,13,0.12)', 'rgba(4,11,13,0.68)']}
-                    style={StyleSheet.absoluteFillObject}
-                    pointerEvents="none"
+                    style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]}
                   />
                   <View style={[styles.signalOrbit, { borderColor: alpha(focusVisual.accent, 0.25) }]}>
                     <View style={[styles.signalOrbitInner, { borderColor: alpha(focusVisual.accent, 0.34) }]} />
@@ -504,8 +503,7 @@ export default function DashboardScreen() {
                 locations={[0.12, 1]}
                 start={{ x: 0.5, y: 0 }}
                 end={{ x: 0.5, y: 1 }}
-                style={StyleSheet.absoluteFillObject}
-                pointerEvents="none"
+                style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]}
               />
               <View style={styles.todayPlanHeroContent}>
                 <View style={styles.todayPlanTopline}>
@@ -1080,24 +1078,19 @@ const styles = StyleSheet.create({
   todayPlanLoadingText: { color: COLORS.textSecondary, fontFamily: FONTS.medium, fontSize: 11 },
   todayPlanCard: {
     backgroundColor: COLORS.card,
-    borderRadius: 22,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: COLORS.border,
-    paddingHorizontal: 14,
-    paddingTop: 16,
-    paddingBottom: 16,
-    marginBottom: 24,
-    gap: 14,
-    shadowColor: '#000000',
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 7 },
-    elevation: 3,
+    paddingHorizontal: 13,
+    paddingTop: 14,
+    paddingBottom: 14,
+    marginBottom: 18,
+    gap: 12,
   },
   todayPlanHero: {
     position: 'relative',
-    height: 198,
-    borderRadius: 18,
+    height: 180,
+    borderRadius: 15,
     overflow: 'hidden',
     backgroundColor: COLORS.backgroundTop,
     borderWidth: 1,

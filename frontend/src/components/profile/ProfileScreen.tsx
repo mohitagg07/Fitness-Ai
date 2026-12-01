@@ -443,7 +443,7 @@ export default function ProfileScreen() {
         <View style={styles.card}>
           <View style={styles.cardLabelRow}>
             <Ionicons name="options-outline" size={13} color={COLORS.textSecondary} />
-            <Text style={styles.cardLabel}>SETTINGS</Text>
+            <Text style={styles.cardLabel}>MORE</Text>
           </View>
           <PressableScale style={styles.settingsRow} onPress={() => router.push('/(tabs)/challenges' as any)}>
             <View style={{ flex: 1, gap: 2 }}>

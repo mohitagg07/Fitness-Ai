@@ -116,48 +116,42 @@ export const EYEBROW = {
  *               in one lookup table).
  */
 export const TEXT_STYLES = {
-  // Hero/H1/H2/CardTitle now use Space Grotesk (numericBold/semibold) —
-  // the same geometric family as the numeric stats — so headings and
-  // scores read as one deliberate, futuristic voice. Inter is reserved
-  // for anything meant to be read at length (body/caption).
-
-  // Display — the single largest mark on a screen (splash headline,
-  // a hero numeric readout standing alone). Rare; most screens never
-  // need it and reach for `hero` instead.
+  // Inter carries the reading hierarchy; Space Grotesk stays reserved for
+  // measured values and instrument-like numeric displays.
   display: {
-    fontFamily: FONTS.numericBold,
+    fontFamily: FONTS.bold,
     fontWeight: '700' as const,
-    fontSize: 46,
-    lineHeight: 52,
-    letterSpacing: -1.1,
+    fontSize: 44,
+    lineHeight: 50,
+    letterSpacing: -1.0,
   },
   hero: {
-    fontFamily: FONTS.numericBold,
+    fontFamily: FONTS.bold,
     fontWeight: '700' as const,
-    fontSize: 35,
-    lineHeight: 42,
-    letterSpacing: -0.8,
+    fontSize: 33,
+    lineHeight: 39,
+    letterSpacing: -0.75,
   },
   h1: {
-    fontFamily: FONTS.numericBold,
+    fontFamily: FONTS.bold,
     fontWeight: '700' as const,
     fontSize: 24,
-    lineHeight: 31,
-    letterSpacing: -0.45,
+    lineHeight: 30,
+    letterSpacing: -0.35,
   },
   h2: {
-    fontFamily: FONTS.numericSemibold,
+    fontFamily: FONTS.semibold,
     fontWeight: '600' as const,
-    fontSize: 19,
-    lineHeight: 26,
-    letterSpacing: -0.2,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.15,
   },
   cardTitle: {
-    fontFamily: FONTS.numericSemibold,
+    fontFamily: FONTS.semibold,
     fontWeight: '600' as const,
-    fontSize: 20,
-    lineHeight: 26,
-    letterSpacing: -0.25,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.15,
   },
   body: {
     fontFamily: FONTS.regular,
@@ -165,8 +159,6 @@ export const TEXT_STYLES = {
     fontSize: 15,
     lineHeight: 21,
   },
-  // Small — secondary reading copy that isn't quite a caption (list
-  // sub-lines, helper text under an input).
   small: {
     fontFamily: FONTS.regular,
     fontWeight: '400' as const,
@@ -179,16 +171,12 @@ export const TEXT_STYLES = {
     fontSize: 11,
     lineHeight: 15,
   },
-  // Eyebrow labels ("TODAY'S DECISION") switch to Inter SemiBold, sentence
-  // case, no uppercase transform — small-caps eyebrows read dated next to
-  // the rest of the sentence-case UI. Screens that still want an uppercase
-  // tag (e.g. a status pill) should opt in locally, not via this shared style.
   eyebrow: {
     fontFamily: FONTS.semibold,
     fontSize: 12,
     fontWeight: '600' as const,
     letterSpacing: 0.2,
-  },
+  }
 } as const;
 
 export type TextVariant = keyof typeof TEXT_STYLES;

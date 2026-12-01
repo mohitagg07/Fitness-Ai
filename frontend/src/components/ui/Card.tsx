@@ -16,8 +16,8 @@ export type CardElevation = 'standard' | 'hero';
 const PADDING_MAP: Record<CardPadding, number> = {
   none: 0,
   sm: SPACING.md,
-  md: SPACING.lg,
-  lg: SPACING.xl,
+  md: 14,
+  lg: 20,
 };
 
 interface CardProps {
