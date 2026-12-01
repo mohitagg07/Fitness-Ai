@@ -183,9 +183,10 @@ def _build_alerts(
         alerts.append(f"⚠️ Recovery low ({recovery_decision.recovery_score}/10) — modify or skip training")
 
     if progress_decision.stalled:
-        adj = progress_decision.suggested_calorie_adjustment
-        direction = "Reduce" if adj < 0 else "Add"
-        alerts.append(f"📉 Progress stalled — {direction} {abs(adj)} kcal to restart")
+        alerts.append(
+            "Weight trend may be levelling off — review measurement consistency and adherence "
+            "with Coach before considering a target change. No nutrition targets were changed."
+        )
 
     if protein_remaining > targets["protein_g"] * 0.5 and not alerts:
         alerts.append(f"🥩 Only {int(targets['protein_g'] - protein_remaining)}g protein logged — halfway through the day")
