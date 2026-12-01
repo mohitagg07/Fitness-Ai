@@ -7,9 +7,10 @@ safe to surface directly in the dashboard per the app's no-fabricated-
 metrics policy. Mirrors the query conventions used in agents/pattern_engine.py.
 """
 from __future__ import annotations
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from db.supabase_client import get_supabase
 from services.exercise_library import classify_muscle_group
+from services.timezone import local_day_start_utc, local_now, local_today
 
 ALL_GROUPS = ["Chest", "Back", "Shoulders", "Arms", "Core", "Legs"]
 PUSH_GROUPS = ["Chest", "Shoulders", "Arms"]
@@ -35,25 +36,38 @@ def _ratio_flag(a_vol: float, b_vol: float, a_label: str, b_label: str) -> dict 
     }
 
 
-def _get_logs(user_id: str, cutoff: str) -> list[dict]:
+def _get_logs(
+    user_id: str,
+    cutoff: str,
+    end_exclusive: str | None = None,
+) -> list[dict]:
     sb = get_supabase()
-    res = (
+    query = (
         sb.table("exercise_logs")
         .select("exercise_name, weight_kg, reps, rpe, logged_at, is_warmup")
         .eq("user_id", user_id)
         .gte("logged_at", cutoff)
-        .execute()
     )
+    if end_exclusive is not None:
+        query = query.lt("logged_at", end_exclusive)
+    res = query.execute()
     # Warm-up sets are useful session data but should not inflate working
     # tonnage, intensity summaries, muscle balance, or ACWR.
     return [row for row in (res.data or []) if not row.get("is_warmup")]
 
 
-def compute_daily_volume(user_id: str, target_day: date | None = None) -> dict:
-    """Total tonnage (kg) logged on a single day (default: today)."""
-    target_day = target_day or date.today()
-    logs = _get_logs(user_id, str(target_day))
-    logs = [l for l in logs if l["logged_at"][:10] == str(target_day)]
+def compute_daily_volume(
+    user_id: str,
+    target_day: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict:
+    """Total tonnage (kg) logged on one athlete-local calendar day."""
+    target_day = target_day or local_today(timezone_name)
+    start_utc = local_day_start_utc(timezone_name, target_day).isoformat()
+    end_utc = local_day_start_utc(
+        timezone_name, target_day + timedelta(days=1)
+    ).isoformat()
+    logs = _get_logs(user_id, start_utc, end_utc)
     volume_kg = sum((l.get("weight_kg") or 0) * (l.get("reps") or 0) for l in logs)
     return {
         "date": str(target_day),
@@ -63,15 +77,22 @@ def compute_daily_volume(user_id: str, target_day: date | None = None) -> dict:
     }
 
 
-def compute_weekly_volume(user_id: str, weeks_ago: int = 0) -> dict:
-    """Total tonnage (kg) for a given week, Monday-Sunday. weeks_ago=0 is
-    the current week, weeks_ago=1 is last week, etc."""
-    today = date.today()
+def compute_weekly_volume(
+    user_id: str,
+    weeks_ago: int = 0,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict:
+    """Total tonnage for one athlete-local Monday-Sunday week."""
+    today = target_date or local_today(timezone_name)
     this_monday = today - timedelta(days=today.weekday())
     week_start = this_monday - timedelta(weeks=weeks_ago)
     week_end = week_start + timedelta(days=6)
-    logs = _get_logs(user_id, str(week_start))
-    logs = [l for l in logs if l["logged_at"][:10] <= str(week_end)]
+    start_utc = local_day_start_utc(timezone_name, week_start).isoformat()
+    end_utc = local_day_start_utc(
+        timezone_name, week_end + timedelta(days=1)
+    ).isoformat()
+    logs = _get_logs(user_id, start_utc, end_utc)
     volume_kg = sum((l.get("weight_kg") or 0) * (l.get("reps") or 0) for l in logs)
     return {
         "week_start": str(week_start),
@@ -82,11 +103,20 @@ def compute_weekly_volume(user_id: str, weeks_ago: int = 0) -> dict:
     }
 
 
-def compute_average_intensity(user_id: str, days: int = 7) -> dict:
-    """Average RPE across all logged sets in the window — a proxy for how
-    hard the user has been training, independent of tonnage."""
-    cutoff = str(date.today() - timedelta(days=days))
-    logs = _get_logs(user_id, cutoff)
+def compute_average_intensity(
+    user_id: str,
+    days: int = 7,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict:
+    """Average RPE across the trailing athlete-local calendar window."""
+    end_day = target_date or local_today(timezone_name)
+    start_day = end_day - timedelta(days=days)
+    cutoff = local_day_start_utc(timezone_name, start_day).isoformat()
+    end_exclusive = local_day_start_utc(
+        timezone_name, end_day + timedelta(days=1)
+    ).isoformat()
+    logs = _get_logs(user_id, cutoff, end_exclusive)
     rated = [l["rpe"] for l in logs if l.get("rpe")]
     if not rated:
         return {
@@ -103,11 +133,20 @@ def compute_average_intensity(user_id: str, days: int = 7) -> dict:
     }
 
 
-def compute_muscle_volume(user_id: str, weeks: int = 1) -> dict:
-    """Tonnage per muscle group over the last N weeks, plus push/pull and
-    upper/lower balance flags. Backs the RadarChart / imbalance callouts."""
-    cutoff = str(date.today() - timedelta(weeks=weeks))
-    logs = _get_logs(user_id, cutoff)
+def compute_muscle_volume(
+    user_id: str,
+    weeks: int = 1,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict:
+    """Tonnage per muscle group over the trailing athlete-local window."""
+    end_day = target_date or local_today(timezone_name)
+    start_day = end_day - timedelta(weeks=weeks)
+    cutoff = local_day_start_utc(timezone_name, start_day).isoformat()
+    end_exclusive = local_day_start_utc(
+        timezone_name, end_day + timedelta(days=1)
+    ).isoformat()
+    logs = _get_logs(user_id, cutoff, end_exclusive)
 
     volume: dict[str, float] = {}
     for log in logs:
@@ -179,17 +218,28 @@ def compute_muscle_volume(user_id: str, weeks: int = 1) -> dict:
     }
 
 
-def compute_acute_chronic_ratio(user_id: str) -> dict:
+def compute_acute_chronic_ratio(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict:
     """Acute:Chronic Workload Ratio (ACWR) — 7-day average daily tonnage vs
     28-day average daily tonnage. The standard sports-science injury-risk
     signal: >1.5 means load has spiked well beyond what the body has
     adapted to; <0.8 means training has dropped off from the established
     baseline."""
-    acute_week = compute_weekly_volume(user_id, weeks_ago=0)
+    athlete_today = target_date or local_today(timezone_name)
+    acute_week = compute_weekly_volume(
+        user_id, 0, athlete_today, timezone_name
+    )
     acute_load = acute_week["volume_kg"] / 7
 
-    cutoff_28 = str(date.today() - timedelta(days=28))
-    logs = _get_logs(user_id, cutoff_28)
+    chronic_start = athlete_today - timedelta(days=28)
+    cutoff_28 = local_day_start_utc(timezone_name, chronic_start).isoformat()
+    end_exclusive = local_day_start_utc(
+        timezone_name, athlete_today + timedelta(days=1)
+    ).isoformat()
+    logs = _get_logs(user_id, cutoff_28, end_exclusive)
     chronic_total = sum((l.get("weight_kg") or 0) * (l.get("reps") or 0) for l in logs)
     chronic_load = chronic_total / 28
 
@@ -221,10 +271,14 @@ def compute_acute_chronic_ratio(user_id: str) -> dict:
     }
 
 
-def compute_weekly_load_ratio(user_id: str) -> dict:
+def compute_weekly_load_ratio(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict:
     """This week's tonnage vs last week's, as a % change. Only meaningful once last week has data."""
-    this_week = compute_weekly_volume(user_id, weeks_ago=0)
-    last_week = compute_weekly_volume(user_id, weeks_ago=1)
+    this_week = compute_weekly_volume(user_id, 0, target_date, timezone_name)
+    last_week = compute_weekly_volume(user_id, 1, target_date, timezone_name)
     if last_week["volume_kg"] <= 0:
         return {
             "this_week_kg": this_week["volume_kg"],
@@ -341,30 +395,46 @@ def build_muscle_recovery_map_from_logs(
     }
 
 
-def compute_muscle_recovery_map(user_id: str) -> dict:
-    """Return per-muscle recovery estimates and last-seven-day working volume."""
-    from datetime import date
-
-    sb = get_supabase()
-    cutoff = str(date.today() - timedelta(days=21))
+def compute_muscle_recovery_map(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+    now: datetime | None = None,
+) -> dict:
+    """Return local-date-bounded time-based recovery estimates and volume."""
+    athlete_today = target_date or local_today(timezone_name)
+    current_local = local_now(timezone_name, now)
+    cutoff_day = athlete_today - timedelta(days=21)
+    cutoff = local_day_start_utc(timezone_name, cutoff_day).isoformat()
+    end_exclusive = local_day_start_utc(
+        timezone_name, athlete_today + timedelta(days=1)
+    ).isoformat()
     res = (
-        sb.table("exercise_logs")
+        get_supabase().table("exercise_logs")
         .select("exercise_name, weight_kg, reps, logged_at, is_warmup")
         .eq("user_id", user_id)
         .gte("logged_at", cutoff)
+        .lt("logged_at", end_exclusive)
         .order("logged_at")
         .execute()
     )
-    return build_muscle_recovery_map_from_logs(res.data or [])
+    return build_muscle_recovery_map_from_logs(
+        res.data or [], now=current_local.astimezone(timezone.utc)
+    )
 
 
-def run_training_load_engine(user_id: str) -> dict:
-    """Full deterministic training-load report — the aggregate entry point."""
+def run_training_load_engine(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict:
+    """Full deterministic training-load report for one athlete-local date."""
+    athlete_today = target_date or local_today(timezone_name)
     return {
-        "daily_volume": compute_daily_volume(user_id),
-        "weekly_volume": compute_weekly_volume(user_id),
-        "muscle_volume_this_week": compute_muscle_volume(user_id, weeks=1),
-        "average_intensity_7d": compute_average_intensity(user_id, days=7),
-        "acute_chronic_ratio": compute_acute_chronic_ratio(user_id),
-        "weekly_load_trend": compute_weekly_load_ratio(user_id),
+        "daily_volume": compute_daily_volume(user_id, athlete_today, timezone_name),
+        "weekly_volume": compute_weekly_volume(user_id, 0, athlete_today, timezone_name),
+        "muscle_volume_this_week": compute_muscle_volume(user_id, 1, athlete_today, timezone_name),
+        "average_intensity_7d": compute_average_intensity(user_id, 7, athlete_today, timezone_name),
+        "acute_chronic_ratio": compute_acute_chronic_ratio(user_id, athlete_today, timezone_name),
+        "weekly_load_trend": compute_weekly_load_ratio(user_id, athlete_today, timezone_name),
     }

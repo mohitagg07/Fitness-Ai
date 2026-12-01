@@ -468,6 +468,9 @@ export const analyticsApi = {
   getWeeklyStats: () => api.get('/progress/weekly-stats', {
     params: { timezone_name: getLocalTimezoneName() },
   }),
+  getMuscleRecovery: () => api.get('/progress/muscle-recovery', {
+    params: { timezone_name: getLocalTimezoneName() },
+  }),
 };
 
 // Body Weight — dedicated weight-only read/write over progress_metrics.

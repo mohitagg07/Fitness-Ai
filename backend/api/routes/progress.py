@@ -175,7 +175,10 @@ async def get_trajectory_predictions(current_user: dict = Depends(get_current_us
 
 
 @router.get("/muscle-recovery")
-async def get_muscle_recovery(current_user: dict = Depends(get_current_user)):
+async def get_muscle_recovery(
+    current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=80),
+):
     """
     Per-muscle-group recovery estimate (0-100%, green/yellow/red) computed
     from real exercise_logs timestamps — see
@@ -186,6 +189,7 @@ async def get_muscle_recovery(current_user: dict = Depends(get_current_user)):
     return await asyncio.to_thread(
         compute_muscle_recovery_map,
         current_user["user_id"],
+        timezone_name=timezone_name,
     )
 
 
