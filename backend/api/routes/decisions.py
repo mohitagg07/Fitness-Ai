@@ -93,7 +93,11 @@ async def save_today_decision(
     # Build the decision from the same context used to determine its local date.
     try:
         center = await asyncio.to_thread(
-            build_decision_center, user_id, athlete_context.profile, today_date
+            build_decision_center,
+            user_id,
+            athlete_context.profile,
+            today_date,
+            athlete_context.timezone_name,
         )
     except Exception as e:
         raise HTTPException(500, f"Decision engine error: {e}")

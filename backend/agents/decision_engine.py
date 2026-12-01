@@ -26,6 +26,7 @@ from agents.progress_agent import run_progress_agent
 from agents.workout_agent import run_workout_agent
 from services.agent_state_store import get_agent_state
 from services.nutrition import calculate_macros
+from services.timezone import local_today
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +157,7 @@ def build_decision_center(
     user_id: str,
     profile: dict,
     target_date: date | None = None,
+    timezone_name: str = "UTC",
 ) -> DecisionCenter:
     """
     Assembles the full Decision Center payload for the current user. Calls
@@ -164,7 +166,7 @@ def build_decision_center(
     implementation, so the decision shown here can never contradict what
     the Dashboard's own cards already say.
     """
-    today_date = target_date or date.today()
+    today_date = target_date or local_today(timezone_name)
     agent_state = get_agent_state(user_id)
     goal = Goal(profile.get("goal")) if profile.get("goal") in Goal._value2member_map_ else Goal.maintain
 
@@ -197,6 +199,7 @@ def build_decision_center(
         protein_target_g=nutrition_targets["protein_g"] if nutrition_targets else None,
         calorie_target=nutrition_targets["calories"] if nutrition_targets else None,
         target_date=today_date,
+        timezone_name=timezone_name,
     )
     progress_decision = run_progress_agent(user_id, goal, target_date=today_date)
 

@@ -190,6 +190,7 @@ async def get_decision_center(
             user_id,
             athlete_context.profile,
             athlete_context.local_date,
+            athlete_context.timezone_name,
         )
         return decision.model_dump()
     except Exception as e:

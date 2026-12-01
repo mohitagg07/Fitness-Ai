@@ -81,6 +81,7 @@ async def test_save_today_decision_passes_local_date_into_decision_engine(monkey
             )
         if func is decisions.build_decision_center:
             captured["engine_date"] = args[2]
+            captured["engine_timezone"] = args[3]
             return SimpleNamespace(
                 decision="Rest Day",
                 confidence_pct=0,
@@ -112,4 +113,5 @@ async def test_save_today_decision_passes_local_date_into_decision_engine(monkey
     assert response["saved"] is True
     assert captured["decision_date"] == str(local_day)
     assert captured["engine_date"] == local_day
+    assert captured["engine_timezone"] == "Asia/Kolkata"
     assert captured["inserted"]["decision_date"] == str(local_day)
