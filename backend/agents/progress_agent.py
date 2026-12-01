@@ -26,14 +26,13 @@ def _recent_weights(
     target_date: date | None = None,
 ) -> list[dict]:
     today = target_date or date.today()
-    cutoff = str(today - timedelta(days=days - 1))
+    cutoff = str(today - timedelta(days=days))
     sb = get_supabase()
     res = (
         sb.table("progress_metrics")
         .select("recorded_date, weight_kg")
         .eq("user_id", user_id)
         .gte("recorded_date", cutoff)
-        .lte("recorded_date", str(today))
         .not_.is_("weight_kg", "null")
         .order("recorded_date")
         .execute()
