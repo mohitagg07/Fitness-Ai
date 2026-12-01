@@ -18,7 +18,7 @@ from services.timezone import local_now, resolve_timezone_name
 class AthleteContextSnapshot(BaseModel):
     """Context bundle for one authenticated athlete and one request."""
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    model_config = ConfigDict(frozen=True)
 
     schema_version: str = "1.0"
     user_id: str
@@ -42,11 +42,22 @@ def build_athlete_context(
     profile = profile or {}
     agent_state = agent_state or {}
     resolved_timezone = resolve_timezone_name(timezone_name)
-    local_datetime = local_now(resolved_timezone, instant)
+    captured_at_utc = instant or datetime.now(timezone.utc)
+    if captured_at_utc.tzinfo is None:
+        captured_at_utc = captured_at_utc.replace(tzinfo=timezone.utc)
+    else:
+        captured_at_utc = captured_at_utc.astimezone(timezone.utc)
+    local_datetime = local_now(resolved_timezone, captured_at_utc)
+
+    timezone_status = (
+        "request" if timezone_name and resolved_timezone == timezone_name
+        else "invalid_fallback" if timezone_name
+        else "utc_fallback"
+    )
 
     return AthleteContextSnapshot(
         user_id=user_id,
-        generated_at_utc=datetime.now(timezone.utc),
+        generated_at_utc=captured_at_utc,
         timezone_name=resolved_timezone,
         local_datetime=local_datetime,
         local_date=local_datetime.date(),
@@ -56,6 +67,6 @@ def build_athlete_context(
         source_status={
             "profile": "available" if profile else "missing",
             "agent_state": "available" if agent_state else "missing",
-            "timezone": "request" if timezone_name else "utc_fallback",
+            "timezone": timezone_status,
         },
     )

@@ -12,7 +12,6 @@ from db.supabase_client import get_supabase
 from schemas.models import Goal
 from services.nutrition import calculate_macros, is_training_day_for_user
 from services.athlete_context import build_athlete_context
-from services.athlete_data_quality import nutrition_measurement_confidence
 from agents.nutrition_agent import run_nutrition_agent
 from agents.workout_agent import run_workout_agent
 from agents.progress_agent import run_progress_agent
@@ -96,7 +95,8 @@ async def get_dashboard_summary(
             asyncio.to_thread(run_progress_agent, user_id, goal, target_date=target_day),
         )
         targets = calculate_macros(weight_kg, height_cm, age, gender, goal, is_training_day=training_day)
-        nutrition_inputs_complete = not nutrition_measurement_confidence(profile)["missing_measurements"]
+        nutrition_quality = athlete_context.profile_measurement_quality
+        nutrition_inputs_complete = not nutrition_quality["missing_measurements"]
 
         recovery_decision = await asyncio.to_thread(
             run_recovery_agent,
@@ -130,7 +130,7 @@ async def get_dashboard_summary(
         return {
             "date": str(target_day),
             "timezone_name": resolved_timezone,
-            **nutrition_measurement_confidence(profile),
+            **nutrition_quality,
             "greeting": f"Ready to train, {full_name}?",
             "mission_text": next_task,
             "calories_remaining": calories_remaining,

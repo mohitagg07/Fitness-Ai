@@ -34,6 +34,13 @@ async def test_save_today_decision_uses_local_date_for_idempotency(monkeypatch):
             return Query()
 
     monkeypatch.setattr(decisions, "get_supabase", lambda: Supabase())
+    monkeypatch.setattr(
+        decisions,
+        "build_athlete_context",
+        lambda _user_id, zone: SimpleNamespace(
+            local_date=local_today(zone), profile={}, agent_state={}
+        ),
+    )
     response = await decisions.save_today_decision(
         "Asia/Kolkata",
         {"user_id": "athlete-1"},
@@ -66,6 +73,12 @@ async def test_save_today_decision_passes_local_date_into_decision_engine(monkey
         def table(self, _name): return Query()
 
     async def fake_to_thread(func, *args):
+        if func is decisions.build_athlete_context:
+            return SimpleNamespace(
+                local_date=local_day,
+                profile={"goal": "maintain"},
+                agent_state={},
+            )
         if func is decisions.build_decision_center:
             captured["engine_date"] = args[2]
             return SimpleNamespace(
@@ -81,10 +94,15 @@ async def test_save_today_decision_passes_local_date_into_decision_engine(monkey
 
     monkeypatch.setattr(decisions, "get_supabase", lambda: Supabase())
     monkeypatch.setattr(decisions.asyncio, "to_thread", fake_to_thread)
-    async def load_context(_user_id):
-        return {"goal": "maintain"}, {}
-    import db.supabase_client
-    monkeypatch.setattr(db.supabase_client, "get_full_user_context", load_context)
+    monkeypatch.setattr(
+        decisions,
+        "build_athlete_context",
+        lambda _user_id, _zone: SimpleNamespace(
+            local_date=local_day,
+            profile={"goal": "maintain"},
+            agent_state={},
+        ),
+    )
 
     response = await decisions.save_today_decision(
         "Asia/Kolkata",

@@ -23,6 +23,8 @@ def test_context_snapshot_uses_one_athlete_local_clock_and_existing_source_recor
     assert context.timezone_name == "Asia/Kolkata"
     assert context.local_date == date(2026, 12, 1)
     assert context.local_datetime.isoformat() == "2026-12-01T00:30:00+05:30"
+    assert context.generated_at_utc == instant
+    assert context.local_datetime.astimezone(timezone.utc) == context.generated_at_utc
     assert context.profile == profile
     assert context.agent_state == state
     assert context.profile_measurement_quality["nutrition_target_confidence"] == "personalized"
@@ -47,3 +49,4 @@ def test_context_snapshot_marks_missing_measurements_and_invalid_timezone(monkey
         "height_cm", "age", "gender"
     ]
     assert context.source_status["agent_state"] == "missing"
+    assert context.source_status["timezone"] == "invalid_fallback"

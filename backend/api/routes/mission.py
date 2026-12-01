@@ -304,19 +304,10 @@ async def get_today_mission(
     height_cm = measured_height_cm if measured_height_cm is not None else 175
     age = measured_age if measured_age is not None else 28
     gender = measured_gender or "male"
-    missing_measurements = [
-        key for key, value in (
-            ("weight_kg", measured_weight_kg), ("height_cm", measured_height_cm),
-            ("age", measured_age), ("gender", measured_gender),
-        ) if value is None
-    ]
+    nutrition_quality = athlete_context.profile_measurement_quality
+    missing_measurements = nutrition_quality["missing_measurements"]
     nutrition_inputs_complete = not missing_measurements
-    measurement_sources = {
-        "weight_kg": "profile" if measured_weight_kg is not None else "estimated_default",
-        "height_cm": "profile" if measured_height_cm is not None else "estimated_default",
-        "age": "profile" if measured_age is not None else "estimated_default",
-        "gender": "profile" if measured_gender is not None else "estimated_default",
-    }
+    measurement_sources = nutrition_quality["measurement_sources"]
     food_pref = profile.get("food_preference") or "non-veg"
     coach_style = profile.get("coach_style") or "friendly"
     typical_schedule = await asyncio.to_thread(get_typical_schedule, user_id)
@@ -476,8 +467,8 @@ async def get_today_mission(
         "user_id":       user_id,
         "measurement_sources": measurement_sources,
         "missing_measurements": missing_measurements,
-        "nutrition_target_source": "profile" if nutrition_inputs_complete else "estimated_defaults",
-        "nutrition_target_confidence": "personalized" if nutrition_inputs_complete else "estimated",
+        "nutrition_target_source": nutrition_quality["nutrition_target_source"],
+        "nutrition_target_confidence": nutrition_quality["nutrition_target_confidence"],
 
         # ── Dashboard-compatible fields (DashboardSummary type expects these) ─
         # DashboardScreen tries mission/today first; it must return the same
