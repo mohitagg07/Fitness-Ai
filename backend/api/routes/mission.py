@@ -105,21 +105,9 @@ def _last_completed_session_summary(user_id: str) -> dict | None:
 
 
 def _today_consumed(user_id: str, target_date: date | None = None) -> dict:
-    sb = get_supabase()
-    today = str(target_date or date.today())
-    res = (
-        sb.table("nutrition_logs")
-        .select("calories, protein_g, water_ml")
-        .eq("user_id", user_id)
-        .eq("log_date", today)
-        .execute()
-    )
-    logs = res.data or []
-    return {
-        "calories": sum(l.get("calories") or 0 for l in logs),
-        "protein_g": round(sum(l.get("protein_g") or 0 for l in logs), 1),
-        "water_ml": sum(l.get("water_ml") or 0 for l in logs),
-    }
+    """Backward-compatible wrapper over the shared Mission intake reader."""
+    from services.timezone import local_today
+    return get_today_consumed(user_id, target_date or local_today("UTC"))
 
 
 def _pick_ai_decision(workout_decision, recovery_decision, nutrition_decision) -> str:

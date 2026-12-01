@@ -67,50 +67,46 @@ async def test_daily_mission_graph_orchestrates_existing_agents_on_one_local_dat
             "calories": 2400, "protein_g": 140, "water_ml": 2500, "carbs_g": 280, "fat_g": 80
         },
     )
-    monkeypatch.setattr(
-        mission_graph,
-        "run_nutrition_agent",
-        lambda **kwargs: calls.setdefault("nutrition", kwargs) or SimpleNamespace(message="nutrition"),
-    )
-    monkeypatch.setattr(
-        mission_graph,
-        "run_workout_agent",
-        lambda *args, **kwargs: calls.setdefault("workout", {"args": args, **kwargs}) or SimpleNamespace(
-            recommended_type="push", rescheduled=False, message="train"
-        ),
-    )
-    monkeypatch.setattr(
-        mission_graph,
-        "run_progress_agent",
-        lambda *args, **kwargs: calls.setdefault("progress", {"args": args, **kwargs}) or SimpleNamespace(
-            stalled=False, suggested_calorie_adjustment=0, message="steady"
-        ),
-    )
-    monkeypatch.setattr(
-        mission_graph,
-        "run_recovery_agent",
-        lambda *args, **kwargs: calls.setdefault("recovery", {"args": args, **kwargs}) or SimpleNamespace(
+    def fake_nutrition(**kwargs):
+        calls["nutrition"] = kwargs
+        return SimpleNamespace(message="nutrition", suggested_meal=None)
+
+    def fake_workout(*args, **kwargs):
+        calls["workout"] = {"args": args, **kwargs}
+        return SimpleNamespace(recommended_type="push", rescheduled=False, message="train")
+
+    def fake_progress(*args, **kwargs):
+        calls["progress"] = {"args": args, **kwargs}
+        return SimpleNamespace(stalled=False, suggested_calorie_adjustment=0, message="steady")
+
+    def fake_recovery(*args, **kwargs):
+        calls["recovery"] = {"args": args, **kwargs}
+        return SimpleNamespace(
             action="pain_review", message="Pause the painful movement", recovery_score=4
-        ),
-    )
-    monkeypatch.setattr(
-        mission_graph,
-        "run_pattern_engine",
-        lambda *args, **kwargs: calls.setdefault("patterns", {"args": args, **kwargs}) or [],
-    )
+        )
+
+    def fake_patterns(*args, **kwargs):
+        calls["patterns"] = {"args": args, **kwargs}
+        return []
+
+    def fake_consistency(*args, **kwargs):
+        calls["consistency"] = {"args": args, **kwargs}
+        return SimpleNamespace(
+            status="scored", score=80, headline="Good", mood_summary=None, pillars=[]
+        )
+
+    monkeypatch.setattr(mission_graph, "run_nutrition_agent", fake_nutrition)
+    monkeypatch.setattr(mission_graph, "run_workout_agent", fake_workout)
+    monkeypatch.setattr(mission_graph, "run_progress_agent", fake_progress)
+    monkeypatch.setattr(mission_graph, "run_recovery_agent", fake_recovery)
+    monkeypatch.setattr(mission_graph, "run_pattern_engine", fake_patterns)
     monkeypatch.setattr(mission_graph, "get_daily_motivation", lambda *_args: "Keep going")
     monkeypatch.setattr(
         mission_graph,
         "generate_proactive_brief",
         lambda **_kwargs: {"coach_message": "Train hard", "suggested_top_set": {"weight": 80}},
     )
-    monkeypatch.setattr(
-        mission_graph,
-        "run_consistency_agent",
-        lambda *args, **kwargs: calls.setdefault("consistency", {"args": args, **kwargs}) or SimpleNamespace(
-            status="scored", score=80, headline="Good", mood_summary=None, pillars=[]
-        ),
-    )
+    monkeypatch.setattr(mission_graph, "run_consistency_agent", fake_consistency)
 
     result = await mission_graph.run_daily_mission_graph("athlete-1", "Asia/Kolkata")
 
