@@ -361,6 +361,86 @@ export default function WeeklyReviewScreen() {
           ))}
         </Section>
       )}
+      {/* Logged training performance — hidden safely for legacy reviews without this data. */}
+      {review.performance_summary ? (
+        <Section title="Training Load & Strength Signals">
+          <View style={styles.performanceHeader}>
+            <Text style={styles.performanceSubtitle}>
+              {review.performance_summary.current_window
+                ? review.performance_summary.current_window.start + ' — ' + review.performance_summary.current_window.end
+                : 'Current review window'}
+            </Text>
+            <Text style={styles.performanceMeta}>
+              {review.performance_summary.exercise_count ?? 0} loaded exercises · {review.performance_summary.comparable_exercise_bands ?? 0} matched rep bands
+            </Text>
+          </View>
+          <View style={styles.performanceGrid}>
+            <View style={styles.performanceTile}>
+              <Text style={styles.performanceLabel}>WORKING SETS</Text>
+              <Text style={styles.performanceValue}>{review.performance_summary.working_sets ?? '—'}</Text>
+              <Text style={styles.performanceDetail}>Previous: {review.performance_summary.previous_working_sets ?? '—'}</Text>
+            </View>
+            <View style={styles.performanceTile}>
+              <Text style={styles.performanceLabel}>LOAD × REPS</Text>
+              <Text style={styles.performanceValue}>
+                {review.performance_summary.working_volume_kg_reps == null
+                  ? '—'
+                  : review.performance_summary.working_volume_kg_reps.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+              </Text>
+              <Text style={styles.performanceDetail}>
+                {review.performance_summary.volume_change_pct == null
+                  ? 'No comparable baseline'
+                  : (review.performance_summary.volume_change_pct > 0 ? '+' : '') + review.performance_summary.volume_change_pct + '% vs previous window'}
+              </Text>
+              <Text style={styles.performanceDetail}>kg·reps from logged loaded sets</Text>
+            </View>
+            <View style={styles.performanceTile}>
+              <Text style={styles.performanceLabel}>AVERAGE RPE</Text>
+              <Text style={styles.performanceValue}>
+                {review.performance_summary.average_rpe == null
+                  ? 'Not logged'
+                  : review.performance_summary.average_rpe.toFixed(1) + ' / 10'}
+              </Text>
+              <Text style={styles.performanceDetail}>
+                {review.performance_summary.rpe_sets ?? 0} sets with a valid RPE
+              </Text>
+            </View>
+          </View>
+          <View style={styles.performanceCompareHeader}>
+            <Text style={styles.performanceCompareTitle}>Like-for-like lift comparisons</Text>
+            <Text style={styles.performanceDetail}>Same exercise and rep band only</Text>
+          </View>
+          {(review.performance_summary.comparable_strength_trends?.length ?? 0) > 0 ? (
+            review.performance_summary.comparable_strength_trends!.slice(0, 6).map((trend) => {
+              const tone = trend.direction === 'improved'
+                ? COLORS.recoveryHigh
+                : trend.direction === 'regressed' ? COLORS.recoveryMed : COLORS.textDim;
+              const delta = (trend.delta_kg > 0 ? '+' : '') + trend.delta_kg.toFixed(2) + ' kg';
+              return (
+                <View key={trend.exercise + trend.rep_band} style={styles.performanceTrendRow}>
+                  <View style={styles.performanceTrendCopy}>
+                    <Text style={styles.performanceTrendExercise}>{trend.exercise}</Text>
+                    <Text style={styles.performanceDetail}>
+                      {trend.rep_band} · {trend.previous_weight_kg}kg × {trend.previous_reps} → {trend.current_weight_kg}kg × {trend.current_reps}
+                    </Text>
+                  </View>
+                  <Text style={[styles.performanceTrendDelta, { color: tone }]}>{delta}</Text>
+                </View>
+              );
+            })
+          ) : (
+            <Text style={styles.performanceEmpty}>No matching exercise and rep-band pair was available in both periods. Keep logging consistent sets to build a fair comparison.</Text>
+          )}
+          {(review.performance_summary.limitations?.length ?? 0) > 0 ? (
+            <View style={styles.performanceLimitations}>
+              {review.performance_summary.limitations!.map((item, index) => (
+                <BulletRow key={index} text={item} icon="information-circle-outline" color={COLORS.textDim} />
+              ))}
+            </View>
+          ) : null}
+        </Section>
+      ) : null}
+
 
       {/* Highlights */}
       {(review.highlights?.length ?? 0) > 0 && (
@@ -507,6 +587,22 @@ const styles = StyleSheet.create({
   },
   gainExercise: { color: '#fff', fontSize: 14 },
   gainRight: { alignItems: 'flex-end' },
+  performanceHeader: { gap: 3, marginBottom: 10 },
+  performanceSubtitle: { color: COLORS.textSecondary, fontSize: 10 },
+  performanceMeta: { color: COLORS.textDim, fontSize: 10 },
+  performanceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  performanceTile: { flex: 1, minWidth: 125, padding: 11, borderRadius: 12, backgroundColor: '#101820', borderWidth: 1, borderColor: '#202B31', gap: 4 },
+  performanceLabel: { color: COLORS.textDim, fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
+  performanceValue: { color: COLORS.text, fontSize: 17, fontWeight: '800' },
+  performanceDetail: { color: COLORS.textMuted, fontSize: 10, lineHeight: 14 },
+  performanceCompareHeader: { marginTop: 15, marginBottom: 6, gap: 3 },
+  performanceCompareTitle: { color: COLORS.text, fontSize: 12, fontWeight: '700' },
+  performanceTrendRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#1A2227' },
+  performanceTrendCopy: { flex: 1, gap: 3 },
+  performanceTrendExercise: { color: COLORS.text, fontSize: 11, fontWeight: '700' },
+  performanceTrendDelta: { fontSize: 11, fontWeight: '800' },
+  performanceEmpty: { color: COLORS.textMuted, fontSize: 10, lineHeight: 15, paddingVertical: 8 },
+  performanceLimitations: { marginTop: 8, gap: 5, borderTopWidth: 1, borderTopColor: '#1A2227', paddingTop: 9 },
   gainDelta: { color: COLORS.recoveryHigh, fontSize: 15, fontWeight: '700' },
   gainDetail: { color: COLORS.textDim, fontSize: 11, marginTop: 2 },
 
