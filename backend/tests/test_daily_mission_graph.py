@@ -155,3 +155,43 @@ def test_training_window_does_not_double_shift_an_already_local_schedule():
     )
 
     assert window["display_label"] == "9:00 PM"
+
+
+def test_safety_policy_overrides_every_non_proceed_llm_brief():
+    for action in ("pain_review", "check_in", "rest", "replace_with_light", "deload", "unknown"):
+        recovery = SimpleNamespace(action=action, message=f"Policy guidance: {action}")
+        brief = {
+            "coach_message": "Train hard",
+            "todays_focus": "Push day",
+            "recommendation": "Bench 100 kg",
+            "suggested_top_set": "Bench 100 kg x 3",
+            "proactive_notices": [],
+        }
+        result = mission_graph._enforce_mission_safety_policy({
+            "recovery_decision": recovery,
+            "proactive_brief": brief,
+        })["proactive_brief"]
+        assert result["suggested_top_set"] is None
+        assert result["coach_message"] == recovery.message
+        assert result["todays_focus"] != "Push day"
+
+
+def test_coach_reasoning_keeps_unknown_recovery_and_unpersonalized_targets_explicit():
+    from agents.coach_brain import _build_reasoning_steps
+
+    steps = _build_reasoning_steps(
+        SimpleNamespace(action="check_in", score_pct=None, recovery_score=0, message="Check-in needed"),
+        SimpleNamespace(recommended_type="push", rescheduled=False),
+        SimpleNamespace(message="Nutrition"),
+        SimpleNamespace(stalled=False, suggested_calorie_adjustment=0),
+        {"protein_g": 120},
+        {"protein_g": 160, "calories": 2200},
+        {"weight_kg": None, "height_cm": None, "age": None, "gender": None},
+    )
+    recovery = next(step for step in steps if step.label == "Recovery Status")
+    workout = next(step for step in steps if step.label == "Workout Plan")
+    nutrition = next(step for step in steps if step.label == "Nutrition")
+    assert "unavailable" in recovery.finding.lower()
+    assert "0/10" not in recovery.finding
+    assert "check-in" in workout.implication.lower()
+    assert "personalized" in nutrition.finding.lower()

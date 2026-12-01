@@ -92,3 +92,20 @@ def test_last_completed_session_summary_exposes_saved_review_and_comparison(monk
     assert result["planned_vs_actual"]["completed_working_sets"] == 15
     assert result["previous_comparable_session"]["volume_delta_kg"] == 200
     assert result["coach_message"] == "Keep the same load next time."
+
+
+def test_recovery_light_and_deload_actions_override_scheduled_workout():
+    workout = SimpleNamespace(recommended_type="push", rescheduled=False)
+    nutrition = SimpleNamespace(suggested_meal="Lunch", message="Lunch is ready")
+    cases = [
+        (SimpleNamespace(action="replace_with_light", recovery_score=4), "lighter"),
+        (SimpleNamespace(action="deload", recovery_score=2), "deload"),
+    ]
+    for recovery, expected in cases:
+        decision = _pick_ai_decision(workout, recovery, nutrition)
+        next_action = _pick_next_action(
+            workout, recovery, nutrition, {}, protein_remaining=50, water_remaining_ml=1000
+        )
+        assert expected in decision.lower()
+        assert expected in next_action.lower()
+        assert "approved" in next_action.lower()

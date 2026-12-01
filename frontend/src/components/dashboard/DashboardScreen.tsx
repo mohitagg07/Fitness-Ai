@@ -351,18 +351,26 @@ export default function DashboardScreen() {
       ? 'RECOVER'
       : recoveryAction === 'check_in'
         ? 'CHECK-IN'
-        : workoutTitle
-          ? 'TRAIN'
-          : activeSession
-            ? 'IN SESSION'
-            : 'PLAN';
+        : recoveryAction === 'replace_with_light'
+          ? 'LIGHT SESSION'
+          : recoveryAction === 'deload'
+            ? 'DELOAD REVIEW'
+            : workoutTitle
+              ? 'TRAIN'
+              : activeSession
+                ? 'IN SESSION'
+                : 'PLAN';
   const focusTitle = recoveryAction === 'pain_review'
     ? 'Review before training.'
     : recoveryAction === 'rest'
       ? 'Rest & recover.'
       : recoveryAction === 'check_in'
         ? 'Check in first.'
-        : workoutTitle || (activeSession ? 'Continue your session.' : 'Plan your next session.');
+        : recoveryAction === 'replace_with_light'
+          ? 'Review a lighter session.'
+          : recoveryAction === 'deload'
+            ? 'Review the deload suggestion.'
+            : workoutTitle || (activeSession ? 'Continue your session.' : 'Plan your next session.');
 
   useEffect(() => {
     setFocusImageFailed(false);
@@ -442,7 +450,19 @@ export default function DashboardScreen() {
               <Text style={styles.heroGreetingMetaText}>{dateLabel}</Text>
               <View style={styles.heroGreetingSeparator} />
               <Text style={styles.heroGreetingMetaText}>
-                {isPending && !summary ? 'Checking your schedule' : recoveryAction === 'rest' ? 'Recovery day' : workoutTitle || (activeSession ? 'Session in progress' : 'Plan your next session')}
+                {isPending && !summary
+                  ? 'Checking your schedule'
+                  : recoveryAction === 'pain_review'
+                    ? 'Pain review'
+                    : recoveryAction === 'check_in'
+                      ? 'Recovery check-in'
+                      : recoveryAction === 'rest'
+                        ? 'Recovery day'
+                        : recoveryAction === 'replace_with_light'
+                          ? 'Light session review'
+                          : recoveryAction === 'deload'
+                            ? 'Deload review'
+                            : workoutTitle || (activeSession ? 'Session in progress' : 'Plan your next session')}
               </Text>
             </View>
           </View>
@@ -518,7 +538,7 @@ export default function DashboardScreen() {
                     {
                       color: recoveryAction === 'pain_review'
                         ? COLORS.recoveryLow
-                        : recoveryAction === 'rest' || recoveryAction === 'check_in'
+                        : ['rest', 'check_in', 'replace_with_light', 'deload'].includes(recoveryAction || '')
                           ? COLORS.recoveryMed
                           : workoutTitle ? COLORS.primaryGreen : COLORS.text,
                     },
@@ -572,7 +592,11 @@ export default function DashboardScreen() {
                     ? 'View recovery guidance'
                     : summary?.recovery?.action === 'check_in'
                       ? 'Complete recovery check-in'
-                      : activeSession ? 'Continue your session' : workoutType ? 'Review today’s session' : 'Open Train'
+                      : summary?.recovery?.action === 'replace_with_light'
+                        ? 'Review lighter-session guidance'
+                        : summary?.recovery?.action === 'deload'
+                          ? 'Review deload suggestion'
+                          : activeSession ? 'Continue your session' : workoutType ? 'Review today’s session' : 'Open Train'
               }
               icon="arrow-forward"
               iconPosition="right"
@@ -582,6 +606,8 @@ export default function DashboardScreen() {
                   summary?.recovery?.action === 'rest'
                   || summary?.recovery?.action === 'pain_review'
                   || summary?.recovery?.action === 'check_in'
+                  || summary?.recovery?.action === 'replace_with_light'
+                  || summary?.recovery?.action === 'deload'
                     ? '/(tabs)/coach'
                     : '/(tabs)/workout'
                 );
