@@ -48,6 +48,7 @@ class SupabaseStub:
 async def test_progress_heatmap_uses_local_week_and_utc_timestamp_boundary(monkeypatch):
     fake = SupabaseStub()
     monkeypatch.setattr(progress, "get_supabase", lambda: fake)
+    monkeypatch.setattr(progress, "local_today", lambda _zone: date(2026, 12, 1))
 
     await progress.get_volume_heatmap(
         weeks=1,
@@ -63,6 +64,7 @@ async def test_progress_heatmap_uses_local_week_and_utc_timestamp_boundary(monke
 async def test_progress_weekly_stats_uses_local_week_for_dates_and_timestamps(monkeypatch):
     fake = SupabaseStub()
     monkeypatch.setattr(progress, "get_supabase", lambda: fake)
+    monkeypatch.setattr(progress, "local_today", lambda _zone: date(2026, 12, 1))
 
     await progress.get_weekly_stats(
         current_user={"user_id": "athlete-1"},
@@ -77,6 +79,7 @@ async def test_progress_weekly_stats_uses_local_week_for_dates_and_timestamps(mo
 async def test_muscle_balance_uses_local_lookback_start(monkeypatch):
     fake = SupabaseStub()
     monkeypatch.setattr(progress, "get_supabase", lambda: fake)
+    monkeypatch.setattr(progress, "local_today", lambda _zone: date(2026, 12, 1))
 
     result = await progress.get_muscle_balance(
         weeks=1,
@@ -92,6 +95,7 @@ async def test_muscle_balance_uses_local_lookback_start(monkeypatch):
 async def test_strength_progression_uses_local_lookback_start(monkeypatch):
     fake = SupabaseStub()
     monkeypatch.setattr(workouts, "get_supabase", lambda: fake)
+    monkeypatch.setattr(workouts, "local_today", lambda _zone: date(2026, 12, 1))
 
     result = await workouts.get_strength_progression(
         exercise="Bench Press",
