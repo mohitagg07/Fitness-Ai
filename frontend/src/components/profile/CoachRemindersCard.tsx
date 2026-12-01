@@ -92,7 +92,7 @@ export default function CoachRemindersCard() {
   };
   const setReminder = async (key: ReminderKey, enabled: boolean) => {
     if (!loaded || saving) return;
-    if (enabled) {
+    if (enabled && Platform.OS !== 'web' && !androidExpoGo) {
       const granted = await requestWellnessNotificationPermission();
       if (!granted) {
         Alert.alert(
@@ -146,21 +146,6 @@ export default function CoachRemindersCard() {
     }
   };
 
-  if (Platform.OS === 'web' || androidExpoGo) {
-    return (
-      <View style={styles.card}>
-        <View style={styles.heading}>
-          <Ionicons name="notifications-outline" size={15} color={COLORS.primaryGreen} />
-          <Text style={styles.headingText}>COACH REMINDERS</Text>
-        </View>
-        <Text style={styles.note}>
-          {androidExpoGo
-            ? 'This Android Expo Go runtime throws while loading its notifications module. Use a development build to test scheduled reminders and remote Coach alerts; the rest of the app works normally here.'
-            : 'Scheduled wellness reminders are available in the iOS and Android app.'}
-        </Text>
-      </View>
-    );
-  }
 
   return (
     <View style={styles.card}>
@@ -169,7 +154,9 @@ export default function CoachRemindersCard() {
         <Text style={styles.headingText}>COACH REMINDERS</Text>
       </View>
       <Text style={styles.description}>
-        Turn on only the check-ins you want. These reminders are scheduled on this device and are off by default.
+        {Platform.OS === 'web' || androidExpoGo
+          ? 'Your reminder preferences can sync to your athlete account here. This runtime does not schedule device notifications; use a supported iOS or Android build to receive timed check-ins.'
+          : 'Turn on only the check-ins you want. Timed reminders are scheduled on this device and are off by default.'}
       </Text>
       <Text style={styles.note}>{syncState === 'loading' ? 'Loading reminder settings…' : syncState === 'account' ? 'Your reminder preferences sync across your devices.' : 'Device-only settings until migration v22 is applied.'}</Text>
 
@@ -245,7 +232,7 @@ export default function CoachRemindersCard() {
           <Text style={styles.saveText}>Save</Text>
         </PressableScale>
       </View>
-      <Text style={styles.footer}>Gym time is saved on this device. Routine prompts are skipped from 30 minutes before until 2.5 hours after it. Leave gym time blank to disable the quiet window.</Text>
+      <Text style={styles.footer}>Gym start time syncs with your account. On supported native builds, routine prompts pause from 30 minutes before until 2.5 hours after it. Leave gym time blank to disable the quiet window.</Text>
     </View>
   );
 }
