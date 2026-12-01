@@ -471,10 +471,19 @@ function WorkoutHUD() {
             return;
           }
           if (alive) setIsOfflineSnapshotRestore(false);
-        } catch (serverError) {
+        } catch (serverError: any) {
+          // Use the local copy only for connectivity/timeouts or server-side
+          // outages. Never bypass 401/403/404 validation with cached private
+          // workout data.
+          const status = serverError?.response?.status;
+          const transientFailure = !serverError?.response
+            || status === 408
+            || status === 429
+            || (typeof status === 'number' && status >= 500);
+          if (!transientFailure || !ownerId) throw serverError;
+
           // A local snapshot may restore only a session already created by
           // the backend. It cannot create or invent a server session ID.
-          if (!ownerId) throw serverError;
           try {
             localSnapshot = await getActiveWorkoutSnapshot(ownerId);
           } catch (snapshotError) {
