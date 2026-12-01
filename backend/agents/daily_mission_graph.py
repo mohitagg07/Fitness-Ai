@@ -234,9 +234,13 @@ async def _run_supporting_agents(state: DailyMissionState) -> dict[str, Any]:
         asyncio.to_thread(
             run_pattern_engine,
             user_id,
-            targets.get("protein_g", 160.0),
+            protein_target_g=(
+                targets.get("protein_g")
+                if state["nutrition_inputs_complete"] else None
+            ),
             target_date=state["target_date"],
             timezone_name=state["timezone_name"],
+            recovery_decision=state["recovery_decision"],
         ),
         asyncio.to_thread(get_daily_motivation, user_id, state["coach_style"]),
         asyncio.to_thread(
@@ -254,9 +258,13 @@ async def _run_supporting_agents(state: DailyMissionState) -> dict[str, Any]:
         asyncio.to_thread(
             run_consistency_agent,
             user_id,
-            targets.get("protein_g", 160.0),
-            state["target_date"],
-            state["timezone_name"],
+            protein_target_g=(
+                targets.get("protein_g")
+                if state["nutrition_inputs_complete"] else None
+            ),
+            target_date=state["target_date"],
+            timezone_name=state["timezone_name"],
+            recovery_decision=state["recovery_decision"],
         ),
     )
     patterns, motivation, proactive_brief, consistency = results

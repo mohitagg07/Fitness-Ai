@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from db.supabase_client import get_supabase
 from services.agent_state_store import get_agent_state
+from agents.recovery_agent import run_recovery_agent
 from services.timezone import local_today
 
 WINDOW_DAYS = 7
@@ -65,7 +66,8 @@ def _window(
     target_date: date | None = None,
     timezone_name: str = "UTC",
 ) -> str:
-    return str((target_date or local_today(timezone_name)) - timedelta(days=days))
+    # Inclusive window: seven dates means target_date plus six preceding dates.
+    return str((target_date or local_today(timezone_name)) - timedelta(days=max(1, days) - 1))
 
 
 def _workout_pillar(
@@ -80,9 +82,12 @@ def _workout_pillar(
         .select("session_date, completed")
         .eq("user_id", user_id)
         .gte("session_date", _window(WINDOW_DAYS, target_date, timezone_name))
+        .lte("session_date", str(target_date or local_today(timezone_name)))
         .execute()
     )
     sessions = res.data or []
+    if not sessions:
+        return PillarScore("Workouts", 0, "no_data", "No workout sessions are recorded in this seven-day window."), 0
     completed = [s for s in sessions if s.get("completed")]
 
     # Expected sessions this week — read from the active plan if present,
@@ -119,7 +124,7 @@ def _workout_pillar(
 
 def _nutrition_pillar(
     user_id: str,
-    protein_target_g: float,
+    protein_target_g: float | None,
     target_date: date | None = None,
     timezone_name: str = "UTC",
 ) -> tuple[PillarScore, int]:
@@ -129,6 +134,7 @@ def _nutrition_pillar(
         .select("log_date, protein_g")
         .eq("user_id", user_id)
         .gte("log_date", _window(WINDOW_DAYS, target_date, timezone_name))
+        .lte("log_date", str(target_date or local_today(timezone_name)))
         .execute()
     )
     logs = res.data or []
@@ -144,7 +150,13 @@ def _nutrition_pillar(
             "No food logged this week — hard to say either way."
         ), 0
 
-    target = protein_target_g or 160.0
+    if protein_target_g is None or protein_target_g <= 0:
+        return PillarScore(
+            "Nutrition", 0, "no_data",
+            "Food is logged, but a personalized protein target is not available yet."
+        ), days_logged
+
+    target = float(protein_target_g)
     days_on_target = sum(1 for total in by_day.values() if total >= target * 0.75)
     pct = min(100, round(days_on_target / WINDOW_DAYS * 100))
     missed = WINDOW_DAYS - days_on_target
@@ -159,20 +171,44 @@ def _nutrition_pillar(
     return PillarScore("Nutrition", pct, status, detail), days_logged
 
 
-def _recovery_pillar(user_id: str) -> PillarScore:
-    state = get_agent_state(user_id)
-    cns_fatigue = state.get("cns_fatigue_score", 0) or 0
-    consecutive_high_rpe = state.get("consecutive_high_rpe_days", 0) or 0
+def _recovery_pillar(
+    user_id: str,
+    recovery_decision=None,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> PillarScore:
+    """Use the same evidence-backed recovery decision as the Daily Mission."""
+    decision = recovery_decision or run_recovery_agent(
+        user_id, sleep_hours=None, target_date=target_date, timezone_name=timezone_name
+    )
+    action = getattr(decision, "action", None)
+    score_pct = getattr(decision, "score_pct", None)
+    coverage = getattr(decision, "data_completeness_pct", 0) or 0
+    message = str(getattr(decision, "message", "") or "").strip()
 
-    pct = max(0, min(100, round((10 - cns_fatigue) / 10 * 100)))
-    if cns_fatigue <= 5 and consecutive_high_rpe <= 2:
-        status = "favorable"
-        detail = "CNS fatigue and RPE trend are in a healthy range."
-    else:
-        status = "slipping"
-        detail = "CNS fatigue has been elevated — recovery is lagging behind training."
+    # Pain remains a safety warning even when the aggregate score is high.
+    if action == "pain_review":
+        pct = int(max(0, min(100, round(float(score_pct or 0)))))
+        return PillarScore("Recovery", pct, "slipping", message or "A recent pain report needs review.")
 
-    return PillarScore("Recovery", pct, status, detail)
+    if action == "check_in" or score_pct is None or coverage < 60:
+        return PillarScore(
+            "Recovery", 0, "no_data",
+            "Recovery data is incomplete — complete the daily check-in before interpreting readiness."
+        )
+
+    try:
+        pct = int(max(0, min(100, round(float(score_pct)))))
+    except (TypeError, ValueError, OverflowError):
+        return PillarScore("Recovery", 0, "no_data", "A reliable recovery estimate is not available yet.")
+
+    if action in {"rest", "deload", "replace_with_light"}:
+        return PillarScore("Recovery", pct, "slipping", message or "Recovery guidance recommends adjusting today's training.")
+    if action == "proceed":
+        status = "favorable" if pct >= 70 else "slipping"
+        return PillarScore("Recovery", pct, status, message or f"Recovery estimate is {pct}% from available inputs.")
+
+    return PillarScore("Recovery", 0, "no_data", "Recovery status could not be interpreted from available inputs.")
 
 
 def _mood_summary(
@@ -188,6 +224,7 @@ def _mood_summary(
         .select("mood")
         .eq("user_id", user_id)
         .gte("session_date", _window(WINDOW_DAYS, target_date, timezone_name))
+        .lte("session_date", str(target_date or local_today(timezone_name)))
         .not_.is_("mood", "null")
         .execute()
     )
@@ -220,17 +257,20 @@ def _headline(score: int, pillars: list[PillarScore]) -> str:
         )
 
     if no_data and not slipping:
+        if len(no_data) == len(pillars):
+            return "There is not enough recorded information to score this week yet. Keep logging the basics."
         names = " and ".join(p.label.lower() for p in no_data)
-        return f"Training looks fine, but {names} hasn't been logged — turn that on to get a fuller picture."
+        return f"{names.capitalize()} does not have enough data yet — keep logging to build a fuller picture."
 
     return "A quieter week. One session or one logged meal today is enough to get back in rhythm."
 
 
 def run_consistency_agent(
     user_id: str,
-    protein_target_g: float = 160.0,
+    protein_target_g: float | None = None,
     target_date: date | None = None,
     timezone_name: str = "UTC",
+    recovery_decision=None,
 ) -> ConsistencyResult:
     state = get_agent_state(user_id)
     total_workouts = state.get("total_workouts", 0) or 0
@@ -242,7 +282,7 @@ def run_consistency_agent(
     nutrition_pillar, nutrition_days_seen = _nutrition_pillar(
         user_id, protein_target_g, athlete_today, timezone_name
     )
-    recovery_pillar = _recovery_pillar(user_id)
+    recovery_pillar = _recovery_pillar(user_id, recovery_decision, athlete_today, timezone_name)
 
     # A brand-new or long-dormant user shouldn't see a harsh 0% — there's
     # no meaningful signal yet, so don't pretend there is one.

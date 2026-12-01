@@ -19,6 +19,7 @@ import logging
 
 from db.supabase_client import get_supabase
 from services.agent_state_store import get_agent_state
+from agents.recovery_agent import run_recovery_agent
 from services.timezone import local_today, local_day_start_utc, safe_zoneinfo
 
 logger = logging.getLogger(__name__)
@@ -215,43 +216,39 @@ def detect_missed_workout_patterns(
     return insights
 
 
-def detect_recovery_decline(user_id: str) -> list[PatternInsight]:
-    """Detect if CNS fatigue has been high for 5+ consecutive days."""
-    agent_state = get_agent_state(user_id)
-    cns = agent_state.get("cns_fatigue_score", 0)
-    high_rpe_days = agent_state.get("consecutive_high_rpe_days", 0)
-
-    insights = []
-    if cns >= 7 and high_rpe_days >= 4:
-        insights.append(PatternInsight(
-            category="recovery_decline",
-            severity="critical",
-            title="Recovery declining for multiple days",
-            detail=f"CNS fatigue at {cns}/10. High RPE sessions for {high_rpe_days} consecutive days.",
-            recommendation="Take 1-2 full rest days. Increase sleep to 8h. Consider a deload week if this continues.",
-            confidence="High",
-            data={"cns_fatigue": cns, "high_rpe_days": high_rpe_days}
-        ))
-    elif cns >= 5 and high_rpe_days >= 3:
-        insights.append(PatternInsight(
-            category="recovery_decline",
-            severity="warning",
-            title="Recovery needs attention",
-            detail=f"CNS fatigue at {cns}/10 with {high_rpe_days} high-intensity days in a row.",
-            recommendation="Reduce tomorrow's volume by 30% and prioritize 7-8h sleep tonight.",
-            confidence="Medium",
-            data={"cns_fatigue": cns, "high_rpe_days": high_rpe_days}
-        ))
-    return insights
+def detect_recovery_decline(recovery_decision) -> list[PatternInsight]:
+    """Surface the current recovery policy without inventing a multi-day trend."""
+    action = getattr(recovery_decision, "action", None)
+    score_pct = getattr(recovery_decision, "score_pct", None)
+    coverage = getattr(recovery_decision, "data_completeness_pct", 0) or 0
+    if action not in {"rest", "deload", "replace_with_light"}:
+        return []
+    message = str(getattr(recovery_decision, "message", "") or "").strip()
+    title = {
+        "rest": "Recovery recommends a rest day",
+        "deload": "Recovery recommends reviewing a deload",
+        "replace_with_light": "Recovery recommends a lighter session",
+    }[action]
+    return [PatternInsight(
+        category="recovery_decline",
+        severity="warning",
+        title=title,
+        detail=message or "The current recovery assessment recommends adjusting today's training.",
+        recommendation="Review the recovery guidance with Coach. The approved training plan has not been changed.",
+        confidence="Medium",
+        data={"action": action, "score_pct": score_pct, "data_completeness_pct": coverage},
+    )]
 
 
 def detect_nutrition_patterns(
     user_id: str,
-    protein_target_g: float,
+    protein_target_g: float | None,
     target_date: date | None = None,
     timezone_name: str = "UTC",
 ) -> list[PatternInsight]:
-    """Detect under-eating patterns over the last 7 days."""
+    """Detect under-protein patterns only when a personalized target exists."""
+    if protein_target_g is None or protein_target_g <= 0:
+        return []
     logs = _get_nutrition_recent(
         user_id, days=7, target_date=target_date, timezone_name=timezone_name
     )
@@ -411,49 +408,56 @@ def detect_workout_time_drift(
 
 
 
-def detect_pr_opportunity(user_id: str) -> list[PatternInsight]:
-    """Flag a possible PR day when stored CNS fatigue and training streak support it."""
+def detect_pr_opportunity(user_id: str, recovery_decision) -> list[PatternInsight]:
+    """Suggest a PR only when current recovery evidence explicitly supports it."""
+    action = getattr(recovery_decision, "action", None)
+    score_pct = getattr(recovery_decision, "score_pct", None)
+    if action != "proceed" or score_pct is None or score_pct < 80:
+        return []
     agent_state = get_agent_state(user_id)
-    cns = agent_state.get("cns_fatigue_score", 0)
-    streak = agent_state.get("workout_streak", 0)
-
-    insights = []
-    if cns <= 2 and streak >= 3:
-        prs = _get_prs(user_id)
-        if prs:
-            top_exercises = list(prs.keys())[:2]
-            ex_list = " and ".join(top_exercises)
-            insights.append(PatternInsight(
-                category="pr_opportunity",
-                severity="info",
-                title="PR opportunity today",
-                detail=f"CNS fatigue is very low ({cns}/10) and you're on a {streak}-day streak.",
-                recommendation=f"This is an ideal day to attempt a new max on {ex_list}. Go for it.",
-                confidence="Medium",
-                data={"cns_fatigue": cns, "streak": streak}
-            ))
-    return insights
+    streak = agent_state.get("workout_streak", 0) or 0
+    if streak < 3:
+        return []
+    prs = _get_prs(user_id)
+    if not prs:
+        return []
+    top_exercises = list(prs.keys())[:2]
+    ex_list = " and ".join(top_exercises)
+    return [PatternInsight(
+        category="pr_opportunity",
+        severity="info",
+        title="Possible performance opportunity",
+        detail=f"Recovery estimate is {int(score_pct)}% with a {streak}-session consistency streak.",
+        recommendation=f"Consider a controlled performance attempt on {ex_list} only if warm-up sets feel normal. Do not test a one-rep max by default.",
+        confidence="Medium",
+        data={"recovery_score_pct": int(score_pct), "streak": streak},
+    )]
 
 
 def run_pattern_engine(
     user_id: str,
-    protein_target_g: float = 160.0,
+    protein_target_g: float | None = None,
     target_date: date | None = None,
     timezone_name: str = "UTC",
+    recovery_decision=None,
 ) -> list[PatternInsight]:
     """
     Run all detectors against one athlete-local date and return consolidated,
     de-duplicated insights ordered by severity.
     """
     athlete_today = target_date or local_today(timezone_name)
+    if recovery_decision is None:
+        recovery_decision = run_recovery_agent(
+            user_id, sleep_hours=None, target_date=athlete_today, timezone_name=timezone_name
+        )
     all_insights: list[PatternInsight] = []
 
     detectors = (
         ("strength_plateaus", lambda: detect_strength_plateaus(user_id, target_date=athlete_today, timezone_name=timezone_name)),
         ("missed_workouts", lambda: detect_missed_workout_patterns(user_id, target_date=athlete_today, timezone_name=timezone_name)),
-        ("recovery_decline", lambda: detect_recovery_decline(user_id)),
+        ("recovery_decline", lambda: detect_recovery_decline(recovery_decision)),
         ("nutrition_patterns", lambda: detect_nutrition_patterns(user_id, protein_target_g, target_date=athlete_today, timezone_name=timezone_name)),
-        ("pr_opportunity", lambda: detect_pr_opportunity(user_id)),
+        ("pr_opportunity", lambda: detect_pr_opportunity(user_id, recovery_decision)),
         ("weekend_nutrition_dip", lambda: detect_weekend_nutrition_dip(user_id, target_date=athlete_today, timezone_name=timezone_name)),
         ("workout_time_drift", lambda: detect_workout_time_drift(user_id, target_date=athlete_today, timezone_name=timezone_name)),
     )

@@ -337,13 +337,18 @@ async def get_pr_timeline(
 @router.get("/consistency")
 async def get_consistency(
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
     """
     Standalone version of the same consistency score shown on the dashboard
     (see agents/consistency_agent.py) — used by the Progress tab so the
     number and message stay identical wherever it's shown.
     """
-    result = run_consistency_agent(current_user["user_id"])
+    result = run_consistency_agent(
+        current_user["user_id"],
+        target_date=local_today(timezone_name),
+        timezone_name=timezone_name,
+    )
     return {
         "status":   result.status,
         "score":    result.score,

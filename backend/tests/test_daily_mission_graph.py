@@ -130,7 +130,10 @@ async def test_daily_mission_graph_orchestrates_existing_agents_on_one_local_dat
     assert calls["recovery"]["timezone_name"] == "Asia/Kolkata"
     assert calls["patterns"]["target_date"] == target_day
     assert calls["patterns"]["timezone_name"] == "Asia/Kolkata"
-    assert calls["consistency"]["args"][2:] == (target_day, "Asia/Kolkata")
+    assert calls["consistency"]["target_date"] == target_day
+    assert calls["consistency"]["timezone_name"] == "Asia/Kolkata"
+    assert calls["consistency"]["recovery_decision"].action == "pain_review"
+    assert calls["consistency"]["protein_target_g"] == 140
     assert result["proactive_brief"]["coach_message"] == "Pause the painful movement"
     assert result["proactive_brief"]["suggested_top_set"] is None
     assert result["decision_run"]["id"] == "run-123"
