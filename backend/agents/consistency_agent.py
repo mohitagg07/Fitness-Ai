@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from db.supabase_client import get_supabase
 from services.agent_state_store import get_agent_state
+from services.timezone import local_today
 
 WINDOW_DAYS = 7
 MIN_DAYS_FOR_SCORE = 3           # need at least this many days of any activity to score at all
@@ -59,18 +60,26 @@ class ConsistencyResult:
     mood_summary: str | None = None
 
 
-def _window(days: int) -> str:
-    return str(date.today() - timedelta(days=days))
+def _window(
+    days: int,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> str:
+    return str((target_date or local_today(timezone_name)) - timedelta(days=days))
 
 
-def _workout_pillar(user_id: str) -> tuple[PillarScore, int]:
+def _workout_pillar(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> tuple[PillarScore, int]:
     """Returns the pillar plus a raw count of sessions logged (any, complete or not)."""
     sb = get_supabase()
     res = (
         sb.table("workout_sessions")
         .select("session_date, completed")
         .eq("user_id", user_id)
-        .gte("session_date", _window(WINDOW_DAYS))
+        .gte("session_date", _window(WINDOW_DAYS, target_date, timezone_name))
         .execute()
     )
     sessions = res.data or []
@@ -108,13 +117,18 @@ def _workout_pillar(user_id: str) -> tuple[PillarScore, int]:
     return PillarScore("Workouts", pct, status, detail), len(sessions)
 
 
-def _nutrition_pillar(user_id: str, protein_target_g: float) -> tuple[PillarScore, int]:
+def _nutrition_pillar(
+    user_id: str,
+    protein_target_g: float,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> tuple[PillarScore, int]:
     sb = get_supabase()
     res = (
         sb.table("nutrition_logs")
         .select("log_date, protein_g")
         .eq("user_id", user_id)
-        .gte("log_date", _window(WINDOW_DAYS))
+        .gte("log_date", _window(WINDOW_DAYS, target_date, timezone_name))
         .execute()
     )
     logs = res.data or []
@@ -161,7 +175,11 @@ def _recovery_pillar(user_id: str) -> PillarScore:
     return PillarScore("Recovery", pct, status, detail)
 
 
-def _mood_summary(user_id: str) -> str | None:
+def _mood_summary(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> str | None:
     """Mood is optional, session-level, and purely descriptive — it never
     moves the score itself since logging it is not required."""
     sb = get_supabase()
@@ -169,7 +187,7 @@ def _mood_summary(user_id: str) -> str | None:
         sb.table("workout_sessions")
         .select("mood")
         .eq("user_id", user_id)
-        .gte("session_date", _window(WINDOW_DAYS))
+        .gte("session_date", _window(WINDOW_DAYS, target_date, timezone_name))
         .not_.is_("mood", "null")
         .execute()
     )
@@ -208,12 +226,22 @@ def _headline(score: int, pillars: list[PillarScore]) -> str:
     return "A quieter week. One session or one logged meal today is enough to get back in rhythm."
 
 
-def run_consistency_agent(user_id: str, protein_target_g: float = 160.0) -> ConsistencyResult:
+def run_consistency_agent(
+    user_id: str,
+    protein_target_g: float = 160.0,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> ConsistencyResult:
     state = get_agent_state(user_id)
     total_workouts = state.get("total_workouts", 0) or 0
+    athlete_today = target_date or local_today(timezone_name)
 
-    workout_pillar, sessions_seen = _workout_pillar(user_id)
-    nutrition_pillar, nutrition_days_seen = _nutrition_pillar(user_id, protein_target_g)
+    workout_pillar, sessions_seen = _workout_pillar(
+        user_id, athlete_today, timezone_name
+    )
+    nutrition_pillar, nutrition_days_seen = _nutrition_pillar(
+        user_id, protein_target_g, athlete_today, timezone_name
+    )
     recovery_pillar = _recovery_pillar(user_id)
 
     # A brand-new or long-dormant user shouldn't see a harsh 0% — there's
@@ -238,7 +266,7 @@ def run_consistency_agent(user_id: str, protein_target_g: float = 160.0) -> Cons
         score = 0
 
     headline = _headline(score, pillars)
-    mood = _mood_summary(user_id)
+    mood = _mood_summary(user_id, athlete_today, timezone_name)
 
     return ConsistencyResult(
         status="scored",

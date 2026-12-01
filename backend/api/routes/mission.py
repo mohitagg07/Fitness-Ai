@@ -386,7 +386,13 @@ async def get_today_mission(
             targets=targets,
             training_window=training_time,
         ),
-        asyncio.to_thread(run_consistency_agent, user_id, targets.get("protein_g", 160.0)),
+        asyncio.to_thread(
+            run_consistency_agent,
+            user_id,
+            targets.get("protein_g", 160.0),
+            target_day,
+            timezone_name,
+        ),
     )
 
     # The LLM brief must never soften or bury a deterministic pain safety gate.
