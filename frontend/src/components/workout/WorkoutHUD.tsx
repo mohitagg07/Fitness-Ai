@@ -445,6 +445,7 @@ function WorkoutHUD() {
         const ownerId = String(user?.id || user?.user_id || '');
         let session: any = null;
         let localSnapshot: ActiveWorkoutSnapshot | null = null;
+        let restoredFromOfflineSnapshot = false;
         try {
           const response = await workoutApi.getSessions(20);
           const pending = (Array.isArray(response.data) ? response.data : [])
@@ -469,6 +470,22 @@ function WorkoutHUD() {
             }
             if (alive) setIsOfflineSnapshotRestore(false);
             return;
+          }
+          // The server validates which session is active. A matching local snapshot
+          // may then restore navigation, substitutions and timer UI state on both
+          // online and offline restarts; it never overrides session ownership/status.
+          if (ownerId) {
+            try {
+              const cached = await getActiveWorkoutSnapshot(ownerId);
+              if (cached?.session.id === session.id) {
+                localSnapshot = cached;
+              } else if (cached) {
+                await clearActiveWorkoutSnapshot(ownerId, cached.session.id).catch(() => undefined);
+              }
+            } catch {
+              if (alive) setSessionSnapshotError(true);
+              // Keep restoring from the authoritative server response.
+            }
           }
           if (alive) setIsOfflineSnapshotRestore(false);
         } catch (serverError: any) {
@@ -497,6 +514,7 @@ function WorkoutHUD() {
               ? localSnapshot.session.logs
               : [],
           };
+          restoredFromOfflineSnapshot = true;
           if (alive) setIsOfflineSnapshotRestore(true);
         }
         if (!alive || !session) return;
@@ -621,8 +639,15 @@ function WorkoutHUD() {
           startedAt: Number.isFinite(startedAtMs) ? startedAtMs : Date.now(),
         });
         setExercises(restoredExercises);
-        setIsSessionPaused(localSnapshot ? localSnapshot.isSessionPaused : session.status === 'paused');
-        setRestStartedAt(localSnapshot && typeof localSnapshot.restStartedAt === 'number' ? localSnapshot.restStartedAt : null);
+        const sessionPaused = restoredFromOfflineSnapshot
+          ? Boolean(localSnapshot?.isSessionPaused)
+          : session.status === 'paused';
+        setIsSessionPaused(sessionPaused);
+        setRestStartedAt(
+          !sessionPaused && typeof localSnapshot?.restStartedAt === 'number'
+            ? localSnapshot.restStartedAt
+            : null
+        );
         setRestTotal(localSnapshot && Number.isInteger(localSnapshot.restTotal) ? localSnapshot.restTotal! : 90);
         const nextExerciseIndex = restoredExercises.findIndex(
           (exercise) => !exercise.skipped && exercise.completed_sets < exercise.sets
