@@ -1,3 +1,10 @@
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+
+from api.routes import nutrition as nutrition_routes
 from agents.nutrition_agent import generate_meal_plan
 
 
@@ -73,3 +80,87 @@ def test_meal_plan_uses_local_time_for_remaining_meal_slots():
     )
 
     assert [meal["meal"] for meal in plans] == ["Dinner"]
+
+
+
+def _patch_meal_plan_route(monkeypatch):
+    class FakeTable:
+        def select(self, *_args):
+            return self
+
+        def eq(self, *_args):
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=[])
+
+    class FakeSupabase:
+        def table(self, _table_name):
+            return FakeTable()
+
+    monkeypatch.setattr(nutrition_routes, "get_supabase", lambda: FakeSupabase())
+    monkeypatch.setattr(nutrition_routes, "is_training_day_for_user", lambda _user_id: False)
+    monkeypatch.setattr(
+        nutrition_routes,
+        "get_full_user_context",
+        lambda _user_id: (
+            {
+                "weight_kg": 70,
+                "height_cm": 175,
+                "age": 25,
+                "gender": "male",
+                "goal": "maintain",
+                "food_preference": "veg",
+            },
+            {},
+        ),
+    )
+    monkeypatch.setattr(
+        nutrition_routes,
+        "calculate_macros",
+        lambda **_kwargs: {
+            "calories": 2000,
+            "protein_g": 100,
+            "carbs_g": 200,
+            "fat_g": 60,
+            "water_ml": 2000,
+        },
+    )
+    from agents import nutrition_agent
+    monkeypatch.setattr(nutrition_agent, "generate_meal_plan", lambda **_kwargs: [])
+
+
+def test_meal_plan_endpoint_includes_measurement_confidence(monkeypatch):
+    _patch_meal_plan_route(monkeypatch)
+
+    response = asyncio.run(
+        nutrition_routes.get_meal_plan(
+            local_hour=12,
+            current_user={"user_id": "test-athlete"},
+        )
+    )
+
+    assert response["nutrition_target_source"] == "profile"
+    assert response["nutrition_target_confidence"] == "personalized"
+    assert response["missing_measurements"] == []
+    assert response["plans"] == []
+
+
+def test_meal_plan_endpoint_returns_controlled_service_error(monkeypatch):
+    _patch_meal_plan_route(monkeypatch)
+    monkeypatch.setattr(
+        nutrition_routes,
+        "get_supabase",
+        lambda: (_ for _ in ()).throw(RuntimeError("database unavailable")),
+    )
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            nutrition_routes.get_meal_plan(
+                local_hour=12,
+                current_user={"user_id": "test-athlete"},
+            )
+        )
+
+    assert error.value.status_code == 503
+    assert "temporarily unavailable" in error.value.detail
