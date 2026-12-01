@@ -216,28 +216,68 @@ def detect_missed_workout_patterns(
     return insights
 
 
-def detect_recovery_decline(recovery_decision) -> list[PatternInsight]:
-    """Surface the current recovery policy without inventing a multi-day trend."""
+def detect_recovery_decline(user_id: str, recovery_decision) -> list[PatternInsight]:
+    """Surface current policy and measured multi-day fatigue without zero defaults."""
     action = getattr(recovery_decision, "action", None)
     score_pct = getattr(recovery_decision, "score_pct", None)
     coverage = getattr(recovery_decision, "data_completeness_pct", 0) or 0
-    if action not in {"rest", "deload", "replace_with_light"}:
-        return []
-    message = str(getattr(recovery_decision, "message", "") or "").strip()
-    title = {
-        "rest": "Recovery recommends a rest day",
-        "deload": "Recovery recommends reviewing a deload",
-        "replace_with_light": "Recovery recommends a lighter session",
-    }[action]
-    return [PatternInsight(
-        category="recovery_decline",
-        severity="warning",
-        title=title,
-        detail=message or "The current recovery assessment recommends adjusting today's training.",
-        recommendation="Review the recovery guidance with Coach. The approved training plan has not been changed.",
-        confidence="Medium",
-        data={"action": action, "score_pct": score_pct, "data_completeness_pct": coverage},
-    )]
+    insights: list[PatternInsight] = []
+
+    if action in {"rest", "deload", "replace_with_light"}:
+        message = str(getattr(recovery_decision, "message", "") or "").strip()
+        title = {
+            "rest": "Recovery recommends a rest day",
+            "deload": "Recovery recommends reviewing a deload",
+            "replace_with_light": "Recovery recommends a lighter session",
+        }[action]
+        insights.append(PatternInsight(
+            category="recovery_decline",
+            severity="warning",
+            title=title,
+            detail=message or "The current recovery assessment recommends adjusting today's training.",
+            recommendation="Review the recovery guidance with Coach. The approved training plan has not been changed.",
+            confidence="Medium",
+            data={"action": action, "score_pct": score_pct, "data_completeness_pct": coverage},
+        ))
+        return insights
+
+    # Preserve the historical multi-day trend signal, but only when both
+    # measurements actually exist. Missing state is not interpreted as zero
+    # fatigue or as a healthy trend.
+    state = get_agent_state(user_id)
+    raw_cns = state.get("cns_fatigue_score")
+    raw_high_rpe_days = state.get("consecutive_high_rpe_days")
+    if raw_cns is None or raw_high_rpe_days is None:
+        return insights
+    try:
+        cns = float(raw_cns)
+        high_rpe_days = int(raw_high_rpe_days)
+    except (TypeError, ValueError, OverflowError):
+        return insights
+
+    if not (0 <= cns <= 10 and high_rpe_days >= 0):
+        return insights
+    if cns >= 7 and high_rpe_days >= 4:
+        insights.append(PatternInsight(
+            category="recovery_decline",
+            severity="critical",
+            title="Recovery declining across multiple days",
+            detail=f"Recorded CNS fatigue is {cns:g}/10 with {high_rpe_days} consecutive high-RPE days.",
+            recommendation="Review workload and recovery with Coach. Consider a rest day or deload if this pattern persists.",
+            confidence="Medium",
+            data={"cns_fatigue": cns, "high_rpe_days": high_rpe_days},
+        ))
+    elif cns >= 5 and high_rpe_days >= 3:
+        insights.append(PatternInsight(
+            category="recovery_decline",
+            severity="warning",
+            title="Recovery trend needs attention",
+            detail=f"Recorded CNS fatigue is {cns:g}/10 with {high_rpe_days} consecutive high-RPE days.",
+            recommendation="Review recent training volume, sleep and soreness before increasing workload.",
+            confidence="Medium",
+            data={"cns_fatigue": cns, "high_rpe_days": high_rpe_days},
+        ))
+    return insights
 
 
 def detect_nutrition_patterns(
@@ -462,7 +502,7 @@ def run_pattern_engine(
     detectors = (
         ("strength_plateaus", lambda: detect_strength_plateaus(user_id, target_date=athlete_today, timezone_name=timezone_name)),
         ("missed_workouts", lambda: detect_missed_workout_patterns(user_id, target_date=athlete_today, timezone_name=timezone_name)),
-        ("recovery_decline", lambda: detect_recovery_decline(recovery_decision)),
+        ("recovery_decline", lambda: detect_recovery_decline(user_id, recovery_decision)),
         ("nutrition_patterns", lambda: detect_nutrition_patterns(user_id, protein_target_g, target_date=athlete_today, timezone_name=timezone_name)),
         ("pr_opportunity", lambda: detect_pr_opportunity(user_id, recovery_decision)),
         ("weekend_nutrition_dip", lambda: detect_weekend_nutrition_dip(user_id, target_date=athlete_today, timezone_name=timezone_name)),

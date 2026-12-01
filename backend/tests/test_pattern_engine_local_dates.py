@@ -44,3 +44,22 @@ def test_pattern_exercise_lookback_converts_local_midnight_to_utc(monkeypatch):
     )
 
     assert captured["gte"]["logged_at"] == "2026-11-23T18:30:00+00:00"
+
+
+def test_recovery_trend_does_not_treat_missing_values_as_zero(monkeypatch):
+    monkeypatch.setattr(pattern_engine, "get_agent_state", lambda _user_id: {})
+    decision = SimpleNamespace(action="proceed", score_pct=85)
+    assert pattern_engine.detect_recovery_decline("athlete-1", decision) == []
+
+
+def test_recovery_trend_surfaces_measured_multi_day_fatigue(monkeypatch):
+    monkeypatch.setattr(
+        pattern_engine,
+        "get_agent_state",
+        lambda _user_id: {"cns_fatigue_score": 8, "consecutive_high_rpe_days": 5},
+    )
+    decision = SimpleNamespace(action="proceed", score_pct=85)
+    insights = pattern_engine.detect_recovery_decline("athlete-1", decision)
+    assert len(insights) == 1
+    assert insights[0].severity == "critical"
+    assert "5 consecutive" in insights[0].detail
