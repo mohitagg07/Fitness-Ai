@@ -20,6 +20,7 @@ from db.supabase_client import (
     upsert_agent_state,
     save_conversation_message,
 )
+from services.athlete_context import build_athlete_context
 from agents.coach_agent import run_coach
 from db.memory_client import MEMORY_SESSION_ID
 
@@ -69,8 +70,11 @@ async def chat(
 ):
     user_id = current_user["user_id"]
 
-    profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
-    profile = {**profile, "timezone": payload.timezone}
+    athlete_context = await asyncio.to_thread(
+        build_athlete_context, user_id, payload.timezone
+    )
+    profile = {**athlete_context.profile, "timezone": athlete_context.timezone_name}
+    agent_state = athlete_context.agent_state
 
     # Load prior conversation for context injection
     prior_messages = await asyncio.to_thread(
@@ -158,8 +162,11 @@ def _sse_event(event: str, data: dict) -> str:
 
 async def _stream_coach_reply(payload: ChatMessage, user_id: str):
     try:
-        profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
-        profile = {**profile, "timezone": payload.timezone}
+        athlete_context = await asyncio.to_thread(
+            build_athlete_context, user_id, payload.timezone
+        )
+        profile = {**athlete_context.profile, "timezone": athlete_context.timezone_name}
+        agent_state = athlete_context.agent_state
         prior_messages = await asyncio.to_thread(
             _load_prior_messages, user_id, 10, payload.session_id
         )

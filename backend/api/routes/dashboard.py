@@ -8,10 +8,10 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from core.security import get_current_user
-from db.supabase_client import get_supabase, get_full_user_context
+from db.supabase_client import get_supabase
 from schemas.models import Goal
 from services.nutrition import calculate_macros, is_training_day_for_user
-from services.timezone import local_now, resolve_timezone_name
+from services.athlete_context import build_athlete_context
 from services.athlete_data_quality import nutrition_measurement_confidence
 from agents.nutrition_agent import run_nutrition_agent
 from agents.workout_agent import run_workout_agent
@@ -49,11 +49,15 @@ async def get_dashboard_summary(
 ):
     try:
         user_id = current_user["user_id"]
-        local_datetime = local_now(timezone_name)
-        target_day = local_datetime.date()
-        resolved_timezone = resolve_timezone_name(timezone_name)
+        athlete_context = await asyncio.to_thread(
+            build_athlete_context, user_id, timezone_name
+        )
+        local_datetime = athlete_context.local_datetime
+        target_day = athlete_context.local_date
+        resolved_timezone = athlete_context.timezone_name
         effective_local_hour = local_datetime.hour if local_hour is None else local_hour
-        profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
+        profile = athlete_context.profile
+        agent_state = athlete_context.agent_state
 
         full_name = profile.get("full_name") or "there"
         goal_str = profile.get("goal") or "maintain"
@@ -170,14 +174,22 @@ async def get_dashboard_summary(
 
 @router.get("/decision")
 async def get_decision_center(
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
     """AI Decision Center — Today's Decision card."""
     try:
         from agents.decision_engine import build_decision_center
         user_id = current_user["user_id"]
-        profile, _ = await asyncio.to_thread(get_full_user_context, user_id)
-        decision = await asyncio.to_thread(build_decision_center, user_id, profile)
+        athlete_context = await asyncio.to_thread(
+            build_athlete_context, user_id, timezone_name
+        )
+        decision = await asyncio.to_thread(
+            build_decision_center,
+            user_id,
+            athlete_context.profile,
+            athlete_context.local_date,
+        )
         return decision.model_dump()
     except Exception as e:
         logger.exception(f"get_decision_center failed: {e}")

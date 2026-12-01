@@ -35,7 +35,8 @@ import asyncio
 from datetime import date, datetime
 from fastapi import APIRouter, Depends, Query
 from core.security import get_current_user
-from db.supabase_client import get_supabase, get_full_user_context
+from db.supabase_client import get_supabase
+from services.athlete_context import build_athlete_context
 from schemas.models import Goal
 from services.nutrition import calculate_macros, is_training_day_for_user
 from services.timezone import local_now
@@ -283,9 +284,13 @@ async def get_today_mission(
     Returns a fully-resolved decision card — no client logic required.
     """
     user_id = current_user["user_id"]
-    local_datetime = local_now(timezone_name)
-    target_day = local_datetime.date()
-    profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
+    athlete_context = await asyncio.to_thread(
+        build_athlete_context, user_id, timezone_name
+    )
+    local_datetime = athlete_context.local_datetime
+    target_day = athlete_context.local_date
+    profile = athlete_context.profile
+    agent_state = athlete_context.agent_state
 
     full_name = (profile.get("full_name") or "there").split()[0]
     goal_str = profile.get("goal") or "maintain"

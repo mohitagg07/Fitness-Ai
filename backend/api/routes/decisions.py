@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from core.security import get_current_user
 from db.supabase_client import get_supabase
 from agents.decision_engine import build_decision_center
-from services.timezone import local_today
+from services.athlete_context import build_athlete_context
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Decision History"])
@@ -71,7 +71,13 @@ async def save_today_decision(
     sb = get_supabase()
 
     # One idempotent decision per athlete-local calendar day.
-    today_date = local_today(timezone_name)
+    try:
+        athlete_context = await asyncio.to_thread(
+            build_athlete_context, user_id, timezone_name
+        )
+    except Exception as e:
+        raise HTTPException(503, "Athlete context is temporarily unavailable.") from e
+    today_date = athlete_context.local_date
     today = str(today_date)
     existing = (
         sb.table("ai_decisions")
@@ -84,11 +90,11 @@ async def save_today_decision(
     if existing.data:
         return {"saved": False, "existing": existing.data[0], "reason": "already_saved_today"}
 
-    # Build the decision from the real engine
-    from db.supabase_client import get_full_user_context
+    # Build the decision from the same context used to determine its local date.
     try:
-        profile, _ = await asyncio.to_thread(get_full_user_context, user_id)
-        center = await asyncio.to_thread(build_decision_center, user_id, profile, today_date)
+        center = await asyncio.to_thread(
+            build_decision_center, user_id, athlete_context.profile, today_date
+        )
     except Exception as e:
         raise HTTPException(500, f"Decision engine error: {e}")
 
