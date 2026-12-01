@@ -267,6 +267,8 @@ def job_morning_brief_prep() -> None:
     from agents.nutrition_agent import run_nutrition_agent
     from agents.workout_agent import run_workout_agent
     from agents.recovery_agent import run_recovery_agent
+    from services.notification_preferences import get_notification_preferences
+    from services.timezone import local_now, resolve_timezone_name
     from schemas.models import Goal
 
     user_ids = _get_active_user_ids()
@@ -274,15 +276,28 @@ def job_morning_brief_prep() -> None:
     processed = 0
     for user_id in user_ids:
         try:
+            try:
+                preferences = get_notification_preferences(user_id, create_defaults=False)
+                timezone_name = resolve_timezone_name(preferences.get("timezone_name"))
+            except Exception:
+                timezone_name = "UTC"
+            athlete_now = local_now(timezone_name)
+            target_day = athlete_now.date()
             profile, agent_state = get_full_user_context(user_id)
             goal_str = profile.get("goal") or "maintain"
             goal = Goal(goal_str) if goal_str in Goal._value2member_map_ else Goal.maintain
 
-            workout_decision = run_workout_agent(user_id, preferred_time=profile.get("workout_time_preference"))
+            workout_decision = run_workout_agent(
+                user_id,
+                preferred_time=profile.get("workout_time_preference"),
+                target_date=target_day,
+            )
             recovery_decision = run_recovery_agent(
                 user_id,
                 sleep_hours=profile.get("sleep_hours"),
                 planned_workout_type=workout_decision.recommended_type,
+                target_date=target_day,
+                timezone_name=timezone_name,
             )
             nutrition_decision = run_nutrition_agent(
                 user_id=user_id,
@@ -292,7 +307,9 @@ def job_morning_brief_prep() -> None:
                 gender=profile.get("gender") or "male",
                 goal=goal,
                 food_preference=profile.get("food_preference"),
-                is_training_day=is_training_day_for_user(user_id),
+                is_training_day=is_training_day_for_user(user_id, target_date=target_day),
+                local_hour=athlete_now.hour,
+                target_date=target_day,
             )
             upsert_agent_state(user_id, {
                 **agent_state,
@@ -303,7 +320,7 @@ def job_morning_brief_prep() -> None:
                     "recovery_message": recovery_decision.message,
                     "nutrition_message": nutrition_decision.message,
                 },
-                "cached_morning_brief_at": str(date.today()),
+                "cached_morning_brief_at": str(target_day),
             })
             processed += 1
         except Exception as e:

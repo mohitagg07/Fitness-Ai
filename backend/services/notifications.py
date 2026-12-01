@@ -266,6 +266,7 @@ def generate_notifications_for_user(
         sleep_hours=profile.get("sleep_hours"),
         planned_workout_type=workout_decision.recommended_type,
         target_date=target_day,
+        timezone_name=resolved_timezone,
         **recovery_kwargs,
     )
     # Zero disables protein-gap comparisons until measurements are complete.

@@ -354,6 +354,7 @@ async def get_today_mission(
         sleep_hours=None,
         planned_workout_type=workout_decision.recommended_type,
         target_date=target_day,
+        timezone_name=timezone_name,
         protein_target_g=targets["protein_g"] if nutrition_inputs_complete else None,
         calorie_target=targets["calories"] if nutrition_inputs_complete else None,
     )

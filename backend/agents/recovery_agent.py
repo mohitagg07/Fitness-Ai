@@ -11,6 +11,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from schemas.models import RecoveryDecision
 from db.supabase_client import get_supabase
+from services.timezone import local_day_start_utc, local_today, safe_zoneinfo
 
 
 WEIGHTS = {"sleep": 25, "soreness": 15, "energy": 10, "volume": 15, "nutrition": 15, "rpe": 10, "cns": 10}
@@ -248,13 +249,22 @@ def _nutrition_ratios_today(user_id: str, protein_target_g: float | None,
     return protein / protein_target_g, calories / calorie_target
 
 
-def _recent_rpe_stats(user_id: str, target_date: date | None = None) -> tuple[float | None, int | None]:
-    """Read actual set RPE in the trailing seven calendar days."""
-    end_day = target_date or date.today()
-    cutoff = datetime.combine(end_day - timedelta(days=6), time.min, tzinfo=timezone.utc).isoformat()
+def _recent_rpe_stats(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> tuple[float | None, int | None]:
+    """Read actual set RPE over seven athlete-local calendar days."""
+    end_day = target_date or local_today(timezone_name)
+    start_day = end_day - timedelta(days=6)
+    cutoff = local_day_start_utc(timezone_name, start_day).isoformat()
+    end_exclusive = local_day_start_utc(
+        timezone_name, end_day + timedelta(days=1)
+    ).isoformat()
     result = (
         get_supabase().table("exercise_logs").select("rpe, logged_at")
-        .eq("user_id", user_id).gte("logged_at", cutoff).execute()
+        .eq("user_id", user_id).gte("logged_at", cutoff)
+        .lt("logged_at", end_exclusive).execute()
     )
     values: list[float] = []
     by_day: dict[str, list[float]] = {}
@@ -266,9 +276,11 @@ def _recent_rpe_stats(user_id: str, target_date: date | None = None) -> tuple[fl
             rpe = float(raw_rpe)
             if not 1 <= rpe <= 10: continue
             stamp = datetime.fromisoformat(str(raw_time).replace("Z", "+00:00"))
-            if stamp.tzinfo is None: stamp = stamp.replace(tzinfo=timezone.utc)
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            local_day = stamp.astimezone(safe_zoneinfo(timezone_name)).date()
             values.append(rpe)
-            by_day.setdefault(stamp.date().isoformat(), []).append(rpe)
+            by_day.setdefault(local_day.isoformat(), []).append(rpe)
         except (TypeError, ValueError):
             continue
     if not values: return None, None
@@ -311,6 +323,7 @@ def run_recovery_agent(
     protein_target_g: float | None = None,
     calorie_target: float | None = None,
     target_date: date | None = None,
+    timezone_name: str = "UTC",
 ) -> RecoveryDecision:
     """Readiness uses observed evidence; profile sleep is not a daily check-in."""
     check_in = _today_recovery_checkin(user_id, target_date)
@@ -327,7 +340,9 @@ def run_recovery_agent(
     protein_pct, calorie_pct = _nutrition_ratios_today(
         user_id, protein_target_g, calorie_target, target_date
     )
-    avg_rpe, high_rpe_days = _recent_rpe_stats(user_id, target_date)
+    avg_rpe, high_rpe_days = _recent_rpe_stats(
+        user_id, target_date, timezone_name
+    )
     latest_session_effort = (
         latest_session_feedback.get("session_effort")
         if latest_session_feedback else None

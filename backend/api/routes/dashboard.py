@@ -106,6 +106,7 @@ async def get_dashboard_summary(
             protein_target_g=targets["protein_g"] if nutrition_inputs_complete else None,
             calorie_target=targets["calories"] if nutrition_inputs_complete else None,
             target_date=target_day,
+            timezone_name=resolved_timezone,
         )
 
         motivation_message = await asyncio.to_thread(get_daily_motivation, user_id, coach_style)
