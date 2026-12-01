@@ -38,7 +38,7 @@ async def test_save_today_decision_uses_local_date_for_idempotency(monkeypatch):
         decisions,
         "build_athlete_context",
         lambda _user_id, zone: SimpleNamespace(
-            local_date=local_today(zone), profile={}, agent_state={}
+            local_date=local_today(zone), timezone_name=zone, profile={}, agent_state={}
         ),
     )
     response = await decisions.save_today_decision(
@@ -76,6 +76,7 @@ async def test_save_today_decision_passes_local_date_into_decision_engine(monkey
         if func is decisions.build_athlete_context:
             return SimpleNamespace(
                 local_date=local_day,
+                timezone_name="Asia/Kolkata",
                 profile={"goal": "maintain"},
                 agent_state={},
             )
@@ -100,6 +101,7 @@ async def test_save_today_decision_passes_local_date_into_decision_engine(monkey
         "build_athlete_context",
         lambda _user_id, _zone: SimpleNamespace(
             local_date=local_day,
+            timezone_name="Asia/Kolkata",
             profile={"goal": "maintain"},
             agent_state={},
         ),
