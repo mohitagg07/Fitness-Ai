@@ -412,6 +412,9 @@ The database is created in Supabase. Run the SQL files below **in this exact ord
 19. `MIGRATION_v18_form_analysis.sql` — stores private pose-derived form metrics without storing source video.
 20. `MIGRATION_v19_community_groups.sql` — adds invite-only athlete groups and opt-in, alias-only workout leaderboards.
 21. `MIGRATION_v20_notification_preferences.sql` — adds cross-device notification categories, quiet hours and delivery state.
+22. `MIGRATION_v21_decision_runs.sql` — adds idempotent Daily Mission decision history.
+23. `MIGRATION_v22_wellness_reminder_preferences.sql` — adds account-level wellness reminder settings.
+24. `MIGRATION_v23_secure_decision_run_writes.sql` — restricts decision-run mutations to the trusted backend.
 
 Migrations v6–v20 are additive. Existing user data is preserved; these migrations add columns, policies, constraints, functions and reward tables rather than resetting existing tables. Some are idempotent, but stop and resolve any SQL error before proceeding. **Do not drop existing tables or reset a database containing real user data.** Apply v13, v14, v15, v16, v17, v18, v19 and v20 in order after v12 and before deploying the builds that depend on those schemas. The automatic-memory toggle requires v15. The verified Rewards screen requires v16 and the matching backend deployment. Reward points are issued only by the server for a saved planned workout (once per day), a first recovery check-in per local date, and recorded protein/water targets; PRs remain achievements but do not pay points. Duplicate events cannot mint points twice.
 

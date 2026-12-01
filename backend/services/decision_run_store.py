@@ -1,6 +1,9 @@
 """Idempotent persistence for canonical Daily Mission decision runs.
 
 Persistence is best-effort until MIGRATION_v21_decision_runs.sql is applied.
+Apply MIGRATION_v23_secure_decision_run_writes.sql after v21/v22 so authenticated
+clients can read their own records but cannot forge decision payloads, evidence
+or lifecycle status. Backend writes use the service-role client.
 The stable run UUID is still returned if the table is not yet available, so
 the existing Home experience does not depend on migration rollout timing.
 """
