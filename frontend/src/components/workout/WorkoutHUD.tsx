@@ -24,6 +24,12 @@ import { confirmAsync } from '../../utils/confirm';
 import { useStore } from '../../store';
 import { useCompleteSession, useLogSet, syncPendingWorkoutSets } from '../../hooks/useWorkoutMutations';
 import { getPendingWorkoutSets } from '../../utils/workoutOutbox';
+import {
+  getActiveWorkoutSnapshot,
+  saveActiveWorkoutSnapshot,
+  clearActiveWorkoutSnapshot,
+  type ActiveWorkoutSnapshot,
+} from '../../utils/workoutSessionCache';
 import { COLORS, alpha } from '../../theme/colors';
 import { FONTS, EYEBROW, BODY } from '../../theme/typography';
 import { SPACING, RADIUS } from '../../theme/spacing';
@@ -408,6 +414,8 @@ function WorkoutHUD() {
   const [moodPickerVisible, setMoodPickerVisible] = useState(false);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [restoredPlanUnavailable, setRestoredPlanUnavailable] = useState(false);
+  const [isOfflineSnapshotRestore, setIsOfflineSnapshotRestore] = useState(false);
+  const [sessionSnapshotError, setSessionSnapshotError] = useState(false);
   const [isBuildingPlan, setIsBuildingPlan] = useState(false);
   const [isApprovingPlan, setIsApprovingPlan] = useState(false);
   const [planPreviewVisible, setPlanPreviewVisible] = useState(false);
@@ -434,18 +442,49 @@ function WorkoutHUD() {
 
     (async () => {
       try {
-        const response = await workoutApi.getSessions(20);
-        const pending = (Array.isArray(response.data) ? response.data : [])
-          .filter((session: any) => session && (
-            session.status === 'active'
-            || session.status === 'paused'
-            || (!session.status && session.completed !== true)
-          ))
-          .sort((a: any, b: any) =>
-            new Date(b.started_at || b.created_at || b.session_date || 0).getTime() -
-            new Date(a.started_at || a.created_at || a.session_date || 0).getTime()
-          );
-        const session = pending[0];
+        const ownerId = String(user?.id || user?.user_id || '');
+        let session: any = null;
+        let localSnapshot: ActiveWorkoutSnapshot | null = null;
+        try {
+          const response = await workoutApi.getSessions(20);
+          const pending = (Array.isArray(response.data) ? response.data : [])
+            .filter((candidate: any) => candidate && (
+              candidate.status === 'active'
+              || candidate.status === 'paused'
+              || (!candidate.status && candidate.completed !== true)
+            ))
+            .sort((a: any, b: any) =>
+              new Date(b.started_at || b.created_at || b.session_date || 0).getTime() -
+              new Date(a.started_at || a.created_at || a.session_date || 0).getTime()
+            );
+          session = pending[0] || null;
+          // A successful server response is authoritative. Do not revive a
+          // cached session the server says is no longer active.
+          if (!session) {
+            if (ownerId) {
+              const stale = await getActiveWorkoutSnapshot(ownerId).catch(() => null);
+              if (stale) {
+                await clearActiveWorkoutSnapshot(ownerId, stale.session.id).catch(() => undefined);
+              }
+            }
+            if (alive) setIsOfflineSnapshotRestore(false);
+            return;
+          }
+          if (alive) setIsOfflineSnapshotRestore(false);
+        } catch (serverError) {
+          // A local snapshot may restore only a session already created by
+          // the backend. It cannot create or invent a server session ID.
+          if (!ownerId) throw serverError;
+          localSnapshot = await getActiveWorkoutSnapshot(ownerId);
+          if (!localSnapshot) throw serverError;
+          session = {
+            ...localSnapshot.session,
+            exercise_logs: Array.isArray(localSnapshot.session.logs)
+              ? localSnapshot.session.logs
+              : [],
+          };
+          if (alive) setIsOfflineSnapshotRestore(true);
+        }
         if (!alive || !session) return;
 
         const serverLogs: SetLog[] = (Array.isArray(session.exercise_logs) ? session.exercise_logs : [])
@@ -485,6 +524,18 @@ function WorkoutHUD() {
         const plannedExercises = session.planned_workout_snapshot?.exercises;
         const hasRestorablePrescription = Array.isArray(plannedExercises) && plannedExercises.length > 0;
         setRestoredPlanUnavailable(!hasRestorablePrescription);
+        const cachedExercises = localSnapshot?.exercises;
+        let restoredExercises: ExerciseCard[];
+        if (cachedExercises && cachedExercises.length > 0) {
+          // Keep the last locally selected ordering, substitutions and skips.
+          // Recalculate completion counts from server + durable outbox logs.
+          restoredExercises = cachedExercises.map((exercise) => ({
+            ...exercise,
+            completed_sets: logs.filter(
+              (log) => log.exercise_name.toLowerCase() === exercise.name.toLowerCase()
+            ).length,
+          }));
+        } else {
         const eventResponse = await workoutApi.getSessionExerciseEvents(session.id).catch(() => ({ data: { events: [] } }));
         const exerciseEvents = Array.isArray(eventResponse.data?.events) ? eventResponse.data.events : [];
         const latestEventByExercise = new Map<string, any>();
@@ -493,7 +544,7 @@ function WorkoutHUD() {
           if (original) latestEventByExercise.set(original, event);
         });
         const names = [...new Set(logs.map((log) => log.exercise_name))];
-        const restoredExercises: ExerciseCard[] = Array.isArray(plannedExercises) && plannedExercises.length > 0
+        restoredExercises = Array.isArray(plannedExercises) && plannedExercises.length > 0
           ? plannedExercises.map((planned: any) => {
               const originalName = String(planned.name || planned.exercise_name || 'Exercise');
               const event = latestEventByExercise.get(originalName.toLowerCase());
@@ -545,6 +596,7 @@ function WorkoutHUD() {
                 target_unknown: true,
               };
             });
+        }
 
         const startedAt = session.started_at || session.created_at;
         const startedAtMs = startedAt ? new Date(startedAt).getTime() : Date.now();
@@ -560,12 +612,17 @@ function WorkoutHUD() {
         );
         const firstAvailableIndex = restoredExercises.findIndex((exercise) => !exercise.skipped);
         if (restoredExercises.length > 0) {
+          const recoveredIndex = localSnapshot
+            ? Math.max(0, Math.min(localSnapshot.activeIdx, restoredExercises.length - 1))
+            : -1;
           setActiveIdx(
-            nextExerciseIndex >= 0
-              ? nextExerciseIndex
-              : firstAvailableIndex >= 0
-                ? firstAvailableIndex
-                : restoredExercises.length - 1
+            recoveredIndex >= 0
+              ? recoveredIndex
+              : nextExerciseIndex >= 0
+                ? nextExerciseIndex
+                : firstAvailableIndex >= 0
+                  ? firstAvailableIndex
+                  : restoredExercises.length - 1
           );
         }
       } catch (error: any) {
@@ -577,6 +634,24 @@ function WorkoutHUD() {
 
     return () => { alive = false; };
   }, []);
+
+  useEffect(() => {
+    const sessionId = activeSession?.id;
+    const ownerId = String(user?.id || user?.user_id || '');
+    if (isRestoringSession || !sessionId || !ownerId) return undefined;
+    let alive = true;
+    void saveActiveWorkoutSnapshot(ownerId, {
+      session: activeSession,
+      exercises,
+      activeIdx,
+      isSessionPaused,
+    }).then(() => {
+      if (alive) setSessionSnapshotError(false);
+    }).catch(() => {
+      if (alive) setSessionSnapshotError(true);
+    });
+    return () => { alive = false; };
+  }, [activeSession, exercises, activeIdx, isSessionPaused, isRestoringSession, user?.id, user?.user_id]);
 
   useEffect(() => {
     const sessionId = activeSession?.id;
@@ -928,6 +1003,8 @@ function WorkoutHUD() {
         logs: [],
         startedAt: Number.isFinite(startedAtMs) ? startedAtMs : Date.now(),
       });
+      setIsOfflineSnapshotRestore(false);
+      setSessionSnapshotError(false);
       setRestoredPlanUnavailable(false);
       setActiveIdx(0);
       setIsSessionPaused(false);
@@ -1204,6 +1281,9 @@ function WorkoutHUD() {
     if (!confirmed) return;
     try {
       await workoutApi.transitionSession(activeSession.id, 'abandon');
+      const ownerId = String(user?.id || user?.user_id || '');
+      if (ownerId) await clearActiveWorkoutSnapshot(ownerId, activeSession.id).catch(() => undefined);
+      setIsOfflineSnapshotRestore(false);
       setActiveSession(null);
       setExercises([]);
       setActiveIdx(0);
@@ -1251,6 +1331,10 @@ function WorkoutHUD() {
         feedback,
       });
       const summary = res.data;
+      const ownerId = String(user?.id || user?.user_id || '');
+      if (ownerId) await clearActiveWorkoutSnapshot(ownerId, activeSession.id).catch(() => undefined);
+      setIsOfflineSnapshotRestore(false);
+      setSessionSnapshotError(false);
       setActiveSession(null);
       setExercises([]);
       setActiveIdx(0);
@@ -1672,6 +1756,22 @@ function WorkoutHUD() {
         </PressableScale>
       )}
 
+      {isOfflineSnapshotRestore && (
+        <View style={S.planUnavailableBanner}>
+          <Ionicons name="cloud-offline-outline" size={15} color={COLORS.recoveryMed} />
+          <Text style={S.planUnavailableText}>
+            Restored from this device because the server session list is unavailable. Saved sets remain on this device and will sync when online; session changes and finishing still require server confirmation.
+          </Text>
+        </View>
+      )}
+      {sessionSnapshotError && (
+        <View style={S.planUnavailableBanner}>
+          <Ionicons name="warning-outline" size={15} color={COLORS.recoveryMed} />
+          <Text style={S.planUnavailableText}>
+            This device could not save the offline recovery copy. Keep app data intact and reconnect before leaving this workout.
+          </Text>
+        </View>
+      )}
       {restoredPlanUnavailable && (
         <View style={S.planUnavailableBanner}>
           <Ionicons name="information-circle-outline" size={15} color={COLORS.recoveryMed} />
