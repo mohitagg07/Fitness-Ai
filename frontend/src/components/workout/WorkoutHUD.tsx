@@ -622,6 +622,8 @@ function WorkoutHUD() {
         });
         setExercises(restoredExercises);
         setIsSessionPaused(localSnapshot ? localSnapshot.isSessionPaused : session.status === 'paused');
+        setRestStartedAt(localSnapshot && typeof localSnapshot.restStartedAt === 'number' ? localSnapshot.restStartedAt : null);
+        setRestTotal(localSnapshot && Number.isInteger(localSnapshot.restTotal) ? localSnapshot.restTotal! : 90);
         const nextExerciseIndex = restoredExercises.findIndex(
           (exercise) => !exercise.skipped && exercise.completed_sets < exercise.sets
         );
@@ -660,13 +662,15 @@ function WorkoutHUD() {
       exercises,
       activeIdx,
       isSessionPaused,
+      restStartedAt,
+      restTotal,
     }).then(() => {
       if (alive) setSessionSnapshotError(false);
     }).catch(() => {
       if (alive) setSessionSnapshotError(true);
     });
     return () => { alive = false; };
-  }, [activeSession, exercises, activeIdx, isSessionPaused, isRestoringSession, user?.id, user?.user_id]);
+  }, [activeSession, exercises, activeIdx, isSessionPaused, restStartedAt, restTotal, isRestoringSession, user?.id, user?.user_id]);
 
   useEffect(() => {
     const sessionId = activeSession?.id;

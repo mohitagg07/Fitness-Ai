@@ -7,10 +7,13 @@ export interface ActiveWorkoutSnapshot {
   exercises: any[];
   activeIdx: number;
   isSessionPaused: boolean;
+  // Optional for backward compatibility with snapshots written before timer persistence.
+  restStartedAt?: number | null;
+  restTotal?: number;
   savedAt: string;
 }
 
-type SnapshotInput = Pick<ActiveWorkoutSnapshot, 'session' | 'exercises' | 'activeIdx' | 'isSessionPaused'>;
+type SnapshotInput = Pick<ActiveWorkoutSnapshot, 'session' | 'exercises' | 'activeIdx' | 'isSessionPaused'> & Partial<Pick<ActiveWorkoutSnapshot, 'restStartedAt' | 'restTotal'>>;
 
 const STORAGE_KEY_PREFIX = 'vyrn_active_workout_snapshot_v1:';
 
@@ -34,6 +37,8 @@ function isSnapshot(value: unknown): value is ActiveWorkoutSnapshot {
     && Number.isInteger(item.activeIdx)
     && item.activeIdx >= 0
     && typeof item.isSessionPaused === 'boolean'
+    && (item.restStartedAt === undefined || item.restStartedAt === null || (typeof item.restStartedAt === 'number' && Number.isFinite(item.restStartedAt) && item.restStartedAt >= 0))
+    && (item.restTotal === undefined || (typeof item.restTotal === 'number' && Number.isInteger(item.restTotal) && item.restTotal >= 1 && item.restTotal <= 3600))
     && typeof item.savedAt === 'string';
 }
 
@@ -84,6 +89,10 @@ export function saveActiveWorkoutSnapshot(ownerId: string, input: SnapshotInput)
       exercises: input.exercises,
       activeIdx: Math.max(0, Math.floor(input.activeIdx)),
       isSessionPaused: input.isSessionPaused,
+      restStartedAt: input.restStartedAt ?? null,
+      restTotal: Number.isInteger(input.restTotal) && Number(input.restTotal) >= 1 && Number(input.restTotal) <= 3600
+        ? Number(input.restTotal)
+        : 90,
       savedAt: new Date().toISOString(),
     };
     const serialized = JSON.stringify(snapshot);
