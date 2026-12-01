@@ -44,13 +44,13 @@ def get_wellness_preferences(user_id: str) -> dict[str, Any]:
     )
     rows = result.data or []
     if not rows:
-        return dict(DEFAULT_WELLNESS_PREFERENCES)
+        return {**DEFAULT_WELLNESS_PREFERENCES, "configured": False}
     row = {**DEFAULT_WELLNESS_PREFERENCES, **rows[0]}
     row["bedtime_local"] = str(row.get("bedtime_local") or "22:00")[:5]
     row["gym_time_local"] = (
         str(row["gym_time_local"])[:5] if row.get("gym_time_local") else None
     )
-    return row
+    return {**row, "configured": True}
 
 
 def update_wellness_preferences(
@@ -69,23 +69,24 @@ def update_wellness_preferences(
             payload[key] = _normalise_clock(payload[key], key)
 
     current = get_wellness_preferences(user_id)
-    merged = {**DEFAULT_WELLNESS_PREFERENCES, **current, **payload}
-    merged.update({
+    merged = {
+        key: payload.get(key, current.get(key, value))
+        for key, value in DEFAULT_WELLNESS_PREFERENCES.items()
+    }
+    row = {
+        **merged,
         "user_id": user_id,
         "updated_at": datetime.now(timezone.utc).isoformat(),
-    })
+    }
     result = (
         get_supabase()
         .table("athlete_wellness_reminder_preferences")
-        .upsert(merged, on_conflict="user_id")
+        .upsert(row, on_conflict="user_id")
         .execute()
     )
-    if result.data:
-        saved = {**merged, **result.data[0]}
-    else:
-        saved = merged
+    saved = {**row, **(result.data[0] if result.data else {})}
     saved["bedtime_local"] = str(saved.get("bedtime_local") or "22:00")[:5]
     saved["gym_time_local"] = (
         str(saved["gym_time_local"])[:5] if saved.get("gym_time_local") else None
     )
-    return {key: saved.get(key, value) for key, value in DEFAULT_WELLNESS_PREFERENCES.items()}
+    return {**{key: saved.get(key, value) for key, value in DEFAULT_WELLNESS_PREFERENCES.items()}, "configured": True}

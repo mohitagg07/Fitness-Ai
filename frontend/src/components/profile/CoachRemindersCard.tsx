@@ -33,13 +33,26 @@ export default function CoachRemindersCard() {
       try {
         const response = await notificationsApi.getWellnessPreferences();
         const data = response.data || {};
-        const accountSettings: WellnessReminderSettings = {
-          hydration: data.hydration_enabled === true,
-          protein: data.protein_enabled === true,
-          sleep: data.sleep_enabled === true,
-          bedtime: typeof data.bedtime_local === 'string' ? data.bedtime_local.slice(0, 5) : DEFAULT_WELLNESS_REMINDERS.bedtime,
-          gymTime: typeof data.gym_time_local === 'string' ? data.gym_time_local.slice(0, 5) : '',
-        };
+        let accountSettings: WellnessReminderSettings;
+        if (data.configured === true) {
+          accountSettings = {
+            hydration: data.hydration_enabled === true,
+            protein: data.protein_enabled === true,
+            sleep: data.sleep_enabled === true,
+            bedtime: typeof data.bedtime_local === 'string' ? data.bedtime_local.slice(0, 5) : DEFAULT_WELLNESS_REMINDERS.bedtime,
+            gymTime: typeof data.gym_time_local === 'string' ? data.gym_time_local.slice(0, 5) : '',
+          };
+        } else {
+          // First account sync imports existing device choices instead of resetting them to server defaults.
+          accountSettings = local;
+          await notificationsApi.updateWellnessPreferences({
+            hydration_enabled: local.hydration,
+            protein_enabled: local.protein,
+            sleep_enabled: local.sleep,
+            bedtime_local: local.bedtime,
+            gym_time_local: local.gymTime || null,
+          });
+        }
         if (cancelled) return;
         setSettings(accountSettings);
         setSyncState('account');
