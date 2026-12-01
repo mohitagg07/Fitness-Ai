@@ -186,6 +186,7 @@ Recall fetches the athlete's saved facts and ranks them with local token/categor
 14. [Production Roadmap](#14-production-roadmap)
 15. [Deployment](#15-deployment)
 16. [Security](#16-security)
+17. [Current Engineering Audit](docs/ENGINEERING_AUDIT_2026-12-02.md)
 
 ---
 
