@@ -305,6 +305,8 @@ async def get_today_mission(
         "greeting":      f"Ready to train, {full_name}?",
         "generated_at":  local_datetime.isoformat(),
         "user_id":       user_id,
+        "decision_run_id": mission_state["decision_run"]["id"],
+        "decision_run": mission_state["decision_run"],
         "measurement_sources": measurement_sources,
         "missing_measurements": missing_measurements,
         "nutrition_target_source": nutrition_quality["nutrition_target_source"],

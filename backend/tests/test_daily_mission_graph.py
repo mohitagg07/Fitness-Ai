@@ -42,6 +42,17 @@ async def test_daily_mission_graph_orchestrates_existing_agents_on_one_local_dat
     )
     calls = {}
     monkeypatch.setattr(mission_graph, "build_athlete_context", lambda *_args: context)
+    monkeypatch.setattr(
+        mission_graph,
+        "persist_decision_run",
+        lambda _state: {
+            "id": "run-123",
+            "idempotency_key": "daily_mission:2026-12-01:test",
+            "graph_version": "1.0",
+            "status": "proposed",
+            "persisted": True,
+        },
+    )
     monkeypatch.setattr(mission_graph, "is_training_day_for_user", lambda *_args, **_kwargs: True)
     monkeypatch.setattr(
         mission_graph,
@@ -122,6 +133,7 @@ async def test_daily_mission_graph_orchestrates_existing_agents_on_one_local_dat
     assert calls["consistency"]["args"][2:] == (target_day, "Asia/Kolkata")
     assert result["proactive_brief"]["coach_message"] == "Pause the painful movement"
     assert result["proactive_brief"]["suggested_top_set"] is None
+    assert result["decision_run"]["id"] == "run-123"
 
 def test_training_window_does_not_double_shift_an_already_local_schedule():
     from datetime import datetime

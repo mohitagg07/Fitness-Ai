@@ -25,6 +25,7 @@ from agents.recovery_agent import run_recovery_agent
 from agents.workout_agent import run_workout_agent
 from schemas.models import Goal
 from services.athlete_context import AthleteContextSnapshot, build_athlete_context
+from services.decision_run_store import persist_decision_run
 from services.calendar_intelligence import get_typical_schedule
 from services.mission_inputs import build_training_window, get_today_consumed
 from services.nutrition import calculate_macros, is_training_day_for_user
@@ -71,6 +72,7 @@ class DailyMissionState(TypedDict, total=False):
     motivation: str
     proactive_brief: dict[str, Any] | None
     consistency: Any
+    decision_run: dict[str, Any]
 
 
 async def _resolve_athlete_context(state: DailyMissionState) -> dict[str, Any]:
@@ -276,6 +278,12 @@ def _enforce_mission_safety_policy(state: DailyMissionState) -> dict[str, Any]:
     return {"proactive_brief": brief}
 
 
+async def _persist_decision_run(state: DailyMissionState) -> dict[str, Any]:
+    """Persist the post-policy decision snapshot without blocking Mission."""
+    result = await asyncio.to_thread(persist_decision_run, dict(state))
+    return {"decision_run": result}
+
+
 def build_daily_mission_graph():
     """Build the single Daily Mission graph from existing domain services."""
     graph = StateGraph(DailyMissionState)
@@ -285,6 +293,7 @@ def build_daily_mission_graph():
     graph.add_node("run_recovery_agent", _run_recovery_agent)
     graph.add_node("run_supporting_agents", _run_supporting_agents)
     graph.add_node("enforce_safety_policy", _enforce_mission_safety_policy)
+    graph.add_node("persist_decision_run", _persist_decision_run)
 
     graph.set_entry_point("resolve_athlete_context")
     graph.add_edge("resolve_athlete_context", "prepare_daily_inputs")
@@ -292,7 +301,8 @@ def build_daily_mission_graph():
     graph.add_edge("run_primary_agents", "run_recovery_agent")
     graph.add_edge("run_recovery_agent", "run_supporting_agents")
     graph.add_edge("run_supporting_agents", "enforce_safety_policy")
-    graph.add_edge("enforce_safety_policy", END)
+    graph.add_edge("enforce_safety_policy", "persist_decision_run")
+    graph.add_edge("persist_decision_run", END)
     return graph.compile()
 
 
