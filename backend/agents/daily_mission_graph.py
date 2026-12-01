@@ -277,20 +277,37 @@ async def _run_supporting_agents(state: DailyMissionState) -> dict[str, Any]:
 
 
 def _enforce_mission_safety_policy(state: DailyMissionState) -> dict[str, Any]:
-    """Apply deterministic safety overrides after explanatory LLM text."""
+    """Apply deterministic recovery policy after explanatory LLM text.
+
+    Only an explicit "proceed" action may retain an LLM-generated working set.
+    Every other or unknown action must be reviewed using deterministic guidance.
+    """
     recovery = state["recovery_decision"]
     brief = state.get("proactive_brief")
-    if recovery.action == "pain_review" and isinstance(brief, dict):
+    action = getattr(recovery, "action", None)
+    if action != "proceed" and isinstance(brief, dict):
         brief = dict(brief)
-        brief["coach_message"] = recovery.message
-        brief["todays_focus"] = (
-            "Do not repeat or load the movement that caused the reported pain. "
-            "Review symptoms before deciding how to train."
+        guidance = str(getattr(recovery, "message", "") or "").strip()
+        action_copy = {
+            "pain_review": "Do not repeat or load the movement that caused the reported pain. Review the pain report before deciding how to train.",
+            "check_in": "Recovery readiness is unknown. Complete today's recovery check-in before deciding on training intensity; keep the approved plan unchanged.",
+            "rest": "Take a rest day and prioritize recovery. The approved training plan has not been changed.",
+            "replace_with_light": "Review a lighter session or active-recovery option with Coach. The approved workout prescription has not been changed.",
+            "deload": "Review the deload suggestion with Coach before changing your training plan. No plan changes have been applied.",
+        }
+        safe_focus = action_copy.get(
+            action,
+            "Review the recovery guidance with Coach before training. The approved plan is unchanged."
         )
-        brief["recommendation"] = (
-            "Pause the affected movement; no automatic workout or schedule change has been applied."
-        )
+        brief["coach_message"] = guidance or safe_focus
+        brief["todays_focus"] = safe_focus
+        brief["recommendation"] = guidance or safe_focus
+        brief["why_summary"] = guidance or safe_focus
         brief["suggested_top_set"] = None
+        notices = list(brief.get("proactive_notices") or [])
+        if safe_focus not in notices:
+            notices.insert(0, safe_focus)
+        brief["proactive_notices"] = notices[:3]
     return {"proactive_brief": brief}
 
 

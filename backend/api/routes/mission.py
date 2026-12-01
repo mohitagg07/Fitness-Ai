@@ -122,7 +122,9 @@ def _pick_ai_decision(workout_decision, recovery_decision, nutrition_decision) -
     if recovery_decision.action == "rest":
         return "Full rest day — no training today"
     if recovery_decision.action == "replace_with_light":
-        return "Replace heavy session with light walk or mobility"
+        return "Review a lighter session or active-recovery option with Coach"
+    if recovery_decision.action == "deload":
+        return "Review the deload suggestion with Coach before changing the approved plan"
     if workout_decision.recommended_type and workout_decision.recommended_type.lower() != "rest":
         wtype = workout_decision.recommended_type.replace("_", " ").title()
         return f"{wtype} session as planned"
@@ -151,6 +153,10 @@ def _pick_next_action(
         return "Complete today's recovery check-in before deciding on training intensity"
     if recovery_decision.action == "rest":
         return "Keep today restful; prioritise sleep, hydration and light movement"
+    if recovery_decision.action == "replace_with_light":
+        return "Review a lighter session with Coach; the approved workout prescription is unchanged"
+    if recovery_decision.action == "deload":
+        return "Review the deload suggestion with Coach before changing the approved training plan"
     if workout_decision.rescheduled:
         return "Review the missed-session adjustment with Coach; keep today's approved plan unchanged"
     if workout_decision.recommended_type and workout_decision.recommended_type.lower() != "rest":
@@ -179,8 +185,12 @@ def _build_alerts(
         alerts.append("Pain reported after training — avoid the provoking movement and review guidance before repeating it")
     elif recovery_decision.action == "check_in":
         alerts.append("Recovery information is incomplete — keep the approved plan unchanged")
-    elif recovery_decision.action in ("rest", "replace_with_light"):
-        alerts.append(f"⚠️ Recovery low ({recovery_decision.recovery_score}/10) — modify or skip training")
+    elif recovery_decision.action == "rest":
+        alerts.append(f"Recovery guidance recommends rest ({recovery_decision.recovery_score}/10).")
+    elif recovery_decision.action == "replace_with_light":
+        alerts.append("Recovery guidance recommends a lighter session; review it before changing the plan.")
+    elif recovery_decision.action == "deload":
+        alerts.append("Recovery guidance recommends reviewing a deload; no approved plan has been changed.")
 
     if progress_decision.stalled:
         alerts.append(
@@ -263,11 +273,13 @@ async def get_today_mission(
 
     # ── Determine intensity label ─────────────────────────────────────────────
     wtype = (workout_decision.recommended_type or "rest").lower()
-    if recovery_decision.action == "check_in":
+    if recovery_decision.action == "pain_review":
+        intensity = "Review"
+    elif recovery_decision.action == "check_in":
         intensity = "Check-in"
     elif recovery_decision.action == "rest":
         intensity = "Rest"
-    elif recovery_decision.action == "replace_with_light" or wtype in ("rest",):
+    elif recovery_decision.action in ("replace_with_light", "deload") or wtype in ("rest",):
         intensity = "Low"
     elif wtype in ("push", "pull", "legs"):
         intensity = "High"
@@ -275,9 +287,15 @@ async def get_today_mission(
         intensity = "Moderate"
 
     # ── Assemble the card ─────────────────────────────────────────────────────
-    mission_label = (
-        "Pain Review" if recovery_decision.action == "pain_review"
-        else "Rest Day" if wtype == "rest"
+    recovery_mission_labels = {
+        "pain_review": "Pain Review",
+        "check_in": "Recovery Check-in",
+        "rest": "Recovery Day",
+        "replace_with_light": "Light Session Suggested",
+        "deload": "Deload Review",
+    }
+    mission_label = recovery_mission_labels.get(recovery_decision.action) or (
+        "Rest Day" if wtype == "rest"
         else workout_decision.recommended_type.replace("_", " ").title() + " Day"
         if workout_decision.recommended_type else "Focus Day"
     )

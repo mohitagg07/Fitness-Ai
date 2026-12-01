@@ -69,17 +69,36 @@ def _build_reasoning_steps(
     """Build transparent reasoning chain shown in the 'Why?' section."""
     steps = []
 
-    # Step 1: Recovery
-    rec_score = recovery_decision.recovery_score
-    if rec_score >= 7:
-        rec_finding = f"Recovery is strong at {rec_score}/10"
-        rec_impl = "Green light for high-intensity training"
-    elif rec_score >= 4:
-        rec_finding = f"Recovery is moderate at {rec_score}/10"
-        rec_impl = "Proceed with training but reduce top-set intensity"
+    # Step 1: Recovery. Use the explicit action, not a missing score's zero default.
+    action = getattr(recovery_decision, "action", None)
+    score_pct = getattr(recovery_decision, "score_pct", None)
+    recovery_message = str(getattr(recovery_decision, "message", "") or "").strip()
+    if action == "pain_review":
+        rec_finding = recovery_message or "A recent pain report needs review."
+        rec_impl = "Pause the provoking movement and review symptoms before loading it again."
+    elif action == "check_in" or score_pct is None:
+        rec_finding = "Readiness is unavailable because key recovery inputs are missing."
+        rec_impl = "Complete today's check-in; keep the approved workout prescription unchanged."
+    elif action == "rest":
+        rec_finding = recovery_message or f"Recovery estimate is {score_pct}%."
+        rec_impl = "Take a rest day; do not perform the scheduled loading session."
+    elif action == "deload":
+        rec_finding = recovery_message or f"Recovery estimate is {score_pct}%."
+        rec_impl = "Review a deload with Coach; do not change the approved plan automatically."
+    elif action == "replace_with_light":
+        rec_finding = recovery_message or f"Recovery estimate is {score_pct}%."
+        rec_impl = "Review a lighter alternative; the scheduled heavy session is not cleared."
     else:
-        rec_finding = f"Recovery is low at {rec_score}/10"
-        rec_impl = "Training today risks injury — rest or light mobility only"
+        rec_score = recovery_decision.recovery_score
+        if rec_score >= 7:
+            rec_finding = f"Recovery estimate is {rec_score}/10 from available inputs."
+            rec_impl = "The recovery policy permits the planned session; use normal effort judgment."
+        elif rec_score >= 4:
+            rec_finding = f"Recovery estimate is {rec_score}/10 from available inputs."
+            rec_impl = "Proceed conservatively and adjust effort if the warm-up feels abnormal."
+        else:
+            rec_finding = f"Recovery estimate is {rec_score}/10 from available inputs."
+            rec_impl = "Keep effort conservative and stop if pain or unusual symptoms occur."
 
     steps.append(ReasoningStep(
         label="Recovery Status",
@@ -87,42 +106,66 @@ def _build_reasoning_steps(
         implication=rec_impl,
     ))
 
-    # Step 2: Workout plan
+    # Step 2: Workout plan. Recovery actions take precedence over the calendar.
     wtype = workout_decision.recommended_type or "rest"
-    if workout_decision.rescheduled:
-        steps.append(ReasoningStep(
-            label="Workout Plan",
-            finding=f"Missed session detected — rescheduling {wtype.replace('_', ' ').title()} day",
-            implication="Today's session covers yesterday's gap",
-        ))
+    if action == "pain_review":
+        workout_finding = "The scheduled workout is paused for pain review."
+        workout_implication = "Keep the plan unchanged and avoid the movement linked to the pain report."
+    elif action == "check_in":
+        workout_finding = "The scheduled workout has not been cleared by a readiness check."
+        workout_implication = "Complete the recovery check-in before deciding on training intensity."
+    elif action == "rest":
+        workout_finding = "Recovery recommends a rest day."
+        workout_implication = "Do not perform the scheduled loading session today."
+    elif action == "deload":
+        workout_finding = "Recovery recommends reviewing a deload."
+        workout_implication = "Ask Coach to prepare a proposal; the approved plan remains unchanged."
+    elif action == "replace_with_light":
+        workout_finding = "Recovery recommends reviewing a lighter session."
+        workout_implication = "Do not treat the scheduled heavy prescription as cleared."
+    elif workout_decision.rescheduled:
+        workout_finding = f"Missed session detected — a {wtype.replace('_', ' ').title()} proposal is available."
+        workout_implication = "Review the schedule change before approving it."
     elif wtype.lower() == "rest":
-        steps.append(ReasoningStep(
-            label="Workout Plan",
-            finding="Scheduled rest day",
-            implication="Recovery is part of the adaptation — take it",
-        ))
+        workout_finding = "Scheduled rest day."
+        workout_implication = "Recovery is part of the adaptation — take it."
     else:
-        steps.append(ReasoningStep(
-            label="Workout Plan",
-            finding=f"{wtype.replace('_', ' ').title()} day on schedule",
-            implication="Stick to the plan and aim for progressive overload",
-        ))
+        workout_finding = f"{wtype.replace('_', ' ').title()} day on schedule."
+        workout_implication = "Follow the approved plan and use progressive overload only when performance supports it."
 
-    # Step 3: Nutrition
-    protein_pct = round(consumed.get("protein_g", 0) / max(1, targets.get("protein_g", 160)) * 100)
-    if protein_pct >= 80:
+    steps.append(ReasoningStep(
+        label="Workout Plan",
+        finding=workout_finding,
+        implication=workout_implication,
+    ))
+
+    # Step 3: Nutrition. Fallback demographic values are estimates, not personal targets.
+    measurements_complete = all(
+        profile.get(key) is not None
+        for key in ("weight_kg", "height_cm", "age", "gender")
+    )
+    protein_target = targets.get("protein_g") if measurements_complete else None
+    if protein_target is None or protein_target <= 0:
         steps.append(ReasoningStep(
             label="Nutrition",
-            finding=f"Protein at {protein_pct}% of target today",
-            implication="Well fueled — strength training will be supported",
+            finding="A personalized protein target is not available yet.",
+            implication="Complete profile measurements before treating macro targets as individualized.",
         ))
     else:
-        remaining_g = round(targets.get("protein_g", 160) - consumed.get("protein_g", 0))
-        steps.append(ReasoningStep(
-            label="Nutrition",
-            finding=f"Only {protein_pct}% protein logged so far today",
-            implication=f"Need {remaining_g}g more — prioritize protein in next meal",
-        ))
+        protein_pct = round(consumed.get("protein_g", 0) / max(1, protein_target) * 100)
+        if protein_pct >= 80:
+            steps.append(ReasoningStep(
+                label="Nutrition",
+                finding=f"Protein at {protein_pct}% of target today",
+                implication="Protein intake is tracking against the personalized target.",
+            ))
+        else:
+            remaining_g = round(protein_target - consumed.get("protein_g", 0))
+            steps.append(ReasoningStep(
+                label="Nutrition",
+                finding=f"Only {protein_pct}% protein logged so far today",
+                implication=f"About {remaining_g}g remains against the personalized target.",
+            ))
 
     # Step 4: Progress trend
     if progress_decision.stalled:
@@ -180,11 +223,27 @@ def generate_proactive_brief(
         pass
     memories_text = "\n".join(f"- {m}" for m in memories) if memories else "None stored yet."
 
-    # Context for LLM
-    rec_score = recovery_decision.recovery_score
+    # Context for LLM. Missing inputs remain unknown; recovery action is policy.
+    rec_score_pct = getattr(recovery_decision, "score_pct", None)
+    recovery_action = getattr(recovery_decision, "action", "unknown")
+    recovery_coverage = getattr(recovery_decision, "data_completeness_pct", 0) or 0
+    recovery_score_text = (
+        f"{round(float(rec_score_pct))}% estimate"
+        if rec_score_pct is not None else "unavailable (insufficient evidence)"
+    )
     wtype = (workout_decision.recommended_type or "rest").replace("_", " ").title()
-    protein_remaining = round(targets.get("protein_g", 160) - consumed.get("protein_g", 0), 1)
-    calories_remaining = targets.get("calories", 2500) - int(consumed.get("calories", 0))
+    measurements_complete = all(
+        profile.get(key) is not None
+        for key in ("weight_kg", "height_cm", "age", "gender")
+    )
+    protein_remaining = (
+        round(targets.get("protein_g", 0) - consumed.get("protein_g", 0), 1)
+        if measurements_complete else None
+    )
+    calories_remaining = (
+        targets.get("calories", 0) - int(consumed.get("calories", 0))
+        if measurements_complete else None
+    )
 
     prs = profile.get("personal_records") or {}
     top_pr_str = ""
@@ -202,9 +261,12 @@ def generate_proactive_brief(
         "Preferred training window: not set. Do not invent an exact gym time."
     )
 
-    context = f"""ATHLETE: {name} | Goal: {goal} | Recovery: {rec_score}/10
+    context = f"""ATHLETE: {name} | Goal: {goal}
+Recovery estimate: {recovery_score_text} | Recovery policy action: {recovery_action}
+Recovery evidence coverage: {recovery_coverage}% | Recovery guidance: {recovery_decision.message}
 Workout today: {wtype} {"(RESCHEDULED)" if workout_decision.rescheduled else ""}
-Protein remaining: {max(0, protein_remaining):.0f}g | Calories remaining: {max(0, calories_remaining)} kcal
+Nutrition targets: {"personalized from profile measurements" if measurements_complete else "estimated fallback values only; do not describe as personalized"}
+Protein remaining: {f"{max(0, protein_remaining):.0f}g" if protein_remaining is not None else "not available as a personalized target"} | Calories remaining: {f"{max(0, calories_remaining)} kcal" if calories_remaining is not None else "not available as a personalized target"}
 {injury_note}{top_pr_str}
 Progress stalled: {progress_decision.stalled}
 {window_context}
@@ -215,6 +277,14 @@ Memories: {memories_text}"""
 Based on this data, generate a PROACTIVE coach brief — what you've decided for them today.
 
 {context}
+
+Hard constraints:
+- The deterministic Recovery policy action is authoritative. Never recommend a more intense action than it allows.
+- If the recovery action is not "proceed", "suggested_top_set" MUST be null.
+- For "check_in", readiness is unknown; never describe missing inputs as poor recovery or a green light.
+- For "pain_review", pause the provoking movement and review the report.
+- For "rest", "deload", and "replace_with_light", follow recovery guidance and never imply the approved plan has changed.
+- Do not describe estimated fallback nutrition targets as personalized.
 
 Return ONLY valid JSON (no markdown fences):
 {{
