@@ -577,7 +577,11 @@ export const formAnalysisApi = {
   analyze: async (
     video: { uri: string; name: string; type: string },
     exerciseKey: FormAnalysisResult['exercise_key'],
+    consentToProcess: boolean,
   ) => {
+    if (!consentToProcess) {
+      throw new Error('Explicit consent is required before video processing.');
+    }
     const body = new FormData();
     if (Platform.OS === 'web') {
       const blob = await (await fetch(video.uri)).blob();
@@ -587,7 +591,7 @@ export const formAnalysisApi = {
     }
     body.append('exercise_key', exerciseKey);
     body.append('camera_view', 'side');
-    body.append('consent_to_process', 'true');
+    body.append('consent_to_process', consentToProcess ? 'true' : 'false');
     return api.post<FormAnalysisResult>('/form-analysis/analyze', body, {
       timeout: 120000,
       // Let the platform add the multipart boundary; a bare content type

@@ -117,6 +117,7 @@ export default function FormAnalysisScreen() {
     }
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
+      setAnalysisConsent(false);
       Alert.alert(
         'Camera access needed',
         'Allow camera access to record a short set for VYRN movement analysis.',
@@ -153,6 +154,7 @@ export default function FormAnalysisScreen() {
           type: asset.mimeType || 'video/mp4',
         },
         exerciseKey,
+        analysisConsent,
       );
       setAnalysis(result.data);
       const past = await formAnalysisApi.history(5).catch(() => null);
