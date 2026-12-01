@@ -5,12 +5,14 @@ All endpoints wrapped in try/except with logger.exception for full tracebacks.
 import asyncio
 import logging
 from datetime import date
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from core.security import get_current_user
 from db.supabase_client import get_supabase, get_full_user_context
 from schemas.models import Goal
 from services.nutrition import calculate_macros, is_training_day_for_user
+from services.timezone import local_now, resolve_timezone_name
+from api.routes.nutrition import _nutrition_measurement_confidence
 from agents.nutrition_agent import run_nutrition_agent
 from agents.workout_agent import run_workout_agent
 from agents.progress_agent import run_progress_agent
@@ -21,9 +23,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _today_nutrition_consumed(user_id: str) -> dict:
+def _today_nutrition_consumed(user_id: str, target_date: date | None = None) -> dict:
     sb = get_supabase()
-    today = str(date.today())
+    today = str(target_date or date.today())
     res = (
         sb.table("nutrition_logs")
         .select("calories, protein_g, water_ml")
@@ -43,9 +45,14 @@ def _today_nutrition_consumed(user_id: str) -> dict:
 async def get_dashboard_summary(
     current_user: dict = Depends(get_current_user),
     local_hour: int | None = None,
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
     try:
         user_id = current_user["user_id"]
+        local_datetime = local_now(timezone_name)
+        target_day = local_datetime.date()
+        resolved_timezone = resolve_timezone_name(timezone_name)
+        effective_local_hour = local_datetime.hour if local_hour is None else local_hour
         profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
 
         full_name = profile.get("full_name") or "there"
@@ -59,7 +66,7 @@ async def get_dashboard_summary(
         food_pref = profile.get("food_preference") or "non-veg"
         coach_style = profile.get("coach_style") or "friendly"
 
-        training_day = is_training_day_for_user(user_id)
+        training_day = is_training_day_for_user(user_id, target_date=target_day)
 
         (
             nutrition_decision,
@@ -77,19 +84,21 @@ async def get_dashboard_summary(
                 goal=goal,
                 food_preference=food_pref,
                 is_training_day=training_day,
-                local_hour=local_hour,
+                local_hour=effective_local_hour,
+                target_date=target_day,
             ),
-            asyncio.to_thread(_today_nutrition_consumed, user_id),
-            asyncio.to_thread(run_workout_agent, user_id, preferred_time=profile.get("workout_time_preference")),
-            asyncio.to_thread(run_progress_agent, user_id, goal),
+            asyncio.to_thread(_today_nutrition_consumed, user_id, target_day),
+            asyncio.to_thread(run_workout_agent, user_id, preferred_time=profile.get("workout_time_preference"), target_date=target_day),
+            asyncio.to_thread(run_progress_agent, user_id, goal, target_date=target_day),
         )
         targets = calculate_macros(weight_kg, height_cm, age, gender, goal, is_training_day=training_day)
 
         recovery_decision = await asyncio.to_thread(
             run_recovery_agent,
             user_id,
-            sleep_hours=profile.get("sleep_hours"),
+            sleep_hours=None,
             planned_workout_type=workout_decision.recommended_type,
+            target_date=target_day,
         )
 
         motivation_message = await asyncio.to_thread(get_daily_motivation, user_id, coach_style)
@@ -112,6 +121,9 @@ async def get_dashboard_summary(
             next_task = workout_decision.message
 
         return {
+            "date": str(target_day),
+            "timezone_name": resolved_timezone,
+            **_nutrition_measurement_confidence(profile),
             "greeting": f"Ready to train, {full_name}?",
             "mission_text": next_task,
             "calories_remaining": calories_remaining,

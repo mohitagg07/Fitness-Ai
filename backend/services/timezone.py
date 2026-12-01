@@ -1,4 +1,4 @@
-"""Consistent local calendar helpers for schedule-aware training and nutrition."""
+"""Athlete-local clock helpers shared by date-based domain services."""
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
@@ -6,9 +6,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 def safe_zoneinfo(timezone_name: str | None):
-    """Resolve an IANA timezone; malformed names safely fall back to UTC."""
     name = str(timezone_name or "UTC").strip()
-    if len(name) > 64:
+    if not name or len(name) > 64:
         return timezone.utc
     try:
         return ZoneInfo(name)
@@ -16,9 +15,17 @@ def safe_zoneinfo(timezone_name: str | None):
         return timezone.utc
 
 
-def local_now(timezone_name: str | None) -> datetime:
-    return datetime.now(safe_zoneinfo(timezone_name))
+def resolve_timezone_name(timezone_name: str | None) -> str:
+    zone = safe_zoneinfo(timezone_name)
+    return getattr(zone, "key", "UTC")
 
 
-def local_today(timezone_name: str | None) -> date:
-    return local_now(timezone_name).date()
+def local_now(timezone_name: str | None, instant: datetime | None = None) -> datetime:
+    current = instant or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    return current.astimezone(safe_zoneinfo(timezone_name))
+
+
+def local_today(timezone_name: str | None, instant: datetime | None = None) -> date:
+    return local_now(timezone_name, instant).date()

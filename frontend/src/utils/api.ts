@@ -309,10 +309,10 @@ export const progressApi = {
   // Same score/headline shown on the dashboard's ConsistencyScoreCard —
   // exposed standalone so the Progress tab can show it too without drift.
   getConsistency: () => api.get('/progress/consistency'),
-  logNutrition: (data: any) => api.post('/nutrition/log', data),
+  logNutrition: (data: any) => api.post('/nutrition/log', data, { params: { timezone_name: getLocalTimezoneName() } }),
   getNutritionTargets: (is_training_day?: boolean) =>
-    api.get('/nutrition/targets', is_training_day === undefined ? undefined : {
-      params: { is_training_day },
+    api.get('/nutrition/targets', {
+      params: { timezone_name: getLocalTimezoneName(), ...(is_training_day === undefined ? {} : { is_training_day }) },
     }),
   getNutritionHistory: (limit = 30) =>
     api.get(`/nutrition/history?limit=${limit}`),
@@ -341,27 +341,28 @@ export const nutritionApi = {
     api.get('/nutrition/meal-plan', {
       params: {
         local_hour: localHour,
+        timezone_name: getLocalTimezoneName(),
         ...(isTrainingDay === undefined ? {} : { is_training_day: isTrainingDay }),
       },
     }),
 
   // Smart Grocery — weekly shopping quantities from the real weekly protein target.
-  getGroceryList: () => api.get('/nutrition/grocery-list'),
+  getGroceryList: () => api.get('/nutrition/grocery-list', { params: { timezone_name: getLocalTimezoneName() } }),
 
   // One-tap log: backend fetches the exact macros for `food_id` itself and
   // scales them to `grams`, so the frontend never has to carry/compute
   // macro numbers for a search result.
   quickLog: (food_id: string, grams: number, meal_name?: string) =>
     api.post('/nutrition/quick-log', null, {
-      params: { food_id, grams, meal_name },
+      params: { food_id, grams, meal_name, timezone_name: getLocalTimezoneName() },
     }),
 
   // Single-call "today" dashboard: consumed + targets + remaining + % for
   // every macro, plus today's logged meals — avoids re-deriving any of
   // this client-side from /targets + /history separately.
   getToday: (is_training_day?: boolean) =>
-    api.get('/nutrition/today', is_training_day === undefined ? undefined : {
-      params: { is_training_day },
+    api.get('/nutrition/today', {
+      params: { timezone_name: getLocalTimezoneName(), ...(is_training_day === undefined ? {} : { is_training_day }) },
     }),
 };
 
@@ -370,7 +371,7 @@ export const nutritionApi = {
 // mission text, recovery score, AI recommendations, and remaining (not
 // just target) calories/protein/water in a single response.
 export const dashboardApi = {
-  getSummary: () => api.get('/dashboard/summary', { params: { local_hour: new Date().getHours() } }),
+  getSummary: () => api.get('/dashboard/summary', { params: { local_hour: new Date().getHours(), timezone_name: getLocalTimezoneName() } }),
 };
 
 // Mission API — richer endpoint with proactive AI brief + pattern insights

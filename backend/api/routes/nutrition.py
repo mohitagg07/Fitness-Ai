@@ -21,6 +21,7 @@ from schemas.models import NutritionCreate, Goal
 from core.security import get_current_user
 from db.supabase_client import get_supabase, get_full_user_context, upsert_agent_state
 from services.nutrition import calculate_macros, is_training_day_for_user
+from services.timezone import local_today, resolve_timezone_name
 from agents.nutrition_agent import run_nutrition_agent
 from services.rewards import award_daily_nutrition_targets
 import logging
@@ -164,22 +165,30 @@ Rules:
 @router.get("/targets")
 async def get_nutrition_targets(
     is_training_day: bool | None = None,
-    current_user: dict = Depends(get_current_user)
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
+    current_user: dict = Depends(get_current_user),
 ):
     user_id = current_user["user_id"]
-    training_day = is_training_day if is_training_day is not None else is_training_day_for_user(user_id)
+    target_day = local_today(timezone_name)
+    training_day = is_training_day if is_training_day is not None else is_training_day_for_user(user_id, target_date=target_day)
     profile, _ = get_full_user_context(user_id)
     measurement_confidence = _nutrition_measurement_confidence(profile)
     goal_str = profile.get("goal") or "maintain"
     goal = Goal(goal_str) if goal_str in Goal._value2member_map_ else Goal.maintain
-    return calculate_macros(
-        weight_kg=profile.get("weight_kg") or 75,
-        height_cm=profile.get("height_cm") or 175,
-        age=profile.get("age") or 28,
-        gender=profile.get("gender") or "male",
-        goal=goal,
-        is_training_day=training_day,
-    )
+    return {
+        **calculate_macros(
+            weight_kg=profile.get("weight_kg") or 75,
+            height_cm=profile.get("height_cm") or 175,
+            age=profile.get("age") or 28,
+            gender=profile.get("gender") or "male",
+            goal=goal,
+            is_training_day=training_day,
+        ),
+        **measurement_confidence,
+        "date": str(target_day),
+        "timezone_name": resolve_timezone_name(timezone_name),
+        "is_training_day": training_day,
+    }
 
 
 # ─── Today's Summary ─────────────────────────────────────────────────────────
@@ -187,7 +196,8 @@ async def get_nutrition_targets(
 @router.get("/today")
 async def get_today_nutrition(
     is_training_day: bool | None = None,
-    current_user: dict = Depends(get_current_user)
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     One-call nutrition dashboard for the frontend.
@@ -196,8 +206,9 @@ async def get_today_nutrition(
     """
     user_id = current_user["user_id"]
     sb = get_supabase()
-    today = str(date.today())
-    training_day = is_training_day if is_training_day is not None else is_training_day_for_user(user_id)
+    target_day = local_today(timezone_name)
+    today = str(target_day)
+    training_day = is_training_day if is_training_day is not None else is_training_day_for_user(user_id, target_date=target_day)
 
     profile, agent_state = get_full_user_context(user_id)
     measurement_confidence = _nutrition_measurement_confidence(profile)
@@ -242,6 +253,7 @@ async def get_today_nutrition(
 
     return {
         "date": today,
+        "timezone_name": resolve_timezone_name(timezone_name),
         **measurement_confidence,
         "targets": targets,
         "consumed": consumed,
@@ -264,6 +276,7 @@ async def get_today_nutrition(
 async def get_meal_plan(
     is_training_day: bool | None = None,
     local_hour: int = Query(default=10, ge=0, le=23),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
     current_user: dict = Depends(get_current_user),
 ):
     """
@@ -276,11 +289,11 @@ async def get_meal_plan(
         from agents.nutrition_agent import generate_meal_plan
 
         sb = get_supabase()
-        today_str = str(date.today())
+        target_day = local_today(timezone_name)
+        today_str = str(target_day)
         training_day = (
-            is_training_day
-            if is_training_day is not None
-            else is_training_day_for_user(user_id)
+            is_training_day if is_training_day is not None
+            else is_training_day_for_user(user_id, target_date=target_day)
         )
         profile, _ = get_full_user_context(user_id)
         measurement_confidence = _nutrition_measurement_confidence(profile)
@@ -328,6 +341,7 @@ async def get_meal_plan(
         )
         return {
             "date": today_str,
+            "timezone_name": resolve_timezone_name(timezone_name),
             **measurement_confidence,
             "goal": goal.value,
             "is_training_day": training_day,
@@ -348,7 +362,10 @@ async def get_meal_plan(
 
 
 @router.get("/grocery-list")
-async def get_grocery_list(current_user: dict = Depends(get_current_user)):
+async def get_grocery_list(
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
+    current_user: dict = Depends(get_current_user),
+):
     """
     Item #9 — weekly shopping quantities derived from the user's real
     weekly protein target (7 × the daily target), split across their
@@ -367,7 +384,9 @@ async def get_grocery_list(current_user: dict = Depends(get_current_user)):
         age=profile.get("age") or 28,
         gender=profile.get("gender") or "male",
         goal=goal,
-        is_training_day=is_training_day_for_user(current_user["user_id"]),
+        is_training_day=is_training_day_for_user(
+            current_user["user_id"], target_date=local_today(timezone_name)
+        ),
     )
     return generate_grocery_list(
         weekly_protein_target_g=targets["protein_g"] * 7,
@@ -380,10 +399,12 @@ async def get_grocery_list(current_user: dict = Depends(get_current_user)):
 @router.get("/decision")
 async def get_nutrition_decision(
     is_training_day: bool | None = None,
-    current_user: dict = Depends(get_current_user)
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
+    current_user: dict = Depends(get_current_user),
 ):
     user_id = current_user["user_id"]
-    training_day = is_training_day if is_training_day is not None else is_training_day_for_user(user_id)
+    target_day = local_today(timezone_name)
+    training_day = is_training_day if is_training_day is not None else is_training_day_for_user(user_id, target_date=target_day)
     profile, _ = get_full_user_context(user_id)
     goal_str = profile.get("goal") or "maintain"
     goal = Goal(goal_str) if goal_str in Goal._value2member_map_ else Goal.maintain
@@ -396,6 +417,7 @@ async def get_nutrition_decision(
         goal=goal,
         food_preference=profile.get("food_preference"),
         is_training_day=training_day,
+        target_date=target_day,
     )
 
 
@@ -404,7 +426,8 @@ async def get_nutrition_decision(
 @router.post("/log", status_code=201)
 async def log_nutrition(
     payload: NutritionCreate,
-    current_user: dict = Depends(get_current_user)
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     Log a meal manually.  log_date defaults to today if not supplied —
@@ -416,7 +439,7 @@ async def log_nutrition(
     data = {k: v for k, v in payload.model_dump().items() if v is not None}
     data["user_id"] = user_id
     # FIX: always store a date so log_date IS NULL never occurs
-    data.setdefault("log_date", str(date.today()))
+    data.setdefault("log_date", str(local_today(timezone_name)))
     if isinstance(data.get("log_date"), date):
         data["log_date"] = str(data["log_date"])
 
@@ -427,7 +450,7 @@ async def log_nutrition(
     # Update protein_streak asynchronously (non-blocking)
     try:
         profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
-        await asyncio.to_thread(_update_protein_streak, user_id, profile, agent_state)
+        await asyncio.to_thread(_update_protein_streak, user_id, profile, agent_state, timezone_name)
     except Exception as e:
         logger.warning(f"Could not update protein_streak for {user_id}: {e}")
 
@@ -447,7 +470,8 @@ async def quick_log_from_search(
     food_id: str,
     grams: float,
     meal_name: str | None = None,
-    current_user: dict = Depends(get_current_user)
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
+    current_user: dict = Depends(get_current_user),
 ):
     """
     One-tap meal logging: user picks a FatSecret result, enters grams,
@@ -486,7 +510,7 @@ async def quick_log_from_search(
 
         log_entry = NutritionCreate(
             meal_name=meal_name or local_food["name"],
-            log_date=date.today(),
+            log_date=local_today(timezone_name),
             calories=calories,
             protein_g=protein_g,
             carbs_g=carbs_g,
@@ -505,7 +529,7 @@ async def quick_log_from_search(
 
         try:
             profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
-            await asyncio.to_thread(_update_protein_streak, user_id, profile, agent_state)
+            await asyncio.to_thread(_update_protein_streak, user_id, profile, agent_state, timezone_name)
         except Exception as e:
             logger.warning(f"protein_streak update failed: {e}")
         try:
@@ -567,7 +591,7 @@ async def quick_log_from_search(
 
     log_entry = NutritionCreate(
         meal_name=meal_name or food_data.get("food_name", food_id),
-        log_date=date.today(),
+        log_date=local_today(timezone_name),
         calories=calories,
         protein_g=protein_g,
         carbs_g=carbs_g,
@@ -586,7 +610,7 @@ async def quick_log_from_search(
 
     try:
         profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
-        await asyncio.to_thread(_update_protein_streak, user_id, profile, agent_state)
+        await asyncio.to_thread(_update_protein_streak, user_id, profile, agent_state, timezone_name)
     except Exception as e:
         logger.warning(f"protein_streak update failed: {e}")
     try:
@@ -627,9 +651,11 @@ async def get_nutrition_history(
 
 # ─── Protein streak helper ────────────────────────────────────────────────────
 
-def _update_protein_streak(user_id: str, profile: dict, agent_state: dict) -> None:
+def _update_protein_streak(
+    user_id: str, profile: dict, agent_state: dict, timezone_name: str = "UTC"
+) -> None:
     sb = get_supabase()
-    today = date.today()
+    today = local_today(timezone_name)
 
     goal_str = profile.get("goal") or "maintain"
     from schemas.models import Goal as _Goal
