@@ -14,7 +14,9 @@ learned my schedule" costs nothing extra to log.
 """
 from __future__ import annotations
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+
+from services.timezone import local_today, safe_zoneinfo
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +24,12 @@ MIN_SESSIONS_FOR_PATTERN = 4
 REMINDER_LEAD_MINUTES = 45
 
 
-def get_typical_schedule(user_id: str, days: int = 60) -> dict:
+def get_typical_schedule(
+    user_id: str,
+    days: int = 60,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict:
     """
     Returns {"days": {"Monday": {"typical_hour": 18, "sessions": 6}, ...},
     "has_pattern": bool}. "typical_hour" is the most common hour (mode) a
@@ -34,7 +41,8 @@ def get_typical_schedule(user_id: str, days: int = 60) -> dict:
     """
     from db.supabase_client import get_supabase
     sb = get_supabase()
-    cutoff = str(date.today() - timedelta(days=days))
+    athlete_today = target_date or local_today(timezone_name)
+    cutoff = str(athlete_today - timedelta(days=days))
     try:
         res = (
             sb.table("workout_sessions")
@@ -55,8 +63,12 @@ def get_typical_schedule(user_id: str, days: int = 60) -> dict:
         if not created:
             continue
         try:
-            hour = int(created[11:13])
-            day_name = date.fromisoformat(s["session_date"]).strftime("%A")
+            timestamp = datetime.fromisoformat(str(created).replace("Z", "+00:00"))
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=timezone.utc)
+            local_timestamp = timestamp.astimezone(safe_zoneinfo(timezone_name))
+            hour = local_timestamp.hour
+            day_name = local_timestamp.strftime("%A")
         except Exception:
             continue
         by_day.setdefault(day_name, []).append(hour)
@@ -75,7 +87,10 @@ def get_typical_schedule(user_id: str, days: int = 60) -> dict:
     return {"days": days_out, "has_pattern": len(sessions) >= MIN_SESSIONS_FOR_PATTERN}
 
 
-def _already_trained_today(user_id: str) -> bool:
+def _already_trained_today(
+    user_id: str,
+    target_day: date | None = None,
+) -> bool:
     """Suppress reminders after today's workout or while one is underway.
 
     Yesterday is included because a workout can cross midnight locally while
@@ -83,8 +98,9 @@ def _already_trained_today(user_id: str) -> bool:
     """
     from db.supabase_client import get_supabase
     sb = get_supabase()
-    today = str(date.today())
-    recent_cutoff = str(date.today() - timedelta(days=1))
+    local_day = target_day or local_today("UTC")
+    today = str(local_day)
+    recent_cutoff = str(local_day - timedelta(days=1))
     try:
         res = (
             sb.table("workout_sessions")
@@ -106,7 +122,13 @@ def _already_trained_today(user_id: str) -> bool:
         return True
 
 
-def check_reminder_due(user_id: str, now_hour: int, now_minute: int) -> dict | None:
+def check_reminder_due(
+    user_id: str,
+    now_hour: int,
+    now_minute: int,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict | None:
     """
     Returns a notification payload (same shape services/notifications.py
     builds) if right now falls in the ~45-minute reminder window before
@@ -114,16 +136,21 @@ def check_reminder_due(user_id: str, now_hour: int, now_minute: int) -> dict | N
     today. Returns None otherwise — most calls, most of the time, since
     this fires once in a ~15-30 minute window per day per user.
     """
-    schedule = get_typical_schedule(user_id)
+    athlete_today = target_date or local_today(timezone_name)
+    schedule = get_typical_schedule(
+        user_id,
+        target_date=athlete_today,
+        timezone_name=timezone_name,
+    )
     if not schedule["has_pattern"]:
         return None
 
-    today_name = date.today().strftime("%A")
+    today_name = athlete_today.strftime("%A")
     day_info = schedule["days"].get(today_name)
     if not day_info:
         return None  # no established pattern for today specifically
 
-    if _already_trained_today(user_id):
+    if _already_trained_today(user_id, athlete_today):
         return None
 
     typical_hour = day_info["typical_hour"]

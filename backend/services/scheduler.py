@@ -361,20 +361,35 @@ def job_workout_reminders() -> None:
     from services.calendar_intelligence import check_reminder_due
     from services.notifications import save_notifications
     from services.notification_preferences import (
+        get_notification_preferences,
         deliver_pending_pushes_for_user,
         deliver_preference_aware_push,
     )
-    from datetime import datetime
+    from services.timezone import local_now, resolve_timezone_name
+    from datetime import datetime, timezone
 
-    now = datetime.utcnow()  # scheduler runs in UTC; see note on start_scheduler
+    now_utc = datetime.now(timezone.utc)
     user_ids = _get_active_user_ids()
     fired = 0
     for user_id in user_ids:
         try:
-            reminder = check_reminder_due(user_id, now.hour, now.minute)
+            try:
+                preferences = get_notification_preferences(user_id, create_defaults=False)
+                timezone_name = resolve_timezone_name(preferences.get("timezone_name"))
+            except Exception:
+                # Preserve worker operation before v20 is deployed; fallback is explicit UTC.
+                timezone_name = "UTC"
+            athlete_now = local_now(timezone_name, now_utc)
+            reminder = check_reminder_due(
+                user_id,
+                athlete_now.hour,
+                athlete_now.minute,
+                target_date=athlete_now.date(),
+                timezone_name=timezone_name,
+            )
             if not reminder:
                 continue
-            saved = save_notifications(user_id, [reminder])
+            saved = save_notifications(user_id, [reminder], timezone_name)
             if saved:
                 fired += deliver_preference_aware_push(user_id, saved)
             # Retry notifications deferred by quiet hours or a temporary
