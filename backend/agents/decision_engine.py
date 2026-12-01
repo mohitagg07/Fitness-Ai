@@ -153,6 +153,26 @@ def _recovery_data_coverage(recovery_decision) -> int:
     return max(0, min(100, value))
 
 
+def _decision_label_for_recovery(recovery_decision, workout_decision, coverage_pct: int) -> str:
+    """Apply recovery action precedence before the scheduled workout label."""
+    action = getattr(recovery_decision, "action", None)
+    if action == "pain_review":
+        return "Pain Review"
+    if action == "check_in" or coverage_pct < 60:
+        return "Recovery check-in needed"
+    if action == "rest":
+        return "Rest Day"
+    if action == "replace_with_light":
+        return "Light / Active Recovery"
+    if action == "deload":
+        return "Deload Review"
+    if action == "proceed" and workout_decision.recommended_type:
+        return f"{workout_decision.recommended_type.title()} Day"
+    if action == "proceed":
+        return "Training Day"
+    return "Recovery guidance review"
+
+
 def build_decision_center(
     user_id: str,
     profile: dict,
@@ -295,16 +315,9 @@ def build_decision_center(
         weight=0.0,
     ))
 
-    if coverage_pct < 60 or recovery_decision.action == "check_in":
-        decision = "Recovery check-in needed"
-    elif recovery_decision.action == "rest":
-        decision = "Rest Day"
-    elif recovery_decision.action == "replace_with_light":
-        decision = "Light / Active Recovery"
-    elif workout_decision.recommended_type:
-        decision = f"{workout_decision.recommended_type.title()} Day"
-    else:
-        decision = "Training Day"
+    decision = _decision_label_for_recovery(
+        recovery_decision, workout_decision, coverage_pct
+    )
 
     # ── Signal alignment: weighted share of evidence that supports this decision.
     # Keep the API/storage field name confidence_pct for existing clients.
@@ -314,12 +327,16 @@ def build_decision_center(
     # paraphrase is attempted but never required for the card to work. ──
     favorable_labels = [s.label for s in signals if s.weight > 0 and s.favorable]
     unfavorable_labels = [s.label for s in signals if s.weight > 0 and not s.favorable]
-    if decision == "Recovery check-in needed":
+    if decision == "Pain Review":
+        reasoning = recovery_decision.message or "A recent pain report needs review before repeating the provoking movement."
+    elif decision == "Recovery check-in needed":
         reasoning = (
             f"Only {coverage_pct}% of key inputs are recorded. I cannot make a reliable "
             "readiness call yet. Keep the approved plan unchanged and add the missing "
             "recovery information."
         )
+    elif decision in {"Rest Day", "Light / Active Recovery", "Deload Review"}:
+        reasoning = recovery_decision.message or f"Recovery guidance recommends reviewing today's {decision.lower()} before changing the plan."
     elif unfavorable_labels:
         reasoning = (
             f"{', '.join(favorable_labels) or 'The available signals'} support a {decision.lower()}, "
@@ -329,15 +346,23 @@ def build_decision_center(
         reasoning = f"All available tracked signals — {', '.join(favorable_labels)} — support a {decision.lower()} today."
 
     expected_outcome = None
-    if bench_trend and decision not in ("Rest Day", "Recovery check-in needed"):
+    if bench_trend and recovery_decision.action == "proceed":
         expected_outcome = (
             f"Continued consistency at this recovery level historically supports steady "
             f"progress on {bench_trend['exercise_name']}."
         )
 
     alternative = None
-    if decision == "Recovery check-in needed":
+    if decision == "Pain Review":
+        alternative = "Pause the provoking movement and review the pain report before deciding how to train."
+    elif decision == "Recovery check-in needed":
         alternative = "Keep the approved workout prescription unchanged until enough recovery information is available."
+    elif decision == "Deload Review":
+        alternative = "Review the deload suggestion with Coach; no automatic plan change has been applied."
+    elif decision == "Light / Active Recovery":
+        alternative = "Review a lighter alternative with Coach; the approved prescription remains unchanged."
+    elif decision == "Rest Day":
+        alternative = "Keep today restful and review recovery guidance before the next loading session."
     elif injury and injury["severity"] >= 4:
         alternative = f"If {injury['body_part'].lower()} discomfort increases, stop the provoking movement and review a safer alternative."
     elif recovery_decision.action != "rest":
@@ -351,13 +376,13 @@ def build_decision_center(
     why_not: list[WhyNotItem] = []
     recovery_pct_val = recovery_pct
 
-    if recovery_pct_val is not None and decision not in ("Rest Day", "Recovery check-in needed") and recovery_pct_val >= 40:
+    if recovery_decision.action == "proceed" and recovery_pct_val is not None and recovery_pct_val >= 40:
         why_not.append(WhyNotItem(
             option="Rest Day",
             reason=f"Recovery at {recovery_pct_val}% doesn't call for a full rest day.",
         ))
 
-    if decision not in ("Rest Day", "Light / Active Recovery", "Recovery check-in needed"):
+    if recovery_decision.action == "proceed":
         if injury and injury["severity"] >= 4:
             why_not.append(WhyNotItem(
                 option="PR Attempt",

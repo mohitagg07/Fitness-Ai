@@ -18,3 +18,32 @@ def test_signal_alignment_ignores_non_positive_weights_and_handles_no_evidence()
     ]
     assert compute_signal_alignment_pct(signals) == 0
     assert compute_signal_alignment_pct([]) == 0
+
+
+def test_decision_center_recovery_action_precedence():
+    from agents.decision_engine import _decision_label_for_recovery
+    from types import SimpleNamespace
+
+    workout = SimpleNamespace(recommended_type="push")
+    cases = [
+        ("pain_review", 90, "Pain Review"),
+        ("check_in", 25, "Recovery check-in needed"),
+        ("rest", 90, "Rest Day"),
+        ("replace_with_light", 90, "Light / Active Recovery"),
+        ("deload", 90, "Deload Review"),
+        ("proceed", 90, "Push Day"),
+    ]
+    for action, coverage, expected in cases:
+        recovery = SimpleNamespace(action=action)
+        assert _decision_label_for_recovery(recovery, workout, coverage) == expected
+
+
+def test_pain_review_overrides_low_data_coverage():
+    from agents.decision_engine import _decision_label_for_recovery
+    from types import SimpleNamespace
+
+    assert _decision_label_for_recovery(
+        SimpleNamespace(action="pain_review"),
+        SimpleNamespace(recommended_type="push"),
+        10,
+    ) == "Pain Review"
