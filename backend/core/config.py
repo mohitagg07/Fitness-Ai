@@ -53,7 +53,18 @@ class Settings(BaseSettings):
 
     @property
     def origins_list(self) -> list[str]:
-        return [o.strip() for o in self.allowed_origins.split(",")]
+        # Keep configured production origins, but do not let a Render
+        # environment override accidentally lock out the local Expo web app.
+        origins = {
+            origin.strip().rstrip("/")
+            for origin in self.allowed_origins.split(",")
+            if origin.strip()
+        }
+        origins.update({
+            "http://localhost:8081",
+            "http://127.0.0.1:8081",
+        })
+        return sorted(origins)
 
     class Config:
         env_file = ".env"
