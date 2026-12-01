@@ -475,7 +475,12 @@ function WorkoutHUD() {
           // A local snapshot may restore only a session already created by
           // the backend. It cannot create or invent a server session ID.
           if (!ownerId) throw serverError;
-          localSnapshot = await getActiveWorkoutSnapshot(ownerId);
+          try {
+            localSnapshot = await getActiveWorkoutSnapshot(ownerId);
+          } catch (snapshotError) {
+            if (alive) setSessionSnapshotError(true);
+            throw snapshotError;
+          }
           if (!localSnapshot) throw serverError;
           session = {
             ...localSnapshot.session,
@@ -634,7 +639,7 @@ function WorkoutHUD() {
     })();
 
     return () => { alive = false; };
-  }, []);
+  }, [user?.id, user?.user_id]);
 
   useEffect(() => {
     const sessionId = activeSession?.id;

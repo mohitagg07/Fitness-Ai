@@ -12,7 +12,11 @@ export interface ActiveWorkoutSnapshot {
 
 type SnapshotInput = Pick<ActiveWorkoutSnapshot, 'session' | 'exercises' | 'activeIdx' | 'isSessionPaused'>;
 
-const STORAGE_KEY = 'vyrn_active_workout_snapshot_v1';
+const STORAGE_KEY_PREFIX = 'vyrn_active_workout_snapshot_v1:';
+
+function storageKey(ownerId: string): string {
+  return STORAGE_KEY_PREFIX + encodeURIComponent(ownerId);
+}
 const MAX_SNAPSHOT_CHARS = 250_000;
 let writeChain: Promise<unknown> = Promise.resolve();
 
@@ -39,8 +43,8 @@ function enqueueWrite<T>(operation: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function readStoredSnapshot(): Promise<ActiveWorkoutSnapshot | null> {
-  const raw = await AsyncStorage.getItem(STORAGE_KEY);
+async function readStoredSnapshot(ownerId: string): Promise<ActiveWorkoutSnapshot | null> {
+  const raw = await AsyncStorage.getItem(storageKey(ownerId));
   if (!raw) return null;
 
   let parsed: unknown;
@@ -57,7 +61,7 @@ async function readStoredSnapshot(): Promise<ActiveWorkoutSnapshot | null> {
 
 export async function getActiveWorkoutSnapshot(ownerId: string): Promise<ActiveWorkoutSnapshot | null> {
   await writeChain;
-  const snapshot = await readStoredSnapshot();
+  const snapshot = await readStoredSnapshot(ownerId);
   if (!snapshot || snapshot.ownerId !== ownerId) return null;
   return snapshot;
 }
@@ -69,9 +73,9 @@ export function saveActiveWorkoutSnapshot(ownerId: string, input: SnapshotInput)
     }
     // Preserve unreadable snapshots rather than overwriting a potentially
     // recoverable workout after a storage/JSON failure.
-    const existing = await readStoredSnapshot();
+    const existing = await readStoredSnapshot(ownerId);
     if (existing && existing.ownerId !== ownerId) {
-      throw new Error('A workout snapshot belongs to another account. Sign in to that account and resolve it first.');
+      throw new Error('The saved workout snapshot owner does not match this account.');
     }
     const snapshot: ActiveWorkoutSnapshot = {
       version: 1,
@@ -86,14 +90,14 @@ export function saveActiveWorkoutSnapshot(ownerId: string, input: SnapshotInput)
     if (serialized.length > MAX_SNAPSHOT_CHARS) {
       throw new Error('The active workout is too large to cache safely on this device.');
     }
-    await AsyncStorage.setItem(STORAGE_KEY, serialized);
+    await AsyncStorage.setItem(storageKey(ownerId), serialized);
   });
 }
 
 export function clearActiveWorkoutSnapshot(ownerId: string, sessionId: string): Promise<void> {
   return enqueueWrite(async () => {
-    const snapshot = await readStoredSnapshot();
+    const snapshot = await readStoredSnapshot(ownerId);
     if (!snapshot || snapshot.ownerId !== ownerId || snapshot.session.id !== sessionId) return;
-    await AsyncStorage.removeItem(STORAGE_KEY);
+    await AsyncStorage.removeItem(storageKey(ownerId));
   });
 }
