@@ -1,9 +1,8 @@
 // VYRN — Quick Tools
 //
-// Secondary navigation row for the three AI tools that don't have a
-// permanent slot in the bottom tab bar: Decisions (past AI calls and how
-// they played out), What If? (the recovery/sleep/protein simulator), and
-// Form Check (camera-based form analysis). Purely navigational — no data
+// Secondary navigation grid for Decision History, What If? simulation,
+// Vision Coach, and Athlete Community. The primary tab bar stays focused
+// on Home, Train, Coach, Nutrition and Progress. Purely navigational — no data
 // fetching of its own — built on GlassCard so it reads as a lighter,
 // floating row rather than another full opaque card competing with the
 // content sections above it.
@@ -29,6 +28,7 @@ const TOOLS: Array<{
   { icon: 'analytics-outline', label: 'Decisions', sub: 'Past calls & outcomes', color: COLORS.strainGlow, route: '/(tabs)/decisions' },
   { icon: 'flask-outline', label: 'What If?', sub: 'Simulate a change', color: COLORS.recoveryMed, route: '/(tabs)/simulate' },
   { icon: 'body-outline', label: 'Vision Coach', sub: 'Recorded set analysis', color: COLORS.recoveryLow, route: '/(tabs)/formanalysis' },
+  { icon: 'people-outline', label: 'Athlete Community', sub: 'Groups & challenges', color: COLORS.primaryGreen, route: '/(tabs)/challenges' },
 ];
 
 function QuickToolsCard() {
@@ -52,8 +52,8 @@ function QuickToolsCard() {
 
 const styles = StyleSheet.create({
   wrap: { marginBottom: SPACING.md },
-  row: { flexDirection: 'row', marginHorizontal: SPACING.lg, gap: SPACING.sm },
-  tile: { flex: 1, alignItems: 'center', padding: SPACING.md },
+  row: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: SPACING.lg, gap: SPACING.sm },
+  tile: { flexGrow: 1, flexBasis: '46%', maxWidth: '49%', alignItems: 'center', padding: SPACING.md },
   iconWrap: {
     width: 40, height: 40, borderRadius: 20,
     alignItems: 'center', justifyContent: 'center',
