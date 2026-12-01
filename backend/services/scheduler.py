@@ -137,13 +137,21 @@ def job_habit_intelligence() -> None:
     so a failure in one never blocks the other.
     """
     from agents.habit_engine import cache_habit_profile
+    from services.notification_preferences import get_notification_preferences
+    from services.timezone import local_today, resolve_timezone_name
 
     user_ids = _get_active_user_ids()
     logger.info(f"[scheduler] habit_intelligence: {len(user_ids)} active users")
     processed = 0
     for user_id in user_ids:
         try:
-            cache_habit_profile(user_id)
+            try:
+                preferences = get_notification_preferences(user_id, create_defaults=False)
+                timezone_name = resolve_timezone_name(preferences.get("timezone_name"))
+            except Exception:
+                timezone_name = "UTC"
+            target_day = local_today(timezone_name)
+            cache_habit_profile(user_id, target_day, timezone_name)
             processed += 1
         except Exception as e:
             logger.warning(f"[scheduler] habit_intelligence failed for {user_id}: {e}")

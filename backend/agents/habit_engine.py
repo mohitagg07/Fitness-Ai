@@ -22,17 +22,24 @@ Design:
 """
 from __future__ import annotations
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+
+from services.timezone import local_today, safe_zoneinfo
 
 logger = logging.getLogger(__name__)
 
 MIN_SESSIONS_FOR_HABITS = 4
 
 
-def _get_sessions(user_id: str, days: int) -> list[dict]:
+def _get_sessions(
+    user_id: str,
+    days: int,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> list[dict]:
     from db.supabase_client import get_supabase
     sb = get_supabase()
-    cutoff = str(date.today() - timedelta(days=days))
+    cutoff = str((target_date or local_today(timezone_name)) - timedelta(days=days))
     res = (
         sb.table("workout_sessions")
         .select("session_date, created_at, completed")
@@ -68,7 +75,7 @@ def _avoided_days(sessions: list[dict]) -> list[dict]:
     return sorted(out, key=lambda x: -x["missed"])
 
 
-def _late_days(sessions: list[dict]) -> list[dict]:
+def _late_days(sessions: list[dict], timezone_name: str = "UTC") -> list[dict]:
     """Days where >=70% of completed sessions logged after 8 PM — same
     rule as pattern_engine.detect_workout_time_drift, reused here so the
     two never disagree."""
@@ -80,8 +87,12 @@ def _late_days(sessions: list[dict]) -> list[dict]:
         if not created:
             continue
         try:
-            hour = int(created[11:13])
-            day_name = date.fromisoformat(s["session_date"]).strftime("%A")
+            timestamp = datetime.fromisoformat(str(created).replace("Z", "+00:00"))
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=timezone.utc)
+            local_timestamp = timestamp.astimezone(safe_zoneinfo(timezone_name))
+            hour = local_timestamp.hour
+            day_name = local_timestamp.strftime("%A")
         except Exception:
             continue
         by_day.setdefault(day_name, []).append(hour)
@@ -96,10 +107,14 @@ def _late_days(sessions: list[dict]) -> list[dict]:
     return out
 
 
-def _weekend_nutrition_dip(user_id: str) -> dict | None:
+def _weekend_nutrition_dip(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict | None:
     from db.supabase_client import get_supabase
     sb = get_supabase()
-    cutoff = str(date.today() - timedelta(days=28))
+    cutoff = str((target_date or local_today(timezone_name)) - timedelta(days=28))
     res = (
         sb.table("nutrition_logs")
         .select("log_date, protein_g")
@@ -138,7 +153,11 @@ def _weekend_nutrition_dip(user_id: str) -> dict | None:
     return None
 
 
-def build_habit_profile(user_id: str) -> dict:
+def build_habit_profile(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict:
     """
     The single aggregated habit profile. Returns has_data: False with a
     reason once there isn't enough logged history yet — same honesty
@@ -146,7 +165,8 @@ def build_habit_profile(user_id: str) -> dict:
     """
     from services.calendar_intelligence import get_typical_schedule
 
-    sessions = _get_sessions(user_id, days=42)
+    athlete_today = target_date or local_today(timezone_name)
+    sessions = _get_sessions(user_id, days=42, target_date=athlete_today, timezone_name=timezone_name)
     total_sessions = len(sessions)
 
     if total_sessions < MIN_SESSIONS_FOR_HABITS:
@@ -160,9 +180,11 @@ def build_habit_profile(user_id: str) -> dict:
         }
 
     avoided = _avoided_days(sessions)
-    late = _late_days(sessions)
-    dip = _weekend_nutrition_dip(user_id)
-    schedule = get_typical_schedule(user_id)
+    late = _late_days(sessions, timezone_name)
+    dip = _weekend_nutrition_dip(user_id, athlete_today, timezone_name)
+    schedule = get_typical_schedule(
+        user_id, target_date=athlete_today, timezone_name=timezone_name
+    )
 
     notes = []
     if avoided:
@@ -189,24 +211,29 @@ def build_habit_profile(user_id: str) -> dict:
     }
 
 
-def cache_habit_profile(user_id: str) -> dict:
+def cache_habit_profile(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> dict:
     """Computes and persists the habit profile into agent_state, mirroring
     job_pattern_detection's cached_patterns pattern — called from the
     nightly scheduler job so other agents read a cheap cached value
     instead of re-querying on every request."""
     from db.supabase_client import get_full_user_context, upsert_agent_state
 
-    profile = build_habit_profile(user_id)
+    athlete_today = target_date or local_today(timezone_name)
+    profile = build_habit_profile(user_id, athlete_today, timezone_name)
     _, agent_state = get_full_user_context(user_id)
     upsert_agent_state(user_id, {
         **agent_state,
         "habit_profile": profile,
-        "habit_profile_at": str(date.today()),
+        "habit_profile_at": str(athlete_today),
     })
     return profile
 
 
-def get_cached_habit_profile(user_id: str) -> dict:
+def get_cached_habit_profile(user_id: str, timezone_name: str = "UTC") -> dict:
     """Reads the cached profile if it's from today; otherwise computes it
     fresh (cheap fallback for a user whose nightly job hasn't run yet,
     e.g. brand new account)."""
@@ -215,6 +242,7 @@ def get_cached_habit_profile(user_id: str) -> dict:
     agent_state = get_agent_state(user_id)
     cached = agent_state.get("habit_profile")
     cached_at = agent_state.get("habit_profile_at")
-    if cached and cached_at == str(date.today()):
+    athlete_today = local_today(timezone_name)
+    if cached and cached_at == str(athlete_today):
         return cached
-    return build_habit_profile(user_id)
+    return build_habit_profile(user_id, athlete_today, timezone_name)
