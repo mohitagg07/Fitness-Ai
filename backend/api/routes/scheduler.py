@@ -147,6 +147,7 @@ def job_weekly_review() -> None:
                     "calories_adherence_pct": review.calories_adherence_pct,
                     "best_lift": review.best_lift,
                     "strength_gains": review.strength_gains,
+                    "performance_summary": review.performance_summary,
                     "highlights": review.highlights,
                     "needs_attention": review.needs_attention,
                     "next_week_strategy": review.next_week_strategy,
