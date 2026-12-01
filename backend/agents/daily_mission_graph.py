@@ -39,6 +39,8 @@ class DailyMissionState(TypedDict, total=False):
 
     user_id: str
     timezone_name: str
+    local_hour_override: int | None
+    effective_local_hour: int
     athlete_context: AthleteContextSnapshot
     local_datetime: datetime
     target_date: date
@@ -97,6 +99,11 @@ async def _prepare_daily_inputs(state: DailyMissionState) -> dict[str, Any]:
     target_day = state["target_date"]
     local_datetime = state["local_datetime"]
     profile = state["profile"]
+    local_hour_override = state.get("local_hour_override")
+    effective_local_hour = (
+        local_datetime.hour if local_hour_override is None
+        else max(0, min(23, int(local_hour_override)))
+    )
 
     goal_value = profile.get("goal") or "maintain"
     goal = Goal(goal_value) if goal_value in Goal._value2member_map_ else Goal.maintain
@@ -159,6 +166,7 @@ async def _prepare_daily_inputs(state: DailyMissionState) -> dict[str, Any]:
         "food_preference": profile.get("food_preference") or "non-veg",
         "coach_style": profile.get("coach_style") or "friendly",
         "training_day": training_day,
+        "effective_local_hour": effective_local_hour,
         "training_time": training_time,
         "targets": targets,
         "consumed": consumed,
@@ -180,7 +188,7 @@ async def _run_primary_agents(state: DailyMissionState) -> dict[str, Any]:
             goal=state["goal"],
             food_preference=state["food_preference"],
             is_training_day=state["training_day"],
-            local_hour=state["local_datetime"].hour,
+            local_hour=state["effective_local_hour"],
             target_date=target_day,
         ),
         asyncio.to_thread(
@@ -312,9 +320,13 @@ daily_mission_graph = build_daily_mission_graph()
 async def run_daily_mission_graph(
     user_id: str,
     timezone_name: str = "UTC",
+    local_hour_override: int | None = None,
 ) -> DailyMissionState:
     """Run one athlete-local mission through the canonical LangGraph workflow."""
-    return await daily_mission_graph.ainvoke({
+    initial_state: DailyMissionState = {
         "user_id": user_id,
         "timezone_name": timezone_name,
-    })
+    }
+    if local_hour_override is not None:
+        initial_state["local_hour_override"] = local_hour_override
+    return await daily_mission_graph.ainvoke(initial_state)

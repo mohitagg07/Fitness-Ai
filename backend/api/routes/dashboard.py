@@ -11,6 +11,7 @@ from core.security import get_current_user
 from db.supabase_client import get_supabase
 from schemas.models import Goal
 from services.nutrition import calculate_macros, is_training_day_for_user
+from agents.daily_mission_graph import run_daily_mission_graph
 from services.athlete_context import build_athlete_context
 from agents.nutrition_agent import run_nutrition_agent
 from agents.workout_agent import run_workout_agent
@@ -46,70 +47,25 @@ async def get_dashboard_summary(
     local_hour: int | None = None,
     timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
+    """Backward-compatible Dashboard projection over the canonical Mission graph."""
     try:
         user_id = current_user["user_id"]
-        athlete_context = await asyncio.to_thread(
-            build_athlete_context, user_id, timezone_name
-        )
-        local_datetime = athlete_context.local_datetime
-        target_day = athlete_context.local_date
-        resolved_timezone = athlete_context.timezone_name
-        effective_local_hour = local_datetime.hour if local_hour is None else local_hour
-        profile = athlete_context.profile
-        agent_state = athlete_context.agent_state
-
-        full_name = profile.get("full_name") or "there"
-        goal_str = profile.get("goal") or "maintain"
-        goal = Goal(goal_str) if goal_str in Goal._value2member_map_ else Goal.maintain
-
-        weight_kg = profile.get("weight_kg") or 75
-        height_cm = profile.get("height_cm") or 175
-        age = profile.get("age") or 28
-        gender = profile.get("gender") or "male"
-        food_pref = profile.get("food_preference") or "non-veg"
-        coach_style = profile.get("coach_style") or "friendly"
-
-        training_day = is_training_day_for_user(user_id, target_date=target_day)
-
-        (
-            nutrition_decision,
-            consumed,
-            workout_decision,
-            progress_decision,
-        ) = await asyncio.gather(
-            asyncio.to_thread(
-                run_nutrition_agent,
-                user_id=user_id,
-                weight_kg=weight_kg,
-                height_cm=height_cm,
-                age=age,
-                gender=gender,
-                goal=goal,
-                food_preference=food_pref,
-                is_training_day=training_day,
-                local_hour=effective_local_hour,
-                target_date=target_day,
-            ),
-            asyncio.to_thread(_today_nutrition_consumed, user_id, target_day),
-            asyncio.to_thread(run_workout_agent, user_id, preferred_time=profile.get("workout_time_preference"), target_date=target_day),
-            asyncio.to_thread(run_progress_agent, user_id, goal, target_date=target_day),
-        )
-        targets = calculate_macros(weight_kg, height_cm, age, gender, goal, is_training_day=training_day)
-        nutrition_quality = athlete_context.profile_measurement_quality
-        nutrition_inputs_complete = not nutrition_quality["missing_measurements"]
-
-        recovery_decision = await asyncio.to_thread(
-            run_recovery_agent,
+        mission_state = await run_daily_mission_graph(
             user_id,
-            sleep_hours=None,
-            planned_workout_type=workout_decision.recommended_type,
-            protein_target_g=targets["protein_g"] if nutrition_inputs_complete else None,
-            calorie_target=targets["calories"] if nutrition_inputs_complete else None,
-            target_date=target_day,
-            timezone_name=resolved_timezone,
+            timezone_name,
+            local_hour_override=local_hour,
         )
 
-        motivation_message = await asyncio.to_thread(get_daily_motivation, user_id, coach_style)
+        target_day = mission_state["target_date"]
+        resolved_timezone = mission_state["timezone_name"]
+        profile = mission_state["profile"]
+        agent_state = mission_state["agent_state"]
+        targets = mission_state["targets"]
+        consumed = mission_state["consumed"]
+        recovery_decision = mission_state["recovery_decision"]
+        workout_decision = mission_state["workout_decision"]
+        progress_decision = mission_state["progress_decision"]
+        nutrition_decision = mission_state["nutrition_decision"]
 
         calories_remaining = max(0, targets["calories"] - int(consumed["calories"]))
         protein_remaining = max(0.0, targets["protein_g"] - consumed["protein_g"])
@@ -128,11 +84,14 @@ async def get_dashboard_summary(
         else:
             next_task = workout_decision.message
 
+        run_reference = mission_state.get("decision_run") or {}
         return {
             "date": str(target_day),
             "timezone_name": resolved_timezone,
-            **nutrition_quality,
-            "greeting": f"Ready to train, {full_name}?",
+            **mission_state["nutrition_quality"],
+            "nutrition_inputs_complete": mission_state["nutrition_inputs_complete"],
+            "is_training_day": mission_state["training_day"],
+            "greeting": f"Ready to train, {mission_state['full_name']}?",
             "mission_text": next_task,
             "calories_remaining": calories_remaining,
             "protein_remaining_g": round(protein_remaining, 1),
@@ -151,6 +110,8 @@ async def get_dashboard_summary(
             },
             "recovery": {
                 "score": recovery_decision.recovery_score,
+                "score_pct": getattr(recovery_decision, "score_pct", None),
+                "data_completeness_pct": getattr(recovery_decision, "data_completeness_pct", None),
                 "action": recovery_decision.action,
                 "message": recovery_decision.message,
             },
@@ -162,11 +123,13 @@ async def get_dashboard_summary(
             "cns_fatigue": agent_state.get("cns_fatigue_score", 0),
             "workout_streak": agent_state.get("workout_streak", 0),
             "protein_streak": agent_state.get("protein_streak", 0),
-            "motivation_message": motivation_message,
+            "motivation_message": mission_state["motivation"],
             "sleep_goal": profile.get("sleep_time"),
+            "decision_run_id": run_reference.get("id"),
+            "decision_run": run_reference,
         }
     except Exception as e:
-        logger.exception(f"get_dashboard_summary failed for {current_user.get('user_id')}: {e}")
+        logger.exception("get_dashboard_summary failed for %s: %s", current_user.get("user_id"), e)
         return JSONResponse(
             status_code=500,
             content={"detail": "Dashboard couldn't load right now. Please try again."},
