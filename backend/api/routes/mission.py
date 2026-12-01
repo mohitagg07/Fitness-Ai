@@ -37,9 +37,8 @@ from fastapi import APIRouter, Depends, Query
 from core.security import get_current_user
 from db.supabase_client import get_supabase
 from services.athlete_context import build_athlete_context
-from schemas.models import Goal
-from services.nutrition import calculate_macros, is_training_day_for_user
-from services.timezone import local_now
+from services.mission_inputs import build_training_window as _build_training_window, get_today_consumed
+from agents.daily_mission_graph import run_daily_mission_graph
 from agents.nutrition_agent import run_nutrition_agent
 from agents.workout_agent import run_workout_agent
 from agents.progress_agent import run_progress_agent
@@ -56,78 +55,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Mission"])
 
 
-_TRAINING_WINDOWS = {
-    "morning": {
-        "period": "morning",
-        "label": "Morning",
-        "display_label": "6:00–10:00 AM",
-    },
-    "afternoon": {
-        "period": "afternoon",
-        "label": "Afternoon",
-        "display_label": "12:00–4:00 PM",
-    },
-    "evening": {
-        "period": "evening",
-        "label": "Evening",
-        "display_label": "5:00–9:00 PM",
-    },
-}
-
-
-def _build_training_window(
-    profile: dict,
-    typical_schedule: dict | None = None,
-    local_datetime: datetime | None = None,
-) -> dict:
-    """Prefer a time learned from completed sessions; otherwise use profile preference.
-
-    Historical timestamps are stored in UTC. Convert the learned UTC hour with
-    the caller's local UTC offset, then label it as a usual start time rather
-    than an appointment. A profile preference is only a broad window.
-    """
-    current_local = local_datetime or datetime.now().astimezone()
-    today_name = current_local.strftime("%A")
-    schedule = (typical_schedule or {}).get("days") or {}
-    learned = schedule.get(today_name)
-
-    if learned and isinstance(learned.get("typical_hour"), int):
-        offset = current_local.utcoffset()
-        offset_minutes = int(offset.total_seconds() // 60) if offset else 0
-        local_minutes = (int(learned["typical_hour"]) * 60 + offset_minutes) % (24 * 60)
-        local_hour, local_minute = divmod(local_minutes, 60)
-        clock = f"{(local_hour % 12) or 12}:{local_minute:02d} {'AM' if local_hour < 12 else 'PM'}"
-        period = "morning" if local_hour < 12 else "afternoon" if local_hour < 17 else "evening"
-        return {
-            "period": period,
-            "label": "Usual start time",
-            "display_label": clock,
-            "source": "training_history",
-            "is_exact": False,
-            "typical_sessions": int(learned.get("sessions") or 0),
-            "note": (
-                f"Estimated from {int(learned.get('sessions') or 0)} completed sessions "
-                f"on {today_name}; actual start time can vary."
-            ),
-        }
-
-    preference = str(profile.get("workout_time_preference") or "").strip().lower()
-    window = _TRAINING_WINDOWS.get(preference)
-    if not window:
-        return {
-            "period": None,
-            "label": "No preferred time set",
-            "display_label": None,
-            "source": "unset",
-            "is_exact": False,
-            "note": "Choose a preferred training window in your profile.",
-        }
-    return {
-        **window,
-        "source": "profile_preference",
-        "is_exact": False,
-        "note": "Suggested window from your profile preference, not a booked gym appointment.",
-    }
+def _today_consumed(user_id: str, target_date: date | None = None) -> dict:
+    """Backward-compatible helper; canonical Mission reads share mission_inputs."""
+    from services.timezone import local_today
+    return get_today_consumed(user_id, target_date or local_today("UTC"))
 
 
 def _last_completed_session_summary(user_id: str) -> dict | None:
@@ -284,141 +215,43 @@ async def get_today_mission(
     Returns a fully-resolved decision card — no client logic required.
     """
     user_id = current_user["user_id"]
-    athlete_context = await asyncio.to_thread(
-        build_athlete_context, user_id, timezone_name
-    )
-    local_datetime = athlete_context.local_datetime
-    target_day = athlete_context.local_date
-    profile = athlete_context.profile
-    agent_state = athlete_context.agent_state
+    mission_state = await run_daily_mission_graph(user_id, timezone_name)
 
-    full_name = (profile.get("full_name") or "there").split()[0]
-    goal_str = profile.get("goal") or "maintain"
-    goal = Goal(goal_str) if goal_str in Goal._value2member_map_ else Goal.maintain
-
-    measured_weight_kg = profile.get("weight_kg")
-    measured_height_cm = profile.get("height_cm")
-    measured_age = profile.get("age")
-    measured_gender = profile.get("gender")
-    weight_kg = measured_weight_kg if measured_weight_kg is not None else 75
-    height_cm = measured_height_cm if measured_height_cm is not None else 175
-    age = measured_age if measured_age is not None else 28
-    gender = measured_gender or "male"
-    nutrition_quality = athlete_context.profile_measurement_quality
-    missing_measurements = nutrition_quality["missing_measurements"]
-    nutrition_inputs_complete = not missing_measurements
-    measurement_sources = nutrition_quality["measurement_sources"]
-    food_pref = profile.get("food_preference") or "non-veg"
-    coach_style = profile.get("coach_style") or "friendly"
-    typical_schedule = await asyncio.to_thread(
-        get_typical_schedule,
-        user_id,
-        target_date=target_day,
-        timezone_name=athlete_context.timezone_name,
-    )
-    training_time = _build_training_window(profile, typical_schedule, local_datetime)
-
-    training_day = is_training_day_for_user(user_id, target_date=target_day)
-
-    # ── Run independent agents concurrently ──────────────────────────────────
-    (
-        nutrition_decision,
-        consumed,
-        workout_decision,
-        progress_decision,
-    ) = await asyncio.gather(
-        asyncio.to_thread(
-            run_nutrition_agent,
-            user_id=user_id,
-            weight_kg=weight_kg,
-            height_cm=height_cm,
-            age=age,
-            gender=gender,
-            goal=goal,
-            food_preference=food_pref,
-            is_training_day=training_day,
-            local_hour=local_datetime.hour,
-            target_date=target_day,
-        ),
-        asyncio.to_thread(_today_consumed, user_id, target_day),
-        asyncio.to_thread(
-            run_workout_agent,
-            user_id,
-            preferred_time=profile.get("workout_time_preference"),
-            target_date=target_day,
-        ),
-        asyncio.to_thread(
-            run_progress_agent,
-            user_id,
-            goal,
-            target_date=target_day,
-        ),
-    )
-
-    targets = calculate_macros(weight_kg, height_cm, age, gender, goal, is_training_day=training_day)
-
-    # ── Recovery depends on workout type ─────────────────────────────────────
-    recovery_decision = await asyncio.to_thread(
-        run_recovery_agent,
-        user_id,
-        sleep_hours=None,
-        planned_workout_type=workout_decision.recommended_type,
-        target_date=target_day,
-        timezone_name=timezone_name,
-        protein_target_g=targets["protein_g"] if nutrition_inputs_complete else None,
-        calorie_target=targets["calories"] if nutrition_inputs_complete else None,
-    )
-
-    # ── Pattern Detection Engine + Proactive AI Brain ────────────────────────
-    (
-        patterns,
-        motivation,
-        proactive_brief,
-        consistency,
-    ) = await asyncio.gather(
-        asyncio.to_thread(
-            run_pattern_engine,
-            user_id,
-            targets.get("protein_g", 160.0),
-            target_date=target_day,
-            timezone_name=timezone_name,
-        ),
-        asyncio.to_thread(get_daily_motivation, user_id, coach_style),
-        asyncio.to_thread(
-            generate_proactive_brief,
-            user_id=user_id,
-            profile=profile,
-            workout_decision=workout_decision,
-            recovery_decision=recovery_decision,
-            nutrition_decision=nutrition_decision,
-            progress_decision=progress_decision,
-            consumed=consumed,
-            targets=targets,
-            training_window=training_time,
-        ),
-        asyncio.to_thread(
-            run_consistency_agent,
-            user_id,
-            targets.get("protein_g", 160.0),
-            target_day,
-            timezone_name,
-        ),
-    )
-
-    # The LLM brief must never soften or bury a deterministic pain safety gate.
-    # A recent sharp/worsening report pauses the affected movement, while the
-    # approved weekly prescription remains untouched until the athlete approves
-    # a deliberate change.
-    if recovery_decision.action == "pain_review" and isinstance(proactive_brief, dict):
-        proactive_brief["coach_message"] = recovery_decision.message
-        proactive_brief["todays_focus"] = (
-            "Do not repeat or load the movement that caused the reported pain. "
-            "Review symptoms before deciding how to train."
-        )
-        proactive_brief["recommendation"] = (
-            "Pause the affected movement; no automatic workout or schedule change has been applied."
-        )
-        proactive_brief["suggested_top_set"] = None
+    # The graph owns context resolution and all specialist-agent orchestration.
+    # This route remains the backward-compatible Home payload projection.
+    athlete_context = mission_state["athlete_context"]
+    local_datetime = mission_state["local_datetime"]
+    target_day = mission_state["target_date"]
+    profile = mission_state["profile"]
+    agent_state = mission_state["agent_state"]
+    full_name = mission_state["full_name"]
+    goal = mission_state["goal"]
+    measured_weight_kg = mission_state["measured_weight_kg"]
+    measured_height_cm = mission_state["measured_height_cm"]
+    measured_age = mission_state["measured_age"]
+    measured_gender = mission_state["measured_gender"]
+    weight_kg = mission_state["weight_kg"]
+    height_cm = mission_state["height_cm"]
+    age = mission_state["age"]
+    gender = mission_state["gender"]
+    nutrition_quality = mission_state["nutrition_quality"]
+    missing_measurements = mission_state["missing_measurements"]
+    nutrition_inputs_complete = mission_state["nutrition_inputs_complete"]
+    measurement_sources = mission_state["measurement_sources"]
+    food_pref = mission_state["food_preference"]
+    coach_style = mission_state["coach_style"]
+    training_day = mission_state["training_day"]
+    training_time = mission_state["training_time"]
+    targets = mission_state["targets"]
+    consumed = mission_state["consumed"]
+    nutrition_decision = mission_state["nutrition_decision"]
+    workout_decision = mission_state["workout_decision"]
+    progress_decision = mission_state["progress_decision"]
+    recovery_decision = mission_state["recovery_decision"]
+    patterns = mission_state["patterns"]
+    motivation = mission_state["motivation"]
+    proactive_brief = mission_state["proactive_brief"]
+    consistency = mission_state["consistency"]
 
     last_completed_session = await asyncio.to_thread(
         _last_completed_session_summary, user_id
