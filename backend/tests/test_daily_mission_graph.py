@@ -122,3 +122,21 @@ async def test_daily_mission_graph_orchestrates_existing_agents_on_one_local_dat
     assert calls["consistency"]["args"][2:] == (target_day, "Asia/Kolkata")
     assert result["proactive_brief"]["coach_message"] == "Pause the painful movement"
     assert result["proactive_brief"]["suggested_top_set"] is None
+
+def test_training_window_does_not_double_shift_an_already_local_schedule():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from services.mission_inputs import build_training_window
+
+    local_now = datetime(2026, 12, 1, 12, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+    window = build_training_window(
+        {"workout_time_preference": "morning"},
+        {
+            "time_basis": "athlete_local",
+            "days": {"Tuesday": {"typical_hour": 21, "sessions": 4}},
+        },
+        local_now,
+    )
+
+    assert window["display_label"] == "9:00 PM"
