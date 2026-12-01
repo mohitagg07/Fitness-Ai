@@ -12,13 +12,14 @@ Returns a list of PatternInsight objects the dashboard/mission uses for
 proactive alerts and the Weekly AI Review uses for narrative generation.
 """
 from __future__ import annotations
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from dataclasses import dataclass, field
 from typing import Literal
 import logging
 
 from db.supabase_client import get_supabase
 from services.agent_state_store import get_agent_state
+from services.timezone import local_today, local_day_start_utc, safe_zoneinfo
 
 logger = logging.getLogger(__name__)
 
@@ -39,9 +40,14 @@ class PatternInsight:
     data: dict = field(default_factory=dict)
 
 
-def _get_recent_sessions(user_id: str, days: int) -> list[dict]:
+def _get_recent_sessions(
+    user_id: str,
+    days: int,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> list[dict]:
     sb = get_supabase()
-    cutoff = str(date.today() - timedelta(days=days))
+    cutoff = str((target_date or local_today(timezone_name)) - timedelta(days=days))
     res = (
         sb.table("workout_sessions")
         .select("session_date, completed, workout_type, day_label, total_volume_kg")
@@ -53,10 +59,17 @@ def _get_recent_sessions(user_id: str, days: int) -> list[dict]:
     return res.data or []
 
 
-def _get_exercise_bests(user_id: str, exercise: str, weeks: int) -> list[dict]:
+def _get_exercise_bests(
+    user_id: str,
+    exercise: str,
+    weeks: int,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> list[dict]:
     """Get the max weight logged per week for a given exercise."""
     sb = get_supabase()
-    cutoff = str(date.today() - timedelta(weeks=weeks))
+    cutoff_day = (target_date or local_today(timezone_name)) - timedelta(weeks=weeks)
+    cutoff = local_day_start_utc(timezone_name, cutoff_day).isoformat()
     res = (
         sb.table("exercise_logs")
         .select("weight_kg, reps, logged_at, is_warmup")
@@ -69,9 +82,14 @@ def _get_exercise_bests(user_id: str, exercise: str, weeks: int) -> list[dict]:
     return [row for row in (res.data or []) if not row.get("is_warmup")]
 
 
-def _get_nutrition_recent(user_id: str, days: int) -> list[dict]:
+def _get_nutrition_recent(
+    user_id: str,
+    days: int,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> list[dict]:
     sb = get_supabase()
-    cutoff = str(date.today() - timedelta(days=days))
+    cutoff = str((target_date or local_today(timezone_name)) - timedelta(days=days))
     res = (
         sb.table("nutrition_logs")
         .select("log_date, calories, protein_g")
@@ -111,8 +129,14 @@ def _get_prs(user_id: str) -> dict:
     return latest_by_exercise
 
 
-def detect_strength_plateaus(user_id: str, weeks: int = 4) -> list[PatternInsight]:
+def detect_strength_plateaus(
+    user_id: str,
+    weeks: int = 4,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> list[PatternInsight]:
     """Detect if a key lift hasn't improved in N weeks."""
+    today = target_date or local_today(timezone_name)
     insights = []
     prs = _get_prs(user_id)
 
@@ -125,9 +149,12 @@ def detect_strength_plateaus(user_id: str, weeks: int = 4) -> list[PatternInsigh
         except Exception:
             continue
 
-        days_since_pr = (date.today() - set_at).days
+        days_since_pr = (today - set_at).days
         if days_since_pr >= weeks * 7:
-            logs = _get_exercise_bests(user_id, exercise, weeks=weeks)
+            logs = _get_exercise_bests(
+                user_id, exercise, weeks=weeks,
+                target_date=today, timezone_name=timezone_name,
+            )
             if len(logs) >= 3:
                 recent_weights = [l.get("weight_kg", 0) for l in logs[-3:]]
                 variation = max(recent_weights) - min(recent_weights)
@@ -144,9 +171,15 @@ def detect_strength_plateaus(user_id: str, weeks: int = 4) -> list[PatternInsigh
     return insights
 
 
-def detect_missed_workout_patterns(user_id: str) -> list[PatternInsight]:
+def detect_missed_workout_patterns(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> list[PatternInsight]:
     """Detect if certain days are consistently skipped."""
-    sessions = _get_recent_sessions(user_id, days=28)
+    sessions = _get_recent_sessions(
+        user_id, days=28, target_date=target_date, timezone_name=timezone_name
+    )
     insights = []
 
     if len(sessions) < 4:
@@ -212,9 +245,16 @@ def detect_recovery_decline(user_id: str) -> list[PatternInsight]:
     return insights
 
 
-def detect_nutrition_patterns(user_id: str, protein_target_g: float) -> list[PatternInsight]:
+def detect_nutrition_patterns(
+    user_id: str,
+    protein_target_g: float,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> list[PatternInsight]:
     """Detect under-eating patterns over the last 7 days."""
-    logs = _get_nutrition_recent(user_id, days=7)
+    logs = _get_nutrition_recent(
+        user_id, days=7, target_date=target_date, timezone_name=timezone_name
+    )
     insights = []
 
     if len(logs) < 3:
@@ -252,14 +292,20 @@ def detect_nutrition_patterns(user_id: str, protein_target_g: float) -> list[Pat
     return insights
 
 
-def detect_weekend_nutrition_dip(user_id: str) -> list[PatternInsight]:
+def detect_weekend_nutrition_dip(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> list[PatternInsight]:
     """
     Habit detector: compares average weekday vs weekend protein/calorie
     intake over the last 4 weeks. Needs at least 2 weekend days and 4
     weekday days logged to say anything real — small samples on either
     side make the average meaningless.
     """
-    logs = _get_nutrition_recent(user_id, days=28)
+    logs = _get_nutrition_recent(
+        user_id, days=28, target_date=target_date, timezone_name=timezone_name
+    )
     insights = []
     if len(logs) < 6:
         return insights
@@ -302,7 +348,11 @@ def detect_weekend_nutrition_dip(user_id: str) -> list[PatternInsight]:
     return insights
 
 
-def detect_workout_time_drift(user_id: str) -> list[PatternInsight]:
+def detect_workout_time_drift(
+    user_id: str,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> list[PatternInsight]:
     """
     Habit detector: flags a day-of-week where logged workout times are
     consistently late (after 8 PM), based on completed session
@@ -313,7 +363,7 @@ def detect_workout_time_drift(user_id: str) -> list[PatternInsight]:
     before the usual time) lives in services/calendar_intelligence.py.
     """
     sb = get_supabase()
-    cutoff = str(date.today() - timedelta(days=28))
+    cutoff = str((target_date or local_today(timezone_name)) - timedelta(days=28))
     res = (
         sb.table("workout_sessions")
         .select("session_date, created_at, completed")
@@ -333,8 +383,11 @@ def detect_workout_time_drift(user_id: str) -> list[PatternInsight]:
         if not created:
             continue
         try:
-            hour = int(created[11:13])
-            day_name = date.fromisoformat(s["session_date"]).strftime("%A")
+            timestamp = datetime.fromisoformat(str(created).replace("Z", "+00:00"))
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=timezone.utc)
+            hour = timestamp.astimezone(safe_zoneinfo(timezone_name)).hour
+            day_name = date.fromisoformat(s["session_date"][:10]).strftime("%A")
         except Exception:
             continue
         by_day.setdefault(day_name, []).append(hour)
@@ -382,21 +435,27 @@ def detect_pr_opportunity(user_id: str) -> list[PatternInsight]:
     return insights
 
 
-def run_pattern_engine(user_id: str, protein_target_g: float = 160.0) -> list[PatternInsight]:
+def run_pattern_engine(
+    user_id: str,
+    protein_target_g: float = 160.0,
+    target_date: date | None = None,
+    timezone_name: str = "UTC",
+) -> list[PatternInsight]:
     """
-    Run all detectors and return a consolidated, de-duplicated list of insights.
-    Sorted by severity: critical first, then warning, then info.
+    Run all detectors against one athlete-local date and return consolidated,
+    de-duplicated insights ordered by severity.
     """
+    athlete_today = target_date or local_today(timezone_name)
     all_insights: list[PatternInsight] = []
 
     detectors = (
-        ("strength_plateaus", lambda: detect_strength_plateaus(user_id)),
-        ("missed_workouts", lambda: detect_missed_workout_patterns(user_id)),
+        ("strength_plateaus", lambda: detect_strength_plateaus(user_id, target_date=athlete_today, timezone_name=timezone_name)),
+        ("missed_workouts", lambda: detect_missed_workout_patterns(user_id, target_date=athlete_today, timezone_name=timezone_name)),
         ("recovery_decline", lambda: detect_recovery_decline(user_id)),
-        ("nutrition_patterns", lambda: detect_nutrition_patterns(user_id, protein_target_g)),
+        ("nutrition_patterns", lambda: detect_nutrition_patterns(user_id, protein_target_g, target_date=athlete_today, timezone_name=timezone_name)),
         ("pr_opportunity", lambda: detect_pr_opportunity(user_id)),
-        ("weekend_nutrition_dip", lambda: detect_weekend_nutrition_dip(user_id)),
-        ("workout_time_drift", lambda: detect_workout_time_drift(user_id)),
+        ("weekend_nutrition_dip", lambda: detect_weekend_nutrition_dip(user_id, target_date=athlete_today, timezone_name=timezone_name)),
+        ("workout_time_drift", lambda: detect_workout_time_drift(user_id, target_date=athlete_today, timezone_name=timezone_name)),
     )
     for detector_name, detector in detectors:
         try:

@@ -481,7 +481,9 @@ export const bodyWeightApi = {
 // Notifications — intelligent, data-grounded notification center.
 export const notificationsApi = {
   list: (limit = 20) => api.get('/notifications/', { params: { limit } }),
-  generate: () => api.post('/notifications/generate'),
+  generate: () => api.post('/notifications/generate', {}, {
+    params: { timezone_name: getLocalTimezoneName() },
+  }),
   markRead: (id: string) => api.patch(`/notifications/${id}/read`),
   markAllRead: () => api.post('/notifications/read-all'),
   // Device push delivery — registerPushToken is what turns a generated

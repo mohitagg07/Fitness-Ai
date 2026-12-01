@@ -59,8 +59,15 @@ export default function NotificationPreferencesCard() {
   }, [query.data?.quiet_hours_start, query.data?.quiet_hours_end]);
 
   const preferences = query.data;
+  const deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+  React.useEffect(() => {
+    if (!preferences || preferences.timezone_name === deviceTimezone || mutation.isPending) return;
+    mutation.mutate({ timezone_name: deviceTimezone });
+  }, [preferences?.timezone_name, deviceTimezone]);
+
   const updateToggle = (key: keyof NotificationPreferences, value: boolean) => {
-    mutation.mutate({ [key]: value });
+    mutation.mutate({ [key]: value, timezone_name: deviceTimezone });
   };
   const saveQuietHours = () => {
     const from = cleanClock(start);
@@ -69,11 +76,10 @@ export default function NotificationPreferencesCard() {
       Alert.alert('Check quiet-hour times', 'Use 24-hour HH:MM format, for example 22:30 and 07:00.');
       return;
     }
-    const timezoneName = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     mutation.mutate({
       quiet_hours_start: from,
       quiet_hours_end: to,
-      timezone_name: timezoneName,
+      timezone_name: deviceTimezone,
       quiet_hours_enabled: preferences?.quiet_hours_enabled ?? true,
     });
   };

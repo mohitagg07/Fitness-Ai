@@ -19,7 +19,7 @@ Notifications Route — VYRN
 """
 import asyncio
 import logging
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
 from core.security import get_current_user
@@ -118,6 +118,7 @@ async def list_notifications(
 @router.post("/generate")
 async def generate_notifications(
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=80),
 ):
     """
     Runs the intelligent notification generator now for the current user
@@ -126,8 +127,12 @@ async def generate_notifications(
     """
     user_id = current_user["user_id"]
     try:
-        generated = await asyncio.to_thread(generate_notifications_for_user, user_id)
-        saved = await asyncio.to_thread(save_notifications, user_id, generated)
+        generated = await asyncio.to_thread(
+            generate_notifications_for_user, user_id, timezone_name
+        )
+        saved = await asyncio.to_thread(
+            save_notifications, user_id, generated, timezone_name
+        )
         # Push only the newly-saved ones — save_notifications already
         # de-duplicates by type+day, so re-calling this endpoint (e.g. the
         # user pulls to refresh) never re-pushes something already sent.

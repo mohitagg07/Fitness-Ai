@@ -25,7 +25,22 @@ from __future__ import annotations
 import logging
 from datetime import date
 
+from services.timezone import local_today, resolve_timezone_name
+
 logger = logging.getLogger(__name__)
+
+
+def resolve_notification_timezone(user_id: str, timezone_name: str | None = None) -> str:
+    """Use request timezone when provided, otherwise the athlete's v20 preference."""
+    if timezone_name:
+        return resolve_timezone_name(timezone_name)
+    try:
+        from services.notification_preferences import get_notification_preferences
+        preferences = get_notification_preferences(user_id, create_defaults=False)
+    except Exception as exc:
+        logger.info("Notification timezone preference unavailable for %s: %s", user_id, exc)
+        return "UTC"
+    return resolve_timezone_name(preferences.get("timezone_name"))
 
 
 # ── Individual notification builders ─────────────────────────────────────────
@@ -201,7 +216,10 @@ def _motivation_notification(user_id: str, profile: dict) -> dict | None:
 
 # ── Main generator ────────────────────────────────────────────────────────────
 
-def generate_notifications_for_user(user_id: str) -> list[dict]:
+def generate_notifications_for_user(
+    user_id: str,
+    timezone_name: str | None = None,
+) -> list[dict]:
     """
     Builds today's set of intelligent notifications from real agent output.
     Returns a list (usually 0-3 items) ready to insert into `notifications`.
@@ -210,9 +228,11 @@ def generate_notifications_for_user(user_id: str) -> list[dict]:
     from agents.recovery_agent import run_recovery_agent
     from agents.workout_agent import run_workout_agent
     from agents.pattern_engine import run_pattern_engine
-    from services.nutrition import calculate_macros
+    from services.nutrition import calculate_macros, is_training_day_for_user
     from schemas.models import Goal
 
+    resolved_timezone = resolve_notification_timezone(user_id, timezone_name)
+    target_day = local_today(resolved_timezone)
     profile, agent_state = get_full_user_context(user_id)
     goal_str = profile.get("goal") or "maintain"
     goal     = Goal(goal_str) if goal_str in Goal._value2member_map_ else Goal.maintain
@@ -227,10 +247,14 @@ def generate_notifications_for_user(user_id: str) -> list[dict]:
             age=profile["age"],
             gender=profile["gender"],
             goal=goal,
-            is_training_day=True,
+            is_training_day=is_training_day_for_user(user_id, target_date=target_day),
         )
 
-    workout_decision = run_workout_agent(user_id, preferred_time=profile.get("workout_time_preference"))
+    workout_decision = run_workout_agent(
+        user_id,
+        preferred_time=profile.get("workout_time_preference"),
+        target_date=target_day,
+    )
     recovery_kwargs = {}
     if targets is not None:
         recovery_kwargs = {
@@ -241,16 +265,19 @@ def generate_notifications_for_user(user_id: str) -> list[dict]:
         user_id,
         sleep_hours=profile.get("sleep_hours"),
         planned_workout_type=workout_decision.recommended_type,
+        target_date=target_day,
         **recovery_kwargs,
     )
     # Zero disables protein-gap comparisons until measurements are complete.
     insights = run_pattern_engine(
         user_id,
         protein_target_g=targets["protein_g"] if targets is not None else 0,
+        target_date=target_day,
+        timezone_name=resolved_timezone,
     )
 
     sb    = get_supabase()
-    today = str(date.today())
+    today = str(target_day)
     nutrition_res = (
         sb.table("nutrition_logs")
         .select("calories, protein_g")
@@ -285,11 +312,16 @@ def generate_notifications_for_user(user_id: str) -> list[dict]:
     return notifications[:3]
 
 
-def save_notifications(user_id: str, notifications: list[dict]) -> list[dict]:
-    """Persists generated notifications to the notifications table, skipping duplicates for today+type."""
+def save_notifications(
+    user_id: str,
+    notifications: list[dict],
+    timezone_name: str | None = None,
+) -> list[dict]:
+    """Persist notifications once per athlete-local day and type."""
     from db.supabase_client import get_supabase
-    sb    = get_supabase()
-    today = str(date.today())
+    sb = get_supabase()
+    resolved_timezone = resolve_notification_timezone(user_id, timezone_name)
+    today = str(local_today(resolved_timezone))
     saved = []
     for n in notifications:
         existing = (
