@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
 
 from db.supabase_client import get_full_user_context
 from services.athlete_data_quality import nutrition_measurement_confidence
+from services.evidence import EvidenceRecord, profile_evidence_records
 from services.timezone import local_now, resolve_timezone_name
 
 
@@ -29,6 +30,7 @@ class AthleteContextSnapshot(BaseModel):
     profile: dict[str, Any]
     agent_state: dict[str, Any]
     profile_measurement_quality: dict[str, Any]
+    profile_evidence: list[EvidenceRecord]
     source_status: dict[str, str]
 
 
@@ -64,6 +66,7 @@ def build_athlete_context(
         profile=profile,
         agent_state=agent_state,
         profile_measurement_quality=nutrition_measurement_confidence(profile),
+        profile_evidence=profile_evidence_records(profile),
         source_status={
             "profile": "available" if profile else "missing",
             "agent_state": "available" if agent_state else "missing",

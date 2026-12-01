@@ -50,3 +50,29 @@ def test_context_snapshot_marks_missing_measurements_and_invalid_timezone(monkey
     ]
     assert context.source_status["agent_state"] == "missing"
     assert context.source_status["timezone"] == "invalid_fallback"
+
+
+def test_profile_evidence_keeps_user_input_and_missing_measurements_distinct(monkeypatch):
+    monkeypatch.setattr(
+        athlete_context,
+        "get_full_user_context",
+        lambda _user_id: (
+            {"id": "profile-1", "weight_kg": 72, "height_cm": None, "age": 24, "gender": "male"},
+            {},
+        ),
+    )
+
+    snapshot = athlete_context.build_athlete_context("athlete-3", "Asia/Kolkata")
+    evidence = {item.key: item for item in snapshot.profile_evidence}
+
+    assert evidence["weight_kg"].source_type == "profiles"
+    assert evidence["weight_kg"].source_record_id == "profile-1"
+    assert evidence["weight_kg"].value == 72
+    assert evidence["weight_kg"].unit == "kg"
+    assert evidence["weight_kg"].origin == "athlete_reported"
+    assert evidence["weight_kg"].availability == "available"
+    assert evidence["weight_kg"].observed_at_utc is None
+    assert evidence["weight_kg"].quality["measurement_date_recorded"] is False
+    assert evidence["height_cm"].origin == "unavailable"
+    assert evidence["height_cm"].availability == "missing"
+    assert evidence["height_cm"].value is None
