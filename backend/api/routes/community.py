@@ -430,41 +430,32 @@ async def leave_community_group(
     group_id: str,
     current_user: dict = Depends(get_current_user),
 ):
-    sb = get_supabase()
+    """Leave a group and transfer/close ownership in one database transaction."""
     user_id = current_user["user_id"]
     try:
-        loaded = _load_group_for_member(sb, group_id, user_id)
-        members = (
-            sb.table("community_group_members")
-            .select("user_id, role, joined_at")
-            .eq("group_id", group_id)
-            .execute()
-        ).data or []
-        if loaded["group"].get("owner_user_id") == user_id:
-            others = sorted(
-                [row for row in members if row.get("user_id") != user_id],
-                key=lambda row: str(row.get("joined_at") or ""),
-            )
-            if others:
-                successor = others[0]["user_id"]
-                sb.table("community_groups").update({
-                    "owner_user_id": successor,
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                }).eq("id", group_id).eq("owner_user_id", user_id).execute()
-                sb.table("community_group_members").update({"role": "owner"}).eq(
-                    "group_id", group_id
-                ).eq("user_id", successor).execute()
-            else:
-                sb.table("community_groups").delete().eq("id", group_id).eq("owner_user_id", user_id).execute()
-                return {"left": True, "group_closed": True}
-        removed = (
-            sb.table("community_group_members")
-            .delete()
-            .eq("group_id", group_id)
-            .eq("user_id", user_id)
-            .execute()
-        )
-        return {"left": bool(removed.data), "group_closed": False}
+        result = get_supabase().rpc(
+            "leave_community_group_atomic",
+            {"p_group_id": group_id, "p_user_id": user_id},
+        ).execute().data
+        if isinstance(result, list):
+            result = result[0] if result else None
+        if not isinstance(result, dict):
+            raise RuntimeError("Atomic group-leave RPC returned an invalid result.")
+
+        reason = result.get("reason")
+        if reason == "group_not_found":
+            raise HTTPException(404, "Community group not found.")
+        if reason == "not_member":
+            raise HTTPException(403, "You are not a member of this community group.")
+
+        return {
+            "left": bool(result.get("left")),
+            "group_closed": bool(result.get("group_closed")),
+            **(
+                {"new_owner_user_id": result["new_owner_user_id"]}
+                if result.get("new_owner_user_id") else {}
+            ),
+        }
     except HTTPException:
         raise
     except Exception as exc:

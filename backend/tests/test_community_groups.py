@@ -58,3 +58,70 @@ def test_group_names_and_display_names_are_normalized():
     assert normalize_group_name("  Early   Birds  ") == "Early Birds"
     assert normalize_display_name("  Lift   Buddy  ") == "Lift Buddy"
     assert normalize_display_name("", "Athlete") == "Athlete"
+
+
+@pytest.mark.asyncio
+async def test_group_owner_leave_uses_one_atomic_database_transition(monkeypatch):
+    from api.routes import community
+
+    class RpcResponse:
+        data = {
+            "left": True,
+            "group_closed": False,
+            "new_owner_user_id": "next-owner",
+        }
+
+    class RpcCall:
+        def execute(self):
+            return RpcResponse()
+
+    class FakeSupabase:
+        calls = []
+
+        def rpc(self, function_name, params):
+            self.calls.append((function_name, params))
+            return RpcCall()
+
+    fake = FakeSupabase()
+    monkeypatch.setattr(community, "get_supabase", lambda: fake)
+
+    result = await community.leave_community_group(
+        "group-123", {"user_id": "current-owner"}
+    )
+
+    assert result == {
+        "left": True,
+        "group_closed": False,
+        "new_owner_user_id": "next-owner",
+    }
+    assert fake.calls == [(
+        "leave_community_group_atomic",
+        {"p_group_id": "group-123", "p_user_id": "current-owner"},
+    )]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reason", "status_code"),
+    [("group_not_found", 404), ("not_member", 403)],
+)
+async def test_group_leave_maps_membership_errors(monkeypatch, reason, status_code):
+    from api.routes import community
+    from fastapi import HTTPException
+
+    class RpcResponse:
+        data = {"left": False, "group_closed": False, "reason": reason}
+
+    class RpcCall:
+        def execute(self):
+            return RpcResponse()
+
+    class FakeSupabase:
+        def rpc(self, *_args, **_kwargs):
+            return RpcCall()
+
+    monkeypatch.setattr(community, "get_supabase", lambda: FakeSupabase())
+
+    with pytest.raises(HTTPException) as error:
+        await community.leave_community_group("group-123", {"user_id": "user-1"})
+    assert error.value.status_code == status_code
