@@ -31,11 +31,12 @@ const TABS: TabDef[] = [
   { name: 'workout', title: 'Train', icon: 'barbell-outline', activeIcon: 'barbell' },
   { name: 'coach', title: 'VYRN Coach', icon: 'sparkles', activeIcon: 'sparkles', emphasis: true },
   { name: 'nutrition', title: 'Nutrition', compactTitle: 'Food', icon: 'nutrition-outline', activeIcon: 'nutrition' },
-  { name: 'challenges', title: 'Events', compactTitle: 'Events', icon: 'calendar-outline', activeIcon: 'calendar' },
+  { name: 'progress', title: 'Progress', compactTitle: 'Stats', icon: 'analytics-outline', activeIcon: 'analytics' },
 ];
 
-// Profile remains accessible from the Home avatar rather than using one of the five primary tab slots.
-const HIDDEN_TABS = ['profile', 'decisions', 'simulate', 'formanalysis', 'prs', 'progress', 'rewards', 'settings'];
+// Profile remains accessible from the Home avatar. Events, Vision, Decisions and Rewards
+// stay fully available as focused secondary destinations rather than crowding the primary tab bar.
+const HIDDEN_TABS = ['profile', 'decisions', 'simulate', 'formanalysis', 'prs', 'challenges', 'rewards', 'settings'];
 
 function TabBarIcon({
   tab,
