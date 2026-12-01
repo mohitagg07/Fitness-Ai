@@ -36,6 +36,7 @@ def test_readiness_does_not_claim_recovery_when_all_sources_are_missing(monkeypa
         def select(self, *_args, **_kwargs): return self
         def eq(self, *_args): return self
         def gte(self, *_args): return self
+        def lt(self, *_args): return self
         def order(self, *_args, **_kwargs): return self
         def limit(self, *_args): return self
         def execute(self): return SimpleNamespace(data=[], count=0)

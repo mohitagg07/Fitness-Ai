@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
+from db import supabase_client
 from services import calendar_intelligence
 
 
@@ -27,7 +28,7 @@ def test_typical_schedule_uses_athlete_local_hour_and_weekday(monkeypatch):
         {"session_date": "2026-11-30", "created_at": "2026-11-30T19:15:00+00:00"},
     ]
     monkeypatch.setattr(
-        calendar_intelligence,
+        supabase_client,
         "get_supabase",
         lambda: SimpleNamespace(table=lambda _name: CalendarQuery(captured, rows)),
     )
@@ -46,7 +47,7 @@ def test_already_trained_checks_athlete_local_today_and_yesterday(monkeypatch):
     captured = {}
     rows = [{"status": "completed", "completed": True, "session_date": "2026-12-01"}]
     monkeypatch.setattr(
-        calendar_intelligence,
+        supabase_client,
         "get_supabase",
         lambda: SimpleNamespace(table=lambda _name: CalendarQuery(captured, rows)),
     )
