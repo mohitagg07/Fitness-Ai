@@ -25,7 +25,7 @@ to phrase the narrative, never to invent which lifts went up or down.
 from __future__ import annotations
 import json
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from dataclasses import dataclass
 
 from langchain_groq import ChatGroq
@@ -37,6 +37,7 @@ from services.nutrition import calculate_average_macro_targets_for_range
 from schemas.models import Goal
 from core.config import get_settings
 from services.recovery_metrics import get_average_recovery_score_pct
+from services.timezone import local_today, local_day_start_utc
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -59,8 +60,12 @@ class MonthlyReview:
     generated_at: str
 
 
-def _month_range(months_ago: int = 0) -> tuple[date, date]:
-    today = date.today()
+def _month_range(
+    months_ago: int = 0,
+    today: date | None = None,
+    timezone_name: str = "UTC",
+) -> tuple[date, date]:
+    today = today or local_today(timezone_name)
     first_of_this_month = today.replace(day=1)
     target_month = first_of_this_month
     for _ in range(months_ago):
@@ -99,14 +104,20 @@ def _get_month_nutrition(user_id: str, start: date, end: date) -> list[dict]:
     return res.data or []
 
 
-def _get_month_exercise_logs(user_id: str, start: date, end: date) -> list[dict]:
+def _get_month_exercise_logs(
+    user_id: str, start: date, end: date, timezone_name: str = "UTC"
+) -> list[dict]:
     sb = get_supabase()
+    start_utc = local_day_start_utc(timezone_name, start).isoformat()
+    end_utc = local_day_start_utc(
+        timezone_name, end + timedelta(days=1)
+    ).isoformat()
     res = (
         sb.table("exercise_logs")
         .select("exercise_name, weight_kg, reps, logged_at, is_warmup")
         .eq("user_id", user_id)
-        .gte("logged_at", str(start))
-        .lte("logged_at", str(end) + "T23:59:59")
+        .gte("logged_at", start_utc)
+        .lt("logged_at", end_utc)
         .execute()
     )
     return [row for row in (res.data or []) if not row.get("is_warmup")]
@@ -201,7 +212,13 @@ Maximum 110 words."""
         )
 
 
-def generate_monthly_review(user_id: str, months_ago: int = 0, trigger_rewrite: bool = True) -> MonthlyReview:
+def generate_monthly_review(
+    user_id: str,
+    months_ago: int = 0,
+    trigger_rewrite: bool = True,
+    today: date | None = None,
+    timezone_name: str = "UTC",
+) -> MonthlyReview:
     """
     Generate a full monthly review: progress, strengths, weaknesses, and an
     actual rewritten program (via run_program_rewriter) if trigger_rewrite
@@ -210,7 +227,8 @@ def generate_monthly_review(user_id: str, months_ago: int = 0, trigger_rewrite: 
     months_ago=0 → current month so far
     months_ago=1 → last full month
     """
-    this_start, this_end = _month_range(months_ago)
+    athlete_today = today or local_today(timezone_name)
+    this_start, this_end = _month_range(months_ago, athlete_today, timezone_name)
 
     profile, agent_state = get_full_user_context(user_id)
     goal_str = profile.get("goal") or "maintain"
@@ -238,7 +256,9 @@ def generate_monthly_review(user_id: str, months_ago: int = 0, trigger_rewrite: 
     protein_adherence = round(avg_protein / max(1, targets["protein_g"]) * 100)
 
     # ── Strength ───────────────────────────────────────────────────────────
-    exercise_logs = _get_month_exercise_logs(user_id, this_start, this_end)
+    exercise_logs = _get_month_exercise_logs(
+        user_id, this_start, this_end, timezone_name
+    )
     first_best = _exercise_first_last_best(exercise_logs)
     strength_gains = []
     for ex, (first_w, best_w) in first_best.items():
@@ -370,5 +390,5 @@ def generate_monthly_review(user_id: str, months_ago: int = 0, trigger_rewrite: 
         progress_summary=narrative,
         program_rewrite=program_rewrite,
         confidence=confidence,
-        generated_at=date.today().isoformat(),
+        generated_at=datetime.now(timezone.utc).isoformat(),
     )

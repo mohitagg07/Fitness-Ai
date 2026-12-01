@@ -28,11 +28,12 @@ week is instant too, without waiting for Sunday's scheduled job.
 """
 import asyncio
 from datetime import date, datetime, timedelta, timezone
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from core.security import get_current_user
 from agents.weekly_review_agent import generate_weekly_review, _week_range
 from agents.monthly_review_agent import generate_monthly_review
 from db.supabase_client import get_supabase
+from services.timezone import local_today
 import logging
 
 logger = logging.getLogger(__name__)
@@ -123,6 +124,7 @@ def _write_weekly_cache(user_id: str, week_label: str, review) -> None:
 async def get_weekly_review(
     weeks_ago: int = 0,
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=80),
 ):
     """
     Returns the full weekly AI coach review.
@@ -130,7 +132,8 @@ async def get_weekly_review(
     or any time to see the current week so far (weeks_ago=0).
     """
     user_id = current_user["user_id"]
-    start, end = _week_range(weeks_ago)
+    athlete_today = local_today(timezone_name)
+    start, end = _week_range(weeks_ago, athlete_today, timezone_name)
     week_label = f"{start.strftime('%b %d')} – {end.strftime('%b %d, %Y')}"
 
     # The current week is still changing as the user trains and logs meals,
@@ -146,7 +149,9 @@ async def get_weekly_review(
         return cached
 
     try:
-        review = await asyncio.to_thread(generate_weekly_review, user_id, weeks_ago)
+        review = await asyncio.to_thread(
+            generate_weekly_review, user_id, weeks_ago, athlete_today, timezone_name
+        )
     except Exception as e:
         logger.error(f"Weekly review failed for {user_id}: {e}")
         return {
@@ -183,6 +188,7 @@ async def get_monthly_review(
     months_ago: int = 0,
     trigger_rewrite: bool = True,
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=80),
 ):
     """
     Returns the full monthly AI coach review: progress, strengths,
@@ -197,10 +203,16 @@ async def get_monthly_review(
     confirms they want their program rewritten.
     """
     user_id = current_user["user_id"]
+    athlete_today = local_today(timezone_name)
 
     try:
         review = await asyncio.to_thread(
-            generate_monthly_review, user_id, months_ago, trigger_rewrite
+            generate_monthly_review,
+            user_id,
+            months_ago,
+            trigger_rewrite,
+            athlete_today,
+            timezone_name,
         )
     except Exception as e:
         logger.error(f"Monthly review failed for {user_id}: {e}")

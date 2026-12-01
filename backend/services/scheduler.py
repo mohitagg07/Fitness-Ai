@@ -164,8 +164,10 @@ def job_weekly_review() -> None:
         logger.info("[scheduler] weekly_review: skipped, not Sunday")
         return
 
-    from agents.weekly_review_agent import generate_weekly_review
+    from agents.weekly_review_agent import generate_weekly_review, _week_range
     from db.supabase_client import get_supabase
+    from services.notification_preferences import get_notification_preferences
+    from services.timezone import local_today, resolve_timezone_name
 
     user_ids = _get_active_user_ids()
     logger.info(f"[scheduler] weekly_review: {len(user_ids)} active users")
@@ -173,7 +175,29 @@ def job_weekly_review() -> None:
     processed = 0
     for user_id in user_ids:
         try:
-            review = generate_weekly_review(user_id, weeks_ago=0)
+            try:
+                preferences = get_notification_preferences(user_id, create_defaults=False)
+                timezone_name = resolve_timezone_name(preferences.get("timezone_name"))
+            except Exception:
+                timezone_name = "UTC"
+            target_day = local_today(timezone_name)
+            if target_day.weekday() != 6:
+                continue
+            start, end = _week_range(today=target_day, timezone_name=timezone_name)
+            week_label = f"{start.strftime('%b %d')} – {end.strftime('%b %d, %Y')}"
+            cached = (
+                sb.table("weekly_reviews_cache")
+                .select("week_label")
+                .eq("user_id", user_id)
+                .eq("week_label", week_label)
+                .limit(1)
+                .execute()
+            )
+            if cached.data:
+                continue
+            review = generate_weekly_review(
+                user_id, weeks_ago=0, today=target_day, timezone_name=timezone_name
+            )
             sb.table("weekly_reviews_cache").upsert({
                 "user_id": user_id,
                 "week_label": review.week_label,
@@ -406,11 +430,9 @@ def start_scheduler():
         replace_existing=True,
         misfire_grace_time=3600,
     )
-    # 03:00 UTC nightly — weekly review (expensive LLM calls; the job
-    # itself checks for Sunday and no-ops other days, but the timer is
-    # exercised nightly to keep the schedule simple — if a server restart
-    # causes a missed Sunday run, misfire_grace_time still catches it for
-    # the rest of the day)
+    # 03:00 UTC nightly — each user's saved IANA timezone determines
+    # whether it is Sunday locally. This covers users on both sides of UTC
+    # without treating the worker's calendar date as the athlete's date.
     scheduler.add_job(
         job_weekly_review,
         CronTrigger(hour=3, minute=0),

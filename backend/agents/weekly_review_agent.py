@@ -29,6 +29,7 @@ from services.nutrition import calculate_average_macro_targets_for_range
 from schemas.models import Goal
 from core.config import get_settings
 from services.recovery_metrics import get_average_recovery_score_pct
+from services.timezone import local_today, local_day_start_utc
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -56,8 +57,12 @@ class WeeklyReview:
     generated_at: str
 
 
-def _week_range(weeks_ago: int = 0) -> tuple[date, date]:
-    today = date.today()
+def _week_range(
+    weeks_ago: int = 0,
+    today: date | None = None,
+    timezone_name: str = "UTC",
+) -> tuple[date, date]:
+    today = today or local_today(timezone_name)
     start = today - timedelta(days=today.weekday() + 7 * weeks_ago)  # Monday
     end = start + timedelta(days=6)  # Sunday
     return start, end
@@ -89,29 +94,44 @@ def _get_week_nutrition(user_id: str, start: date, end: date) -> list[dict]:
     return res.data or []
 
 
-def _get_week_exercise_logs(user_id: str, start: date, end: date) -> list[dict]:
+def _get_week_exercise_logs(
+    user_id: str, start: date, end: date, timezone_name: str = "UTC"
+) -> list[dict]:
     sb = get_supabase()
+    start_utc = local_day_start_utc(timezone_name, start).isoformat()
+    end_utc = local_day_start_utc(
+        timezone_name, end + timedelta(days=1)
+    ).isoformat()
     res = (
         sb.table("exercise_logs")
         .select("exercise_name, weight_kg, reps, logged_at, is_warmup")
         .eq("user_id", user_id)
-        .gte("logged_at", str(start))
-        .lte("logged_at", str(end) + "T23:59:59")
+        .gte("logged_at", start_utc)
+        .lt("logged_at", end_utc)
         .order("weight_kg", desc=True)
         .execute()
     )
     return [row for row in (res.data or []) if not row.get("is_warmup")]
 
 
-def _get_prev_week_bests(user_id: str, prev_start: date, prev_end: date) -> dict[str, float]:
+def _get_prev_week_bests(
+    user_id: str,
+    prev_start: date,
+    prev_end: date,
+    timezone_name: str = "UTC",
+) -> dict[str, float]:
     """Returns {exercise_name: max_weight_kg} for the previous week."""
     sb = get_supabase()
+    start_utc = local_day_start_utc(timezone_name, prev_start).isoformat()
+    end_utc = local_day_start_utc(
+        timezone_name, prev_end + timedelta(days=1)
+    ).isoformat()
     res = (
         sb.table("exercise_logs")
         .select("exercise_name, weight_kg, is_warmup")
         .eq("user_id", user_id)
-        .gte("logged_at", str(prev_start))
-        .lte("logged_at", str(prev_end) + "T23:59:59")
+        .gte("logged_at", start_utc)
+        .lt("logged_at", end_utc)
         .execute()
     )
     bests: dict[str, float] = {}
@@ -185,14 +205,20 @@ Maximum 80 words."""
         return "Keep the momentum going next week. Focus on progressive overload and hitting your protein target daily."
 
 
-def generate_weekly_review(user_id: str, weeks_ago: int = 0) -> WeeklyReview:
+def generate_weekly_review(
+    user_id: str,
+    weeks_ago: int = 0,
+    today: date | None = None,
+    timezone_name: str = "UTC",
+) -> WeeklyReview:
     """
     Generate a full weekly review.
     weeks_ago=0 → current/most recent week
     weeks_ago=1 → last week
     """
-    this_start, this_end = _week_range(weeks_ago)
-    prev_start, prev_end = _week_range(weeks_ago + 1)
+    athlete_today = today or local_today(timezone_name)
+    this_start, this_end = _week_range(weeks_ago, athlete_today, timezone_name)
+    prev_start, prev_end = _week_range(weeks_ago + 1, athlete_today, timezone_name)
 
     profile, agent_state = get_full_user_context(user_id)
 
@@ -230,8 +256,12 @@ def generate_weekly_review(user_id: str, weeks_ago: int = 0) -> WeeklyReview:
     calorie_adherence = round(avg_calories / max(1, targets["calories"]) * 100)
 
     # ── Exercise logs + strength gains ────────────────────────────────────
-    exercise_logs = _get_week_exercise_logs(user_id, this_start, this_end)
-    prev_bests = _get_prev_week_bests(user_id, prev_start, prev_end)
+    exercise_logs = _get_week_exercise_logs(
+        user_id, this_start, this_end, timezone_name
+    )
+    prev_bests = _get_prev_week_bests(
+        user_id, prev_start, prev_end, timezone_name
+    )
 
     # Best lift this week
     best_lift: dict = {}

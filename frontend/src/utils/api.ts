@@ -431,9 +431,9 @@ export const memoryApi = {
 // weaknesses + an actual rewritten program, per the roadmap)
 export const reviewApi = {
   getWeekly: (weeksAgo = 0) =>
-    api.get('/review/weekly', { params: { weeks_ago: weeksAgo } }),
+    api.get('/review/weekly', { params: { weeks_ago: weeksAgo, timezone_name: getLocalTimezoneName() } }),
   getMonthly: (monthsAgo = 0, triggerRewrite = true) =>
-    api.get('/review/monthly', { params: { months_ago: monthsAgo, trigger_rewrite: triggerRewrite } }),
+    api.get('/review/monthly', { params: { months_ago: monthsAgo, trigger_rewrite: triggerRewrite, timezone_name: getLocalTimezoneName() } }),
 };
 
 // Pattern insights — already embedded in /api/mission/today as pattern_insights[]
