@@ -102,3 +102,22 @@ async def test_strength_progression_uses_local_lookback_start(monkeypatch):
 
     assert fake.captures["exercise_logs"]["logged_at"] == "2026-11-23T18:30:00+00:00"
     assert result == {"exercise": "Bench Press", "data": []}
+
+
+
+def test_heatmap_buckets_timestamped_sets_by_athlete_local_day():
+    from api.routes.progress import _build_volume_heatmap
+
+    result = _build_volume_heatmap(
+        weeks=1,
+        today=date(2026, 12, 1),
+        sessions=[],
+        logs=[
+            {"logged_at": "2026-11-30T19:00:00+00:00", "is_warmup": False},
+        ],
+        timezone_name="Asia/Kolkata",
+    )
+
+    tuesday = result["weeks"][0][1]
+    assert tuesday["date"] == "2026-12-01"
+    assert tuesday["sets"] == 1

@@ -9,12 +9,12 @@ from schemas.models import MetricsCreate
 from core.security import get_current_user
 from db.supabase_client import get_supabase
 from agents.consistency_agent import run_consistency_agent
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from collections import defaultdict
 
 from services.exercise_catalog import list_exercises
 from services.exercise_library import classify_muscle_group
-from services.timezone import local_today, local_day_start_utc
+from services.timezone import local_today, local_day_start_utc, safe_zoneinfo
 
 # ✅ NO prefix here — main.py sets prefix="/api/progress"
 router = APIRouter(tags=["Progress"])
@@ -25,8 +25,9 @@ def _build_volume_heatmap(
     today: date,
     sessions: list[dict],
     logs: list[dict],
+    timezone_name: str = "UTC",
 ) -> dict:
-    """Build a Mon-Sun grid without double-counting days or overwriting sessions.
+    """Build a Mon-Sun grid using athlete-local dates for timestamped sets.
 
     Working-set logs remain visible while a session is still in progress.
     """
@@ -38,7 +39,14 @@ def _build_volume_heatmap(
         logged_at = log.get("logged_at")
         if not logged_at:
             continue
-        set_counts[str(logged_at)[:10]] += 1
+        try:
+            timestamp = datetime.fromisoformat(str(logged_at).replace("Z", "+00:00"))
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=timezone.utc)
+            local_day = timestamp.astimezone(safe_zoneinfo(timezone_name)).date()
+        except (TypeError, ValueError):
+            continue
+        set_counts[str(local_day)] += 1
 
     session_counts: dict[str, int] = defaultdict(int)
     volume_by_day: dict[str, float] = defaultdict(float)
@@ -147,6 +155,7 @@ async def get_volume_heatmap(
         today=today,
         sessions=sessions_response.data or [],
         logs=logs_response.data or [],
+        timezone_name=timezone_name,
     )
 
 
