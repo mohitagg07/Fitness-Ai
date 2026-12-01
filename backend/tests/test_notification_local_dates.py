@@ -25,15 +25,21 @@ def test_save_notifications_deduplicates_by_athlete_local_date(monkeypatch):
     captured = {"filters": {}, "insert": None}
 
     class Query:
+        def __init__(self):
+            self.inserted = None
         def select(self, *_args, **_kwargs): return self
         def eq(self, key, value):
             captured["filters"][key] = value
             return self
         def limit(self, _value): return self
-        def execute(self): return SimpleNamespace(data=[])
+        def execute(self):
+            if self.inserted is not None:
+                return SimpleNamespace(data=[{"id": "notif-1", **self.inserted}])
+            return SimpleNamespace(data=[])
         def insert(self, row):
             captured["insert"] = row
-            return SimpleNamespace(data=[{"id": "notif-1", **row}])
+            self.inserted = row
+            return self
 
     class Supabase:
         def table(self, _name): return Query()
