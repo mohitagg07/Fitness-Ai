@@ -291,7 +291,7 @@ export default function SettingsScreen() {
           </Text>
           {Platform.OS !== 'web' ? (
             <PressableScale style={styles.systemSettingsLink} onPress={() => void Linking.openSettings()}>
-              <Text style={styles.systemSettingsText}>Open device notification settings</Text>
+              <Text style={styles.systemSettingsText}>Open phone notification settings</Text>
               <Ionicons name="open-outline" size={13} color={COLORS.primaryGreen} />
             </PressableScale>
           ) : null}
