@@ -17,7 +17,6 @@ MAJOR CHANGES vs v1:
 from __future__ import annotations
 import asyncio
 import json
-import json
 import logging
 import re
 from typing import TypedDict, List, Optional

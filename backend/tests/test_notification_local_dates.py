@@ -48,6 +48,11 @@ def test_save_notifications_deduplicates_by_athlete_local_date(monkeypatch):
     monkeypatch.setattr(supabase_client, "get_supabase", lambda: Supabase())
     monkeypatch.setattr(notifications, "resolve_notification_timezone", lambda *_args: "Asia/Kolkata")
     monkeypatch.setattr(notifications, "local_today", lambda _zone: date(2026, 12, 1))
+    monkeypatch.setattr(
+        notifications,
+        "get_latest_decision_run",
+        lambda _user_id, _local_day: {"id": "run-123"},
+    )
 
     saved = notifications.save_notifications(
         "athlete-1",
