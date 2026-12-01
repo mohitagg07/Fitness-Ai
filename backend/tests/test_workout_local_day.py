@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from api.routes import workouts
-from schemas.models import SessionCreate
+from api.routes.workouts import SessionCreate
 
 
 class InsertQuery:
