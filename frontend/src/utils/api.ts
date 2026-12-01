@@ -383,7 +383,7 @@ export const dashboardApi = {
 // Mission API — richer endpoint with proactive AI brief + pattern insights
 // Use this instead of dashboardApi.getSummary when you need the full
 // Coach Brain output (pattern_insights, proactive_brief, reasoning_steps).
-function getLocalTimezoneName(): string {
+export function getLocalTimezoneName(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   } catch {

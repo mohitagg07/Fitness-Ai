@@ -160,7 +160,10 @@ async def get_volume_heatmap(
 
 
 @router.get("/predictions/trajectory")
-async def get_trajectory_predictions(current_user: dict = Depends(get_current_user)):
+async def get_trajectory_predictions(
+    current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
+):
     """
     Real trend-regression projections — bodyweight and the user's most-
     logged lift — computed by services/prediction_engine.py from actual
@@ -171,7 +174,13 @@ async def get_trajectory_predictions(current_user: dict = Depends(get_current_us
     card, which deliberately avoids ETA-style projections.
     """
     from services.prediction_engine import run_prediction_engine
-    return run_prediction_engine(current_user["user_id"])
+    target_day = local_today(timezone_name)
+    return await asyncio.to_thread(
+        run_prediction_engine,
+        current_user["user_id"],
+        target_day,
+        timezone_name,
+    )
 
 
 @router.get("/muscle-recovery")

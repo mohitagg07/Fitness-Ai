@@ -9,7 +9,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import api from '../../utils/api';
+import api, { getLocalTimezoneName } from '../../utils/api';
 import { COLORS, alpha } from '../../theme/colors';
 import { SPACING, RADIUS } from '../../theme/spacing';
 import Text from '../ui/Text';
@@ -24,6 +24,7 @@ interface TrendBlock {
   r_squared?: number;
   confidence?: 'Low' | 'Medium' | 'High';
   last_actual?: number;
+  last_actual_date?: string;
   projections?: { weeks: number; value: number; unit: string }[];
 }
 
@@ -32,6 +33,13 @@ const CONFIDENCE_COLOR: Record<string, string> = {
   Medium: COLORS.recoveryMed,
   Low: COLORS.recoveryLow,
 };
+
+function formatLocalDate(value?: string): string | null {
+  if (!value) return null;
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  if (!year || !month || !day) return null;
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 function TrendRow({ title, trend, valueLabel }: { title: string; trend: TrendBlock; valueLabel: string }) {
   if (!trend.has_data) {
@@ -57,7 +65,7 @@ function TrendRow({ title, trend, valueLabel }: { title: string; trend: TrendBlo
         </View>
       </View>
       <Text variant="body" color={COLORS.textSecondary} style={{ marginTop: 4 }}>
-        {valueLabel}: {trend.last_actual}{trend.unit} — trending {direction} {Math.abs(trend.weekly_rate || 0)}{trend.unit}/week
+        Latest logged{formatLocalDate(trend.last_actual_date) ? ` · ${formatLocalDate(trend.last_actual_date)}` : ''}: {trend.last_actual}{trend.unit} — trending {direction} {Math.abs(trend.weekly_rate || 0)}{trend.unit}/week
       </Text>
       {trend.projections && trend.projections.length > 0 && (
         <View style={styles.projRow}>
@@ -86,7 +94,9 @@ export default function TrendProjectionCard() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await api.get('/progress/predictions/trajectory');
+        const res = await api.get('/progress/predictions/trajectory', {
+          params: { timezone_name: getLocalTimezoneName() },
+        });
         if (!cancelled) {
           setBodyweight(res.data.bodyweight);
           setLift(res.data.lift);
@@ -110,11 +120,11 @@ export default function TrendProjectionCard() {
         <TrendRow
           title={lift.exercise_name || 'Top lift'}
           trend={lift}
-          valueLabel="Current best"
+          valueLabel="Latest logged"
         />
       )}
       {bodyweight && (
-        <TrendRow title="Bodyweight" trend={bodyweight} valueLabel="Current" />
+        <TrendRow title="Bodyweight" trend={bodyweight} valueLabel="Latest logged" />
       )}
     </View>
   );
