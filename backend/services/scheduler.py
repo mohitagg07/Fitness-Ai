@@ -80,6 +80,8 @@ def job_pattern_detection() -> None:
     from agents.pattern_engine import run_pattern_engine
     from db.supabase_client import get_supabase, get_full_user_context, upsert_agent_state
     from services.nutrition import calculate_macros, is_training_day_for_user
+    from services.notification_preferences import get_notification_preferences
+    from services.timezone import local_today, resolve_timezone_name
     from schemas.models import Goal
 
     user_ids = _get_active_user_ids()
@@ -87,6 +89,14 @@ def job_pattern_detection() -> None:
     processed = 0
     for user_id in user_ids:
         try:
+            try:
+                preferences = get_notification_preferences(user_id, create_defaults=False)
+                timezone_name = resolve_timezone_name(preferences.get("timezone_name"))
+            except Exception:
+                # v20 may not yet be deployed in a given environment. Keep the
+                # background worker operational and make UTC fallback explicit.
+                timezone_name = "UTC"
+            target_day = local_today(timezone_name)
             profile, agent_state = get_full_user_context(user_id)
             goal_str = profile.get("goal") or "maintain"
             goal = Goal(goal_str) if goal_str in Goal._value2member_map_ else Goal.maintain
@@ -96,13 +106,18 @@ def job_pattern_detection() -> None:
                 age=profile.get("age") or 28,
                 gender=profile.get("gender") or "male",
                 goal=goal,
-                is_training_day=is_training_day_for_user(user_id),
+                is_training_day=is_training_day_for_user(user_id, target_date=target_day),
             )
-            insights = run_pattern_engine(user_id, protein_target_g=targets["protein_g"])
+            insights = run_pattern_engine(
+                user_id,
+                protein_target_g=targets["protein_g"],
+                target_date=target_day,
+                timezone_name=timezone_name,
+            )
             upsert_agent_state(user_id, {
                 **agent_state,
                 "cached_patterns": [i.__dict__ if hasattr(i, "__dict__") else i for i in insights],
-                "cached_patterns_at": str(date.today()),
+                "cached_patterns_at": str(target_day),
             })
             processed += 1
         except Exception as e:

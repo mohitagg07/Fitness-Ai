@@ -38,7 +38,8 @@ def test_save_notifications_deduplicates_by_athlete_local_date(monkeypatch):
     class Supabase:
         def table(self, _name): return Query()
 
-    monkeypatch.setattr(notifications, "get_supabase", lambda: Supabase(), raising=False)
+    from db import supabase_client
+    monkeypatch.setattr(supabase_client, "get_supabase", lambda: Supabase())
     monkeypatch.setattr(notifications, "resolve_notification_timezone", lambda *_args: "Asia/Kolkata")
     monkeypatch.setattr(notifications, "local_today", lambda _zone: date(2026, 12, 1))
 

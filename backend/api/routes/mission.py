@@ -369,6 +369,8 @@ async def get_today_mission(
             run_pattern_engine,
             user_id,
             targets.get("protein_g", 160.0),
+            target_date=target_day,
+            timezone_name=timezone_name,
         ),
         asyncio.to_thread(get_daily_motivation, user_id, coach_style),
         asyncio.to_thread(
