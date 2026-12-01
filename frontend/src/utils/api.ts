@@ -241,7 +241,9 @@ export const coachApi = {
 };
 
 export const workoutApi = {
-  createSession: (data: any) => api.post('/workouts/sessions', data),
+  createSession: (data: any) => api.post('/workouts/sessions', data, {
+    params: { timezone_name: getLocalTimezoneName() },
+  }),
   getSessions: (limit = 10) => api.get(`/workouts/sessions?limit=${limit}`),
   getSessionExerciseEvents: (id: string) => api.get(`/workouts/sessions/${id}/exercise-events`),
   getExerciseDetails: (exercise: string) => api.get('/workouts/exercise-details', { params: { exercise } }),

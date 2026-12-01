@@ -17,12 +17,13 @@ FIXES:
 """
 import asyncio
 from datetime import date, datetime, timedelta, timezone
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from schemas.models import SetLog
 from core.security import get_current_user
 from db.supabase_client import get_supabase, upsert_agent_state, get_full_user_context
 from services.pr_validator import validate_logged_weight, find_new_personal_records
 from services.rewards import award_points_best_effort
+from services.timezone import local_today
 from typing import Optional, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -191,7 +192,8 @@ def build_previous_session_comparison(
 @router.post("/sessions", status_code=201)
 async def create_session(
     payload: SessionCreate,
-    current_user: dict = Depends(get_current_user)
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
+    current_user: dict = Depends(get_current_user),
 ):
     user_id = current_user["user_id"]
     if payload.plan_version_id and not payload.client_request_id:
@@ -208,7 +210,7 @@ async def create_session(
                 {
                     "p_user_id": user_id,
                     "p_client_request_id": payload.client_request_id,
-                    "p_session_date": str(payload.session_date) if payload.session_date else None,
+                    "p_session_date": str(payload.session_date or local_today(timezone_name)),
                     "p_plan_version_id": payload.plan_version_id,
                     "p_day_label": payload.day_label,
                     "p_workout_type": payload.workout_type,
@@ -269,7 +271,7 @@ async def create_session(
     # Ensure session_date is always present — fall back to today if caller
     # didn't send it and the None-stripping above removed it.
     if "session_date" not in data:
-        data["session_date"] = str(date.today())
+        data["session_date"] = str(local_today(timezone_name))
     elif not isinstance(data["session_date"], str):
         data["session_date"] = str(data["session_date"])
 
