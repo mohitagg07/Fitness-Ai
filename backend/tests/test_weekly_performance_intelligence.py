@@ -44,7 +44,7 @@ def test_strength_comparison_reports_same_rep_band_and_volume_rpe_coverage():
     )
 
     assert result["working_sets"] == 2
-    assert result["working_volume_kg_reps"] == 782.5
+    assert result["working_volume_kg_reps"] == 895.0  # 82.5*6 + 50*8
     assert result["average_rpe"] == 7.5
     assert result["rpe_sets"] == 2
     assert result["previous_working_sets"] == 1
