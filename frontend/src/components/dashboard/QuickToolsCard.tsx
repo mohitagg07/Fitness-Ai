@@ -34,7 +34,7 @@ const TOOLS: Array<{
 function QuickToolsCard() {
   return (
     <View style={styles.wrap}>
-      <SectionLabel label="MORE TOOLS" style={{ marginHorizontal: SPACING.lg }} />
+      <SectionLabel label="MORE TOOLS" />
       <View style={styles.row}>
         {TOOLS.map((tool) => (
           <GlassCard key={tool.route} onPress={() => { blurWebFocus(); router.push(tool.route as any); }} style={styles.tile}>
@@ -52,7 +52,7 @@ function QuickToolsCard() {
 
 const styles = StyleSheet.create({
   wrap: { marginBottom: SPACING.md },
-  row: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: SPACING.lg, gap: SPACING.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: 0, gap: SPACING.sm },
   tile: { flexGrow: 1, flexBasis: '46%', maxWidth: '49%', alignItems: 'center', padding: SPACING.md },
   iconWrap: {
     width: 40, height: 40, borderRadius: 20,

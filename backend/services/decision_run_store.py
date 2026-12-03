@@ -51,6 +51,39 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
+def build_public_decision_context(record: dict[str, Any], persisted: bool | None = None) -> dict[str, Any]:
+    """Project a saved or in-memory mission run into the Home/Coach contract."""
+    payload = record.get("decision_payload") or {}
+    return {
+        "run_id": record.get("id"),
+        "local_date": record.get("local_date"),
+        "timezone_name": record.get("timezone_name"),
+        "status": record.get("status"),
+        "persisted": persisted,
+        "evidence": record.get("evidence") or [],
+        "missing_inputs": record.get("missing_inputs") or [],
+        "uncertainty": payload.get("uncertainty") or [],
+        "training": payload.get("training") or payload.get("workout") or {},
+        "recovery": payload.get("recovery") or {},
+        "nutrition": payload.get("nutrition_context") or {},
+        "progress": payload.get("progress") or {},
+        "policy_events": record.get("policy_events") or [],
+        "source_refs": record.get("source_refs") or [],
+    }
+
+
+def _evidence(key: str, label: str, source_type: str, value: Any,
+              availability: str, origin: str, method: str,
+              unit: str | None = None, quality: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Build a source-labelled fact without implying an unavailable record ID."""
+    return {
+        "key": key, "label": label, "source_type": source_type,
+        "source_record_id": None, "value": _jsonable(value), "unit": unit,
+        "method": method, "origin": origin, "availability": availability,
+        "quality": quality or {},
+    }
+
+
 def _stable_facts(state: dict[str, Any]) -> dict[str, Any]:
     """Inputs that define the same decision run; excludes prose and wall-clock time."""
     context = state["athlete_context"]
@@ -122,6 +155,93 @@ def build_decision_run_record(state: dict[str, Any]) -> dict[str, Any]:
     evidence_records = [
         _jsonable(item) for item in (context.profile_evidence or [])
     ]
+
+    recovery = state["recovery_decision"]
+    workout = state["workout_decision"]
+    nutrition = state["nutrition_decision"]
+    progress = state["progress_decision"]
+    consumed = state.get("consumed") or {}
+    targets = state.get("targets") or {}
+    quality = context.profile_measurement_quality or {}
+    entries_count = consumed.get("entries_count")
+    recovery_missing = list(_value(recovery, "missing_signals", []) or [])
+    recovery_available = list(_value(recovery, "available_signals", []) or [])
+    recovery_completeness = _value(recovery, "data_completeness_pct")
+    recovery_score_pct = _value(recovery, "score_pct")
+    workout_type = _value(workout, "recommended_type")
+    nutrition_logged = entries_count > 0 if isinstance(entries_count, int) else None
+
+    evidence_records.extend([
+        _evidence(
+            "scheduled_training", "Today's scheduled training", "workout_plans",
+            workout_type, "available" if workout_type else "missing", "inferred",
+            "The deterministic workout agent checked the active plan against the athlete-local schedule.",
+            quality={"training_day": bool(state.get("training_day")), "rescheduled": bool(_value(workout, "rescheduled", False))},
+        ),
+        _evidence(
+            "recovery_readiness", "Recovery readiness", "recovery_agent",
+            {"score_pct": recovery_score_pct, "action": _value(recovery, "action")},
+            "available" if recovery_score_pct is not None else "missing", "inferred",
+            "Deterministic recovery policy over reported check-ins, recent training load, nutrition and session feedback.",
+            unit="percent",
+            quality={"data_completeness_pct": recovery_completeness,
+                     "available_signals": recovery_available, "missing_signals": recovery_missing},
+        ),
+        _evidence(
+            "nutrition_intake", "Today's logged nutrition", "nutrition_logs",
+            {"calories": consumed.get("calories"), "protein_g": consumed.get("protein_g"),
+             "water_ml": consumed.get("water_ml"), "entries_count": entries_count},
+            "available" if nutrition_logged is True else "missing" if nutrition_logged is False else "error",
+            "athlete_reported", "Sum of food and water entries recorded for the athlete-local date.",
+            quality={"entries_count": entries_count},
+        ),
+        _evidence(
+            "nutrition_targets", "Daily nutrition targets", "profile_and_nutrition_model",
+            targets, "available",
+            "inferred" if not quality.get("missing_measurements") else "estimated",
+            "Targets calculated from the saved profile; missing measurements use documented estimates.",
+            quality={"target_confidence": quality.get("nutrition_target_confidence"),
+                     "missing_measurements": list(quality.get("missing_measurements") or [])},
+        ),
+        _evidence(
+            "progress_trend", "Progress trend", "progress_agent",
+            {"stalled": _value(progress, "stalled"), "message": _value(progress, "message")},
+            "available", "inferred",
+            "Deterministic progress output derived from available training and progress history.",
+        ),
+    ])
+
+    missing_inputs = list(quality.get("missing_measurements") or [])
+    missing_inputs.extend(f"recovery.{name}" for name in recovery_missing)
+    if nutrition_logged is False:
+        missing_inputs.append("nutrition_logs")
+    if not workout_type:
+        missing_inputs.append("active_workout_plan")
+    missing_inputs = list(dict.fromkeys(missing_inputs))
+
+    uncertainty = []
+    if quality.get("missing_measurements"):
+        uncertainty.append(
+            "Nutrition targets are estimated because these profile measurements are missing: "
+            + ", ".join(str(item).replace("_", " ") for item in quality["missing_measurements"])
+            + "."
+        )
+    if recovery_score_pct is None:
+        uncertainty.append("Recovery readiness is unavailable because fewer than 60% of its weighted inputs were observed.")
+    elif recovery_missing:
+        uncertainty.append(
+            f"Recovery readiness uses {recovery_completeness}% of weighted inputs; missing: "
+            + ", ".join(recovery_missing)
+            + "."
+        )
+    if nutrition_logged is False:
+        uncertainty.append("No nutrition entries are logged for today, so intake totals do not describe actual consumption.")
+    if not workout_type:
+        uncertainty.append("No active workout prescription was available for today's schedule.")
+    if nutrition_logged is None:
+        uncertainty.append("Nutrition entry coverage could not be confirmed for this run.")
+    uncertainty.append("This evidence summary is not a calibrated probability that the recommendation is correct.")
+
     source_refs = [
         {
             "source_type": item.get("source_type"),
@@ -131,7 +251,6 @@ def build_decision_run_record(state: dict[str, Any]) -> dict[str, Any]:
         for item in evidence_records
     ]
 
-    recovery = state["recovery_decision"]
     policy_events = []
     if _value(recovery, "action") == "pain_review":
         policy_events.append({
@@ -154,23 +273,39 @@ def build_decision_run_record(state: dict[str, Any]) -> dict[str, Any]:
             "message": _value(nutrition, "message"),
             "suggested_meal": _jsonable(_value(nutrition, "suggested_meal")),
         },
+        "nutrition_context": {
+            "logged": nutrition_logged, "entries_count": entries_count,
+            "consumed": _jsonable(consumed), "targets": _jsonable(targets),
+            "target_source": quality.get("nutrition_target_source"),
+            "target_confidence": quality.get("nutrition_target_confidence"),
+        },
+        "training": {
+            "training_day": bool(state.get("training_day")),
+            "recommended_type": workout_type,
+            "rescheduled": bool(_value(workout, "rescheduled", False)),
+            "message": _value(workout, "message"),
+            "training_time": _jsonable(state.get("training_time")),
+        },
         "workout": {
-            "recommended_type": _value(workout, "recommended_type"),
-            "rescheduled": _value(workout, "rescheduled"),
+            "recommended_type": workout_type,
+            "rescheduled": bool(_value(workout, "rescheduled", False)),
             "message": _value(workout, "message"),
         },
         "recovery": {
             "action": _value(recovery, "action"),
             "message": _value(recovery, "message"),
             "recovery_score": _value(recovery, "recovery_score"),
-            "score_pct": _value(recovery, "score_pct"),
-            "data_completeness_pct": _value(recovery, "data_completeness_pct"),
+            "score_pct": recovery_score_pct,
+            "data_completeness_pct": recovery_completeness,
+            "available_signals": recovery_available,
+            "missing_signals": recovery_missing,
         },
         "progress": {
             "stalled": _value(progress, "stalled"),
             "calorie_adjustment": _value(progress, "suggested_calorie_adjustment"),
             "message": _value(progress, "message"),
         },
+        "uncertainty": uncertainty,
         "patterns": _jsonable(state.get("patterns") or []),
         "proactive_brief": _jsonable(state.get("proactive_brief")),
         "consistency": _jsonable(state.get("consistency")),
@@ -188,7 +323,7 @@ def build_decision_run_record(state: dict[str, Any]) -> dict[str, Any]:
         "status": "proposed",
         "decision_payload": decision_payload,
         "evidence": evidence_records,
-        "missing_inputs": list(quality.get("missing_measurements") or []),
+        "missing_inputs": missing_inputs,
         "policy_events": policy_events,
         "source_refs": source_refs,
     }
@@ -205,6 +340,7 @@ def persist_decision_run(state: dict[str, Any]) -> dict[str, Any]:
         "status": row["status"],
         "persisted": False,
     }
+    public["context"] = build_public_decision_context(row, persisted=False)
     try:
         (
             get_supabase().table("decision_runs")
@@ -212,6 +348,7 @@ def persist_decision_run(state: dict[str, Any]) -> dict[str, Any]:
             .execute()
         )
         public["persisted"] = True
+        public["context"] = build_public_decision_context(row, persisted=True)
         return public
     except Exception as exc:
         message = str(exc).lower()

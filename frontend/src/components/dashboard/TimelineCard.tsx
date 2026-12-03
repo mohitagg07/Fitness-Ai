@@ -95,7 +95,7 @@ function TimelineCard() {
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: SPACING.lg, marginBottom: SPACING.md,
+    marginHorizontal: 0, marginBottom: SPACING.md,
     backgroundColor: COLORS.card, borderRadius: RADIUS.card,
     padding: SPACING.xl, borderWidth: 1, borderColor: COLORS.cardBorder,
     ...ELEVATION.low,

@@ -34,7 +34,7 @@ def _state():
         "training_day": True,
         "training_time": {"label": "Evening"},
         "targets": {"calories": 2400, "protein_g": 140},
-        "consumed": {"calories": 500, "protein_g": 35, "water_ml": 400},
+        "consumed": {"calories": 500, "protein_g": 35, "water_ml": 400, "entries_count": 3},
         "nutrition_decision": SimpleNamespace(message="Eat a protein-rich meal", suggested_meal=None),
         "workout_decision": SimpleNamespace(
             recommended_type="push", rescheduled=False, message="Push workout"
@@ -65,6 +65,35 @@ def test_decision_run_record_is_deterministic_and_source_linked():
     assert first["evidence"][0]["source_record_id"] == "profile-1"
     assert first["source_refs"][0]["source_type"] == "profiles"
     assert first["policy_events"][0]["rule_id"] == "pain_review_pause"
+
+
+def test_decision_context_carries_real_cross_domain_evidence_and_provenance():
+    record = decision_run_store.build_decision_run_record(_state())
+    context = decision_run_store.build_public_decision_context(record, persisted=False)
+
+    evidence_keys = {item["key"] for item in context["evidence"]}
+    assert {"weight_kg", "scheduled_training", "recovery_readiness", "nutrition_intake", "nutrition_targets", "progress_trend"} <= evidence_keys
+    assert context["training"]["recommended_type"] == "push"
+    assert context["nutrition"]["logged"] is True
+    assert context["recovery"]["action"] == "pain_review"
+    assert context["persisted"] is False
+    assert any("not a calibrated probability" in note.lower() for note in context["uncertainty"])
+
+
+def test_decision_context_marks_unlogged_nutrition_and_missing_recovery_inputs():
+    state = _state()
+    state["consumed"]["entries_count"] = 0
+    state["recovery_decision"].missing_signals = ["sleep", "soreness"]
+    state["recovery_decision"].available_signals = ["energy"]
+    state["recovery_decision"].data_completeness_pct = 10
+    record = decision_run_store.build_decision_run_record(state)
+    context = decision_run_store.build_public_decision_context(record)
+
+    assert "nutrition_logs" in context["missing_inputs"]
+    assert "recovery.sleep" in context["missing_inputs"]
+    assert context["nutrition"]["logged"] is False
+    assert any("No nutrition entries" in note for note in context["uncertainty"])
+    assert any("10% of weighted inputs" in note for note in context["uncertainty"])
 
 
 def test_decision_run_upsert_is_best_effort_and_uses_idempotency_key(monkeypatch):

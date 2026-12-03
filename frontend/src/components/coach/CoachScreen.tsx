@@ -39,6 +39,7 @@ import AmbientGlow from '../shared/AmbientGlow';
 import CoachMemoryModal from './CoachMemoryModal';
 import PressableScale from '../ui/PressableScale';
 import Reveal from '../shared/Reveal';
+import DailyMissionEvidenceCard from '../dashboard/DailyMissionEvidenceCard';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { blurWebFocus } from '../../utils/blurWebFocus';
 
@@ -885,6 +886,7 @@ const CoachMessage = React.memo(function CoachMessage({
   return (
     <>
       {coachText ? <Text style={S.messageText}>{coachText}</Text> : null}
+      {sd?.mission_context ? <DailyMissionEvidenceCard context={sd.mission_context} compact /> : null}
       {(checkedData.length > 0 || unavailableData.length > 0) && (
         <View style={S.agentTrace}>
           <View style={S.agentTraceHeader}>
@@ -1526,13 +1528,13 @@ export default function CoachScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={[S.container, { width: '100%', maxWidth: responsive.pageMaxWidth, alignSelf: 'center' }]}
+      style={[S.container, { width: '100%', maxWidth: Math.min(responsive.pageMaxWidth, 1080), alignSelf: 'center' }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={0}
     >
       <AmbientGlow variant="coach" />
       {/* Header */}
-      <View style={[S.header, { paddingTop: insets.top + 12 }]}>
+      <View style={[S.header, { paddingTop: insets.top + 12, paddingHorizontal: responsive.gutter }]}>
         <View style={S.headerTopRow}>
           <Logo size="md" />
           <View style={S.headerTitleCol}>
@@ -1648,7 +1650,7 @@ export default function CoachScreen() {
 
       {/* Empty state */}
       {chatHistory.length === 0 ? (
-        <ScrollView style={S.emptyScroll} contentContainerStyle={S.emptyContent} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
+        <ScrollView style={S.emptyScroll} contentContainerStyle={[S.emptyContent, { paddingHorizontal: responsive.gutter }]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}>
           <Reveal distance={12} duration={520} style={S.emptyHero}>
             <LinearGradient
               colors={['rgba(0,207,240,0.20)', 'rgba(8,43,41,0.76)', 'rgba(168,255,0,0.10)']}
@@ -1719,7 +1721,7 @@ export default function CoachScreen() {
           data={chatHistory}
           keyExtractor={(_: unknown, i: number) => String(i)}
           renderItem={renderMessage}
-          contentContainerStyle={S.messageList}
+          contentContainerStyle={[S.messageList, { paddingHorizontal: responsive.gutter }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         />
@@ -1745,7 +1747,7 @@ export default function CoachScreen() {
       )}
 
       {/* Input row */}
-      <View style={[S.inputRow, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+      <View style={[S.inputRow, { paddingHorizontal: responsive.gutter, paddingBottom: Math.max(insets.bottom, 10) }]}>
         <View style={S.inputGlowBorder}>
           <View style={S.inputField}>
             <Ionicons name="chatbubble-ellipses-outline" size={16} color={COLORS.primaryBlue} />
@@ -1932,7 +1934,7 @@ const S = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
 
   header: {
-    paddingHorizontal: 18, paddingBottom: 12,
+    paddingHorizontal: 0, paddingBottom: 12,
     backgroundColor: COLORS.background,
     borderBottomWidth: 1, borderBottomColor: COLORS.border, gap: 10,
   },
@@ -1981,7 +1983,7 @@ const S = StyleSheet.create({
   offlineBannerText: { fontFamily: FONTS.regular,  color: COLORS.recoveryMed, fontSize: 11, flex: 1, lineHeight: 16 },
 
   emptyScroll: { flex: 1 },
-  emptyContent: { paddingHorizontal: 16, paddingTop: 15, paddingBottom: 16 },
+  emptyContent: { paddingHorizontal: 0, paddingTop: 15, paddingBottom: 16 },
   emptyHero: { alignItems: 'flex-start', marginBottom: 13, padding: 17, borderRadius: 21, backgroundColor: COLORS.card, borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.28), overflow: 'hidden' },
   emptyHeroMark: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.actionGradientStart, 0.12), borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.28), marginBottom: 7 },
   emptyHeroStatus: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
@@ -2012,7 +2014,7 @@ const S = StyleSheet.create({
   suggestionText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 13, flex: 1 },
   suggestionArrow: { position: 'absolute', right: 10, top: 10, width: 23, height: 23, borderRadius: 8, backgroundColor: alpha(COLORS.text, 0.035), alignItems: 'center', justifyContent: 'center' },
 
-  messageList: { padding: 16, paddingBottom: 12 },
+  messageList: { paddingVertical: 16, paddingHorizontal: 0, paddingBottom: 12 },
   bubble:      { marginBottom: 12, borderRadius: 18, padding: 15, maxWidth: '92%' },
   userBubble:  { backgroundColor: COLORS.userBubble, alignSelf: 'flex-end',
                  borderWidth: 1, borderColor: COLORS.strain + '40' },
@@ -2072,7 +2074,7 @@ const S = StyleSheet.create({
 
   inputRow: {
     flexDirection: 'row', alignItems: 'flex-end', gap: 9,
-    paddingHorizontal: 14, paddingTop: 8, paddingBottom: 8,
+    paddingHorizontal: 0, paddingTop: 8, paddingBottom: 8,
     backgroundColor: COLORS.background, borderTopWidth: 1, borderTopColor: COLORS.border,
   },
   inputGlowBorder: { flex: 1, padding: 1, borderRadius: 16, backgroundColor: COLORS.border },

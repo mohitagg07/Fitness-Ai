@@ -326,6 +326,7 @@ async def get_today_mission(
         "user_id":       user_id,
         "decision_run_id": mission_state["decision_run"]["id"],
         "decision_run": mission_state["decision_run"],
+        "decision_context": mission_state["decision_run"].get("context"),
         "measurement_sources": measurement_sources,
         "missing_measurements": missing_measurements,
         "nutrition_target_source": nutrition_quality["nutrition_target_source"],

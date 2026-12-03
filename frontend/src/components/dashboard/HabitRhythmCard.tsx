@@ -167,7 +167,7 @@ function HabitRhythmCard() {
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: SPACING.lg,
+    marginHorizontal: 0,
     marginBottom: SPACING.md,
     padding: SPACING.lg,
     borderRadius: RADIUS.card,

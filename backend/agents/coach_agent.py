@@ -1159,7 +1159,7 @@ Hard limits:
     for server_field in (
         "nutrition_today", "meal_plan", "nutrition_data_unavailable",
         "meal_plan_unavailable", "trend", "trend_label", "days", "stats",
-        "new_prs", "prs", "knowledge_sources", "agent_activity",
+        "new_prs", "prs", "knowledge_sources", "agent_activity", "mission_context",
         "session_constraints", "calories", "protein",
     ):
         decision.pop(server_field, None)
@@ -1316,6 +1316,10 @@ Hard limits:
             _auto_extract_memories(state["user_id"], state["user_message"])
     except Exception as exc:
         logger.warning("Opt-in memory extraction skipped (%s)", type(exc).__name__)
+
+    # Attach only the server-read athlete-local Daily Mission snapshot.
+    mission_context = profile.get("daily_mission_context")
+    decision["mission_context"] = mission_context if isinstance(mission_context, dict) else None
 
     activity = state.get("agent_activity") or {}
     decision["agent_activity"] = {

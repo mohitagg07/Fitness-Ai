@@ -21,7 +21,7 @@ from db.supabase_client import (
     save_conversation_message,
 )
 from services.athlete_context import build_athlete_context
-from services.decision_run_store import get_latest_decision_run
+from services.decision_run_store import build_public_decision_context, get_latest_decision_run
 from agents.coach_agent import run_coach
 from db.memory_client import MEMORY_SESSION_ID
 
@@ -39,22 +39,7 @@ async def _profile_with_daily_mission_context(user_id: str, athlete_context) -> 
         profile["daily_mission_context"] = None
         return profile
 
-    payload = run.get("decision_payload") or {}
-    profile["daily_mission_context"] = {
-        "decision_run_id": run.get("id"),
-        "local_date": run.get("local_date"),
-        "timezone_name": run.get("timezone_name"),
-        "graph_version": run.get("graph_version"),
-        "status": run.get("status"),
-        "workout": payload.get("workout"),
-        "recovery": payload.get("recovery"),
-        "nutrition": payload.get("nutrition"),
-        "targets": payload.get("targets"),
-        "consumed": payload.get("consumed"),
-        "progress": payload.get("progress"),
-        "policy_events": run.get("policy_events") or [],
-        "missing_inputs": run.get("missing_inputs") or [],
-    }
+    profile["daily_mission_context"] = build_public_decision_context(run, persisted=True)
     return profile
 
 

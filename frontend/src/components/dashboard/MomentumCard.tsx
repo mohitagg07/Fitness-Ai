@@ -111,7 +111,7 @@ function StreakStat({ icon, color, label, value }: { icon: keyof typeof Ionicons
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: SPACING.lg, marginBottom: SPACING.md,
+    marginHorizontal: 0, marginBottom: SPACING.md,
     backgroundColor: COLORS.card, borderRadius: RADIUS.card,
     borderWidth: 1, borderColor: COLORS.cardBorder, padding: SPACING.xl,
     ...ELEVATION.low,

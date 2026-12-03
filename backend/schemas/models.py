@@ -450,9 +450,10 @@ class StructuredDecision(BaseModel):
     new_prs: List[dict] = Field(default_factory=list, max_length=20)
     prs: List[dict] = Field(default_factory=list, max_length=20)
 
-    # Server-authored metadata. Never accept model-invented citations or tool labels.
+    # Server-authored metadata. Never accept model-invented citations, tools or decision context.
     knowledge_sources: List[dict] = Field(default_factory=list, max_length=6)
     agent_activity: Optional[dict] = None
+    mission_context: Optional[dict] = None
 
     @field_validator("response_type", mode="before")
     @classmethod

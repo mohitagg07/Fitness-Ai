@@ -38,6 +38,7 @@ import { resolveFocusVisual } from './focusVisuals';
 import SinceYesterdayCard from './SinceYesterdayCard';
 import HabitRhythmCard from './HabitRhythmCard';
 import QuickToolsCard from './QuickToolsCard';
+import DailyMissionEvidenceCard from './DailyMissionEvidenceCard';
 import { blurWebFocus } from '../../utils/blurWebFocus';
 
 interface DashboardSummary {
@@ -101,6 +102,7 @@ interface DashboardSummary {
   workout_streak?: number;
   protein_streak?: number;
   motivation_message?: string;
+  decision_context?: import('./DailyMissionEvidenceCard').DailyMissionEvidenceContext | null;
   proactive_brief?: {
     coach_message?: string;
     todays_focus?: string;
@@ -620,6 +622,8 @@ export default function DashboardScreen() {
             )}
           </View>
         </Reveal>
+
+        <DailyMissionEvidenceCard context={summary?.decision_context} />
 
         <View style={styles.sectionHeading}>
           <View style={styles.sectionHeadingCopy}>

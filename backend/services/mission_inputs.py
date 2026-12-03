@@ -44,6 +44,7 @@ def get_today_consumed(user_id: str, target_date: date) -> dict[str, int | float
         "calories": sum(row.get("calories") or 0 for row in rows),
         "protein_g": round(sum(row.get("protein_g") or 0 for row in rows), 1),
         "water_ml": sum(row.get("water_ml") or 0 for row in rows),
+        "entries_count": len(rows),
     }
 
 
