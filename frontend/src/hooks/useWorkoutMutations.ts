@@ -75,8 +75,15 @@ async function performWorkoutCommandSync(ownerId: string, localSessionId: string
         }
         case 'exercise_event': {
           if (!serverSessionId) throw new Error('The session must be created before exercise changes can sync.');
+          const event = command.payload as {
+            action: 'skip' | 'replace';
+            exercise_name: string;
+            replacement_exercise?: string;
+            reason?: string;
+          };
           await workoutApi.recordExerciseEvent(serverSessionId, {
-            ...command.payload, client_request_id: command.clientRequestId,
+            ...event,
+            client_request_id: command.clientRequestId,
           });
           break;
         }

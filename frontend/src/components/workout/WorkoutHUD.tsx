@@ -463,7 +463,7 @@ function WorkoutHUD() {
         let commandSession: any = null;
         let commandSessionId = '';
         const unresolvedLocal = commandSessions
-          .filter((item) => !item.serverSessionId && item.status !== 'abandon_pending')
+          .filter((item) => !item.serverSessionId)
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] || null;
         if (unresolvedLocal) {
           commandSession = unresolvedLocal;
@@ -487,10 +487,7 @@ function WorkoutHUD() {
               new Date(b.started_at || b.created_at || b.session_date || 0).getTime() -
               new Date(a.started_at || a.created_at || a.session_date || 0).getTime()
             );
-          session = pending.find((candidate: any) => {
-            const meta = commandSessions.find((item) => item.serverSessionId === candidate.id || item.localSessionId === candidate.id);
-            return meta?.status !== 'abandon_pending';
-          }) || null;
+          session = pending[0] || null;
           // A successful server response is authoritative. Do not revive a
           // cached session the server says is no longer active.
           if (!session) {
@@ -696,8 +693,11 @@ function WorkoutHUD() {
         });
         setExercises(restoredExercises);
         const sessionPaused = restoredFromOfflineSnapshot
-          ? Boolean(localSnapshot?.isSessionPaused || commandSession?.status === 'paused')
-          : session.status === 'paused';
+          ? Boolean(
+              localSnapshot?.isSessionPaused
+              || ['paused', 'completion_pending', 'abandon_pending'].includes(commandSession?.status)
+            )
+          : ['paused', 'completion_pending', 'abandon_pending'].includes(commandSession?.status || session.status);
         setIsSessionPaused(sessionPaused);
         setRestStartedAt(
           !sessionPaused && typeof localSnapshot?.restStartedAt === 'number'
