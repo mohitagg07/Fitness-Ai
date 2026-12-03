@@ -14,11 +14,12 @@ import asyncio
 import logging
 from datetime import date, timedelta
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from core.security import get_current_user
 from db.supabase_client import get_supabase
+from services.timezone import local_today, resolve_timezone_name
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Body Weight"])
@@ -34,6 +35,7 @@ class WeightLogRequest(BaseModel):
 async def log_weight(
     payload: WeightLogRequest,
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
     """
     Log a body-weight entry. If an entry already exists for the same date,
@@ -42,7 +44,7 @@ async def log_weight(
     """
     sb = get_supabase()
     user_id = current_user["user_id"]
-    log_date = str(payload.recorded_date or date.today())
+    log_date = str(payload.recorded_date or local_today(timezone_name))
 
     existing = (
         sb.table("progress_metrics")
@@ -82,8 +84,9 @@ async def log_weight(
 
 @router.get("/history")
 async def get_weight_history(
-    days: int = 90,
+    days: int = Query(default=90, ge=1, le=365),
     current_user: dict = Depends(get_current_user),
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
 ):
     """
     Returns weight entries in the last N days, oldest first — ready to feed
@@ -92,7 +95,8 @@ async def get_weight_history(
     """
     sb = get_supabase()
     user_id = current_user["user_id"]
-    cutoff = str(date.today() - timedelta(days=days))
+    target_day = local_today(timezone_name)
+    cutoff = str(target_day - timedelta(days=days))
 
     res = (
         sb.table("progress_metrics")
@@ -110,6 +114,8 @@ async def get_weight_history(
             "has_data": False,
             "entries": [],
             "empty_state": "No weight logged yet. Log your first weigh-in to start tracking your trend.",
+            "timezone_name": resolve_timezone_name(timezone_name),
+            "window_days": days,
         }
 
     latest = rows[-1]["weight_kg"]
@@ -124,6 +130,7 @@ async def get_weight_history(
         "direction": "up" if delta > 0.1 else "down" if delta < -0.1 else "stable",
         "window_days": days,
         "entries_count": len(rows),
+        "timezone_name": resolve_timezone_name(timezone_name),
     }
 
 

@@ -17,7 +17,7 @@ import Svg, { Line, Path, Circle, Text as SvgT } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { progressApi, nutritionApi, profileApi, describeApiError } from '../../utils/api';
+import { progressApi, nutritionApi, bodyWeightApi, profileApi, describeApiError } from '../../utils/api';
 import { COLORS, recoveryColor, alpha } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import PressableScale from '../ui/PressableScale';
@@ -507,7 +507,7 @@ export default function ProgressScreen({ initialTab = 'overview', initialOpenFoo
       return;
     }
     try {
-      await progressApi.logMetrics({ weight_kg: weight });
+      await bodyWeightApi.log(weight);
       setWeightInput('');
       await loadData();
     } catch (error) {

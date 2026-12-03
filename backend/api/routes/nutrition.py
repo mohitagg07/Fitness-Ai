@@ -455,6 +455,78 @@ async def log_nutrition(
     return res.data[0]
 
 
+@router.patch("/log/{entry_id}")
+async def update_nutrition_log(
+    entry_id: str,
+    payload: NutritionCreate,
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
+    current_user: dict = Depends(get_current_user),
+):
+    """Edit one saved meal, scoped to the authenticated athlete."""
+    changes = payload.model_dump(exclude_none=True)
+    if not changes:
+        raise HTTPException(422, "Provide at least one nutrition field to update")
+    if isinstance(changes.get("log_date"), date):
+        changes["log_date"] = str(changes["log_date"])
+
+    try:
+        result = (
+            get_supabase()
+            .table("nutrition_logs")
+            .update(changes)
+            .eq("id", entry_id)
+            .eq("user_id", current_user["user_id"])
+            .select("*")
+            .execute()
+        )
+        if not result.data:
+            raise HTTPException(404, "Nutrition entry not found")
+        await _refresh_nutrition_derived_state(current_user["user_id"], timezone_name)
+        return result.data[0]
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Nutrition entry update failed for user %s", current_user["user_id"])
+        raise HTTPException(500, "Could not update this nutrition entry") from None
+
+
+@router.delete("/log/{entry_id}")
+async def delete_nutrition_log(
+    entry_id: str,
+    timezone_name: str = Query(default="UTC", min_length=1, max_length=64),
+    current_user: dict = Depends(get_current_user),
+):
+    """Delete one saved meal, scoped to the authenticated athlete."""
+    try:
+        result = (
+            get_supabase()
+            .table("nutrition_logs")
+            .delete()
+            .eq("id", entry_id)
+            .eq("user_id", current_user["user_id"])
+            .select("id")
+            .execute()
+        )
+        if not result.data:
+            raise HTTPException(404, "Nutrition entry not found")
+        await _refresh_nutrition_derived_state(current_user["user_id"], timezone_name)
+        return {"deleted": True, "id": entry_id}
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Nutrition entry deletion failed for user %s", current_user["user_id"])
+        raise HTTPException(500, "Could not delete this nutrition entry") from None
+
+
+async def _refresh_nutrition_derived_state(user_id: str, timezone_name: str) -> None:
+    """Refresh the streak after a meal is edited or removed; never fail the write."""
+    try:
+        profile, agent_state = await asyncio.to_thread(get_full_user_context, user_id)
+        await asyncio.to_thread(_update_protein_streak, user_id, profile, agent_state, timezone_name)
+    except Exception as exc:
+        logger.warning("Could not refresh protein streak for %s (%s)", user_id, type(exc).__name__)
+
+
 # ─── Quick-Log from FatSecret food_id ────────────────────────────────────────
 
 @router.post("/quick-log", status_code=201)

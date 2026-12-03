@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   View,
+  Alert,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
@@ -29,6 +30,7 @@ import ProfileAvatar from '../shared/ProfileAvatar';
 import AmbientGlow from '../shared/AmbientGlow';
 import SectionTabs from '../ui/SectionTabs';
 import NutritionSearchModal from '../progress/NutritionSearchModal';
+import NutritionEntryEditorModal from './NutritionEntryEditorModal';
 
 type MacroKey = 'protein_g' | 'carbs_g' | 'fat_g';
 type MacroDefinition = { key: MacroKey; label: string; color: string };
@@ -92,7 +94,12 @@ function MacroRow({ definition, actual, target }: {
 }
 
 
-function MealsList({ meals }: { meals: any[] }) {
+function MealsList({ meals, onEdit, onDelete, busyId }: {
+  meals: any[];
+  onEdit: (meal: any) => void;
+  onDelete: (meal: any) => void;
+  busyId: string | null;
+}) {
   if (meals.length === 0) {
     return (
       <View style={styles.emptyMeals}>
@@ -109,22 +116,48 @@ function MealsList({ meals }: { meals: any[] }) {
 
   return (
     <View style={styles.mealList}>
-      {meals.slice(0, 10).map((meal, index) => (
-        <View key={meal.id || ((meal.meal_name || 'meal') + '-' + index)} style={styles.mealRow}>
-          <View style={styles.mealIcon}>
-            <Ionicons name="restaurant-outline" size={16} color={COLORS.textSecondary} />
+      {meals.slice(0, 10).map((meal, index) => {
+        const entryId = meal.id ? String(meal.id) : null;
+        const busy = entryId !== null && busyId === entryId;
+        return (
+          <View key={entryId || ((meal.meal_name || 'meal') + '-' + index)} style={styles.mealRow}>
+            <View style={styles.mealIcon}>
+              <Ionicons name="restaurant-outline" size={16} color={COLORS.textSecondary} />
+            </View>
+            <View style={styles.mealCopy}>
+              <Text style={styles.mealName}>{meal.meal_name || 'Meal entry'}</Text>
+              <Text style={styles.mealMeta}>
+                {formatNumber(numberOrZero(meal.protein_g))}g protein
+                {'  ·  '}{formatNumber(numberOrZero(meal.carbs_g))}g carbs
+                {'  ·  '}{formatNumber(numberOrZero(meal.fat_g))}g fat
+              </Text>
+            </View>
+            <View style={styles.mealTrailing}>
+              <Text style={styles.mealCalories}>{meal.calories == null ? '— kcal' : formatNumber(numberOrZero(meal.calories)) + ' kcal'}</Text>
+              <View style={styles.mealActions}>
+                <PressableScale
+                  style={styles.mealAction}
+                  onPress={() => onEdit(meal)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${meal.meal_name || 'meal'}`}
+                  accessibilityState={{ disabled: !entryId || busy }}
+                >
+                  <Ionicons name="create-outline" size={16} color={COLORS.textSecondary} />
+                </PressableScale>
+                <PressableScale
+                  style={styles.mealAction}
+                  onPress={() => onDelete(meal)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${meal.meal_name || 'meal'}`}
+                  accessibilityState={{ disabled: !entryId || busy }}
+                >
+                  {busy ? <ActivityIndicator size="small" color={COLORS.recoveryLow} /> : <Ionicons name="trash-outline" size={15} color={COLORS.recoveryLow} />}
+                </PressableScale>
+              </View>
+            </View>
           </View>
-          <View style={styles.mealCopy}>
-            <Text style={styles.mealName}>{meal.meal_name || 'Meal entry'}</Text>
-            <Text style={styles.mealMeta}>
-              {formatNumber(numberOrZero(meal.protein_g))}g protein
-              {'  ·  '}{formatNumber(numberOrZero(meal.carbs_g))}g carbs
-              {'  ·  '}{formatNumber(numberOrZero(meal.fat_g))}g fat
-            </Text>
-          </View>
-          <Text style={styles.mealCalories}>{formatNumber(numberOrZero(meal.calories))} kcal</Text>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
@@ -212,6 +245,9 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
   const [mealPlanLoading, setMealPlanLoading] = useState(false);
   const [mealPlanLoaded, setMealPlanLoaded] = useState(false);
   const [mealPlanError, setMealPlanError] = useState<string | null>(null);
+  const [editingMeal, setEditingMeal] = useState<any | null>(null);
+  const [editorVisible, setEditorVisible] = useState(false);
+  const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setErrorMessage(null);
@@ -259,13 +295,63 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
     }
   }, [loadData, queryClient]);
 
-  const onFoodLogged = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: qk.nutrition.all });
-    void queryClient.invalidateQueries({ queryKey: qk.rewards.all });
+  const refreshAfterMealChange = useCallback(async () => {
     setMealPlanLoaded(false);
     setMealPlan(null);
-    void loadData();
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: qk.nutrition.all }),
+      queryClient.invalidateQueries({ queryKey: qk.rewards.all }),
+      loadData(),
+    ]);
   }, [loadData, queryClient]);
+
+  const onFoodLogged = useCallback(() => {
+    void refreshAfterMealChange();
+  }, [refreshAfterMealChange]);
+
+  const openMealEditor = useCallback((meal: any) => {
+    if (!meal?.id) {
+      setErrorMessage('This older meal entry cannot be edited because it has no saved entry ID.');
+      return;
+    }
+    setEditingMeal(meal);
+    setEditorVisible(true);
+  }, []);
+
+  const closeMealEditor = useCallback(() => {
+    setEditorVisible(false);
+    setEditingMeal(null);
+  }, []);
+
+  const deleteMeal = useCallback((meal: any) => {
+    if (!meal?.id) {
+      setErrorMessage('This older meal entry cannot be deleted because it has no saved entry ID.');
+      return;
+    }
+    const entryId = String(meal.id);
+    Alert.alert(
+      'Delete this meal?',
+      `${meal.meal_name || 'This entry'} will be removed from your nutrition diary.`,
+      [
+        { text: 'Keep meal', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setDeletingEntryId(entryId);
+            try {
+              await nutritionApi.deleteLog(entryId);
+              await refreshAfterMealChange();
+            } catch (error) {
+              setErrorMessage(describeApiError(error).message);
+            } finally {
+              setDeletingEntryId(null);
+            }
+          },
+        },
+      ],
+    );
+  }, [refreshAfterMealChange]);
 
   const loadMealPlan = useCallback(async () => {
     setMealPlanLoading(true);
@@ -326,6 +412,12 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
         visible={foodModalVisible}
         onClose={() => setFoodModalVisible(false)}
         onLogged={onFoodLogged}
+      />
+      <NutritionEntryEditorModal
+        visible={editorVisible}
+        entry={editingMeal}
+        onClose={closeMealEditor}
+        onSaved={onFoodLogged}
       />
 
       <Header
@@ -490,7 +582,7 @@ export default function NutritionScreen({ initialOpenFood = false }: { initialOp
                   <View style={styles.actionRow}>
                     <Button label="Log a meal" icon="add" onPress={() => setFoodModalVisible(true)} fullWidth size="lg" />
                   </View>
-                  <MealsList meals={meals} />
+                  <MealsList meals={meals} onEdit={openMealEditor} onDelete={deleteMeal} busyId={deletingEntryId} />
                 </Card>
               </View>
             ) : null}
@@ -667,6 +759,9 @@ const styles = StyleSheet.create({
   mealCopy: { flex: 1, minWidth: 0, gap: 4 },
   mealName: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12 },
   mealMeta: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 13 },
+  mealTrailing: { alignItems: 'flex-end', gap: 5 },
+  mealActions: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  mealAction: { width: 30, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: COLORS.backgroundTop },
   mealCalories: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 12 },
   historyChart: { gap: 12 },
   historyBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, minHeight: 116 },
