@@ -165,9 +165,17 @@ export async function enqueueWorkoutCommand(
   await migrateLegacySets(ownerId, localSessionId);
   return serialize(async () => {
     const store = await readStore(ownerId);
-    const session = store.sessions.find((s) => s.localSessionId === localSessionId);
+    let session = store.sessions.find((s) => s.localSessionId === localSessionId);
+    if (!session && !localSessionId.startsWith('local:')) {
+      session = {
+        localSessionId, serverSessionId: localSessionId, createPayload: {},
+        status: 'active', createdAt: new Date().toISOString(),
+      };
+      store.sessions.push(session);
+    }
     if (!session) throw new Error('This workout session is not registered in the durable offline session log.');
-    if (session.status === 'completion_pending' || session.status === 'abandon_pending') {
+    const existing = store.commands.find((c) => c.clientRequestId === clientRequestId);
+    if (!existing && (session.status === 'completion_pending' || session.status === 'abandon_pending')) {
       throw new Error('This workout is finishing and no new workout changes can be added.');
     }
     const command = queueCommand(store, localSessionId, type, payload, clientRequestId);
@@ -186,6 +194,7 @@ export async function getWorkoutCommandSession(ownerId: string, localSessionId: 
   await writeChain; return (await readStore(ownerId)).sessions.find((s) => s.localSessionId === localSessionId) || null;
 }
 export async function getPendingWorkoutCommands(ownerId: string, localSessionId?: string): Promise<WorkoutCommand[]> {
+  if (localSessionId) await migrateLegacySets(ownerId, localSessionId);
   await writeChain;
   return (await readStore(ownerId)).commands
     .filter((c) => !localSessionId || c.localSessionId === localSessionId)

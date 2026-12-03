@@ -278,8 +278,8 @@ export const workoutApi = {
       params: { timezone_name: getLocalTimezoneName() },
     });
   },
-  transitionSession: (id: string, action: 'pause' | 'resume' | 'abandon') =>
-    api.patch(`/workouts/sessions/${id}/state`, { action }),
+  transitionSession: (id: string, action: 'pause' | 'resume' | 'abandon', client_request_id?: string) =>
+    api.patch(`/workouts/sessions/${id}/state`, { action, ...(client_request_id ? { client_request_id } : {}) }),
   logSet: (sessionId: string, data: any) =>
     api.post(`/workouts/sessions/${sessionId}/logs`, data),
   getSessionLogs: (sessionId: string) =>

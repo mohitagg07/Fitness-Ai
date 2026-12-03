@@ -78,6 +78,18 @@ export const actions = {
     setState({ profile: { ..._state.profile, ...partial } });
   },
   setActiveSession(session: any) { setState({ activeSession: session }); },
+  getActiveSession() { return _state.activeSession; },
+  remapActiveSessionId(localSessionId: string, serverSessionId: string, serverSession?: any) {
+    if (_state.activeSession?.id !== localSessionId) return;
+    setState({
+      activeSession: {
+        ..._state.activeSession,
+        ...(serverSession || {}),
+        id: serverSessionId,
+        logs: _state.activeSession.logs || [],
+      },
+    });
+  },
   setPendingCoachWorkout(plan: any | null) { setState({ pendingCoachWorkout: plan }); },
   addLogToSession(log: any) {
     if (!_state.activeSession) return;
