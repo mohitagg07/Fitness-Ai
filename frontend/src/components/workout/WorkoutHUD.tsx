@@ -23,7 +23,13 @@ import { useMissionSummary } from '../../hooks/useDashboardQueries';
 import { confirmAsync } from '../../utils/confirm';
 import { useStore } from '../../store';
 import { useLogSet, syncPendingWorkoutSets } from '../../hooks/useWorkoutMutations';
-import { createOfflineWorkoutSession, getWorkoutCommandSessions, getPendingWorkoutCommands } from '../../utils/workoutCommandLog';
+import {
+  createOfflineWorkoutSession,
+  enqueueWorkoutCommand,
+  getWorkoutCommandSessions,
+  getPendingWorkoutCommands,
+  retryBlockedWorkoutCommand,
+} from '../../utils/workoutCommandLog';
 import {
   getActiveWorkoutSnapshot,
   saveActiveWorkoutSnapshot,
@@ -1316,12 +1322,15 @@ function WorkoutHUD() {
     const originalName = ex.original_name || ex.name;
     setIsExerciseChangeSaving(true);
     try {
-      await workoutApi.recordExerciseEvent(activeSession.id, {
+      const requestId = commandSessionId + ':skip:' + originalName.toLowerCase();
+      await enqueueWorkoutCommand(ownerId, commandSessionId, 'exercise_event', {
         action: 'skip',
         exercise_name: originalName,
-        client_request_id: activeSession.id + ':skip:' + originalName.toLowerCase(),
         reason: 'Athlete chose to skip the remaining sets',
-      });
+      }, requestId);
+      const syncResult = await syncPendingWorkoutSets(ownerId, commandSessionId);
+      setPendingSetCount(syncResult.remaining);
+      setPendingSyncBlocked(syncResult.blocked);
       setExercises((previous) => previous.map((item, index) =>
         index === activeIdx ? { ...item, skipped: true } : item
       ));
@@ -1361,13 +1370,16 @@ function WorkoutHUD() {
     const originalName = ex.original_name || ex.name;
     setIsExerciseChangeSaving(true);
     try {
-      await workoutApi.recordExerciseEvent(activeSession.id, {
+      const requestId = commandSessionId + ':replace:' + originalName.toLowerCase() + ':' + replacement.toLowerCase();
+      await enqueueWorkoutCommand(ownerId, commandSessionId, 'exercise_event', {
         action: 'replace',
         exercise_name: originalName,
         replacement_exercise: replacement,
-        client_request_id: activeSession.id + ':replace:' + originalName.toLowerCase() + ':' + replacement.toLowerCase(),
         reason: 'Athlete-selected exercise replacement',
-      });
+      }, requestId);
+      const syncResult = await syncPendingWorkoutSets(ownerId, commandSessionId);
+      setPendingSetCount(syncResult.remaining);
+      setPendingSyncBlocked(syncResult.blocked);
       setExercises((previous) => previous.map((item, index) =>
         index === activeIdx
           ? {
@@ -1396,50 +1408,61 @@ function WorkoutHUD() {
   };
 
   const toggleSessionPause = async () => {
-    if (!activeSession || isFinishing) return;
+    if (!activeSession || isFinishing || ['completion_pending', 'abandon_pending'].includes(activeSession.status)) return;
     try {
       const action = isSessionPaused ? 'resume' : 'pause';
-      const response = await workoutApi.transitionSession(activeSession.id, action);
-      const next = response.data;
-      setActiveSession({ ...activeSession, ...next });
-      setIsSessionPaused(next.status === 'paused');
-      if (next.status === 'paused') setRestStartedAt(null);
+      const requestId = commandSessionId + ':' + action + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
+      await enqueueWorkoutCommand(ownerId, commandSessionId, 'transition', { action }, requestId);
+      const nextPaused = action === 'pause';
+      setActiveSession({
+        ...activeSession,
+        status: nextPaused ? 'paused' : 'active',
+        paused_at: nextPaused ? new Date().toISOString() : null,
+      });
+      setIsSessionPaused(nextPaused);
+      if (nextPaused) setRestStartedAt(null);
+      const result = await syncPendingWorkoutSets(ownerId, commandSessionId);
+      setPendingSetCount(result.remaining);
+      setPendingSyncBlocked(result.blocked);
+      if (result.blocked) Alert.alert('Workout state needs attention', result.errorMessage || 'The pause/resume command is retained on this device.');
     } catch (error: any) {
-      Alert.alert('Workout not updated', error?.response?.data?.detail || 'Could not change the workout state. Your saved sets are still available.');
+      Alert.alert('Workout not updated', error?.message || 'VYRN could not save this session change on the device.');
     }
   };
 
   const abandonSession = async () => {
-    if (!activeSession || isFinishing) return;
-    const queued = await getPendingWorkoutSets(activeSession.id).catch(() => null);
-    if (queued === null || queued.length > 0) {
-      Alert.alert(
-        'Sets still waiting to sync',
-        'Reconnect and sync the pending sets before abandoning this workout. The local queue will be retained.'
-      );
-      return;
-    }
+    if (!activeSession || isFinishing || ['completion_pending', 'abandon_pending'].includes(activeSession.status)) return;
     const confirmed = await confirmAsync(
       'Abandon this workout?',
-      'The session will be marked abandoned. Your already-saved set history will be retained.',
+      'All saved sets and workout changes will be replayed first. The session will then be marked abandoned; its logged history is retained.',
       'Abandon',
       'Keep training'
     );
     if (!confirmed) return;
     try {
-      await workoutApi.transitionSession(activeSession.id, 'abandon');
-      const ownerId = String(user?.id || user?.user_id || '');
-      if (ownerId) await clearActiveWorkoutSnapshot(ownerId, activeSession.id).catch(() => undefined);
-      setIsOfflineSnapshotRestore(false);
-      setActiveSession(null);
-      setExercises([]);
-      setActiveIdx(0);
-      setIsSessionPaused(false);
-      setRestStartedAt(null);
-      setWeight('');
-      setReps('');
+      const requestId = commandSessionId + ':abandon:' + Date.now() + ':' + Math.random().toString(36).slice(2, 8);
+      await enqueueWorkoutCommand(ownerId, commandSessionId, 'transition', { action: 'abandon' }, requestId);
+      setActiveSession({ ...activeSession, status: 'abandon_pending' });
+      setIsSessionPaused(true);
+      const result = await syncPendingWorkoutSets(ownerId, commandSessionId);
+      setPendingSetCount(result.remaining);
+      setPendingSyncBlocked(result.blocked);
+      if (!result.abandoned) {
+        Alert.alert(
+          result.blocked ? 'Abandon needs attention' : 'Abandon saved on this device',
+          result.errorMessage || 'Your workout and all earlier changes are preserved. VYRN will finish abandoning it when the server is reachable.'
+        );
+      } else {
+        setIsOfflineSnapshotRestore(false);
+        setExercises([]);
+        setActiveIdx(0);
+        setIsSessionPaused(false);
+        setRestStartedAt(null);
+        setWeight('');
+        setReps('');
+      }
     } catch (error: any) {
-      Alert.alert('Could not abandon workout', error?.response?.data?.detail || 'Try again. The session has not been changed.');
+      Alert.alert('Could not save abandon request', error?.message || 'Your workout is unchanged. Check device storage and try again.');
     }
   };
 
@@ -1458,28 +1481,29 @@ function WorkoutHUD() {
   // silently defeated the entire time a workout is active, which is
   // exactly when it matters most.
   const completeAndShowSummary = useCallback(async (feedback?: WorkoutFeedback) => {
-    if (!activeSession || isFinishing) return;
+    if (!activeSession || isFinishing || !ownerId || !commandSessionId) return;
     setIsFinishing(true);
     try {
-      const sync = await syncPendingWorkoutSets(activeSession.id);
+      await enqueueWorkoutCommand(
+        ownerId,
+        commandSessionId,
+        'complete_session',
+        feedback ? { ...feedback } : {},
+        commandSessionId + ':complete',
+      );
+      setActiveSession({ ...activeSession, status: 'completion_pending' });
+      setIsSessionPaused(true);
+      const sync = await syncPendingWorkoutSets(ownerId, commandSessionId);
       setPendingSetCount(sync.remaining);
       setPendingSyncBlocked(sync.blocked);
-      if (sync.remaining > 0) {
+      if (!sync.completed) {
         Alert.alert(
-          sync.blocked ? 'Server rejected a saved set' : 'Sets still waiting to sync',
-          sync.blocked
-            ? `The workout cannot be completed until this saved set is accepted by the server. ${sync.errorMessage || 'Check the set and session, then retry SYNC.'}`
-            : 'Your workout is still safe on this device, but the server has not confirmed every set. Reconnect and sync before completing the session.'
+          sync.blocked ? 'Workout completion needs attention' : 'Finish saved on this device',
+          sync.errorMessage || 'Your finish request and all earlier workout changes are preserved. VYRN will complete the session when the server is reachable.'
         );
         return;
       }
-      const res = await completeSessionMutation.mutateAsync({
-        sessionId: activeSession.id,
-        feedback,
-      });
-      const summary = res.data;
-      const ownerId = String(user?.id || user?.user_id || '');
-      if (ownerId) await clearActiveWorkoutSnapshot(ownerId, activeSession.id).catch(() => undefined);
+      const summary = sync.completionSummary;
       setIsOfflineSnapshotRestore(false);
       setSessionSnapshotError(false);
       setActiveSession(null);
@@ -1517,53 +1541,30 @@ function WorkoutHUD() {
       });
       setStreakData(computeMilestone(summary));
       setSummaryVisible(true);
-    } catch {
-      const retry = await confirmAsync(
-        'Error',
-        'Could not complete session. Check your connection and try again.',
-        'Retry',
-        'Cancel'
-      );
-      if (retry) await completeAndShowSummary(feedback);
+    } catch (error: any) {
+      Alert.alert('Could not save workout completion', error?.message || 'Your workout and queued changes remain on this device. Keep app data intact and retry SYNC.');
     } finally {
       setIsFinishing(false);
     }
-  }, [activeSession, isFinishing, totalVolume, totalSets, exercises, user?.full_name, profile?.full_name, completeSessionMutation.mutateAsync]);
+  }, [activeSession, isFinishing, ownerId, commandSessionId, totalVolume, totalSets, exercises, user?.full_name, profile?.full_name]);
 
   const finishWorkout = async () => {
-    if (!activeSession || isFinishing) return;
+    if (!activeSession || isFinishing || ['completion_pending', 'abandon_pending'].includes(activeSession.status)) return;
     const ok = await confirmAsync(
       'Finish Workout?',
-      'This will end your session and save all sets.',
+      'Your sets and exercise changes are saved locally first. The workout will complete after the ordered queue reaches the server.',
       'Finish',
       'Cancel'
     );
     if (!ok) return;
-
-    // Do not close the session while an optimistic set write is unresolved.
     setIsFinishing(true);
     try {
       while (pendingSetWrites.current.size > 0) {
         await Promise.allSettled(Array.from(pendingSetWrites.current));
       }
-      const sync = await syncPendingWorkoutSets(activeSession.id);
-      setPendingSetCount(sync.remaining);
-      setPendingSyncBlocked(sync.blocked);
-      if (sync.remaining > 0) {
-        Alert.alert(
-          sync.blocked ? 'Server rejected a saved set' : 'Sets still waiting to sync',
-          sync.blocked
-            ? `VYRN has kept the set on this device, but the server rejected it. Resolve this response before finishing. ${sync.errorMessage || 'Check the session and retry SYNC.'}`
-            : 'VYRN has kept your unsynced sets on this device. Reconnect and tap SYNC before finishing the workout.'
-        );
-        return;
-      }
       setMoodPickerVisible(true);
     } catch {
-      Alert.alert(
-        'Could not sync workout sets',
-        'Your pending sets remain saved on this device. Check the connection and try SYNC again before finishing.'
-      );
+      Alert.alert('Could not prepare workout finish', 'Your saved changes remain on this device. Retry after checking device storage.');
     } finally {
       setIsFinishing(false);
     }
@@ -1878,15 +1879,16 @@ function WorkoutHUD() {
         <PressableScale
           style={S.pendingSyncBanner}
           onPress={() => {
-            if (!activeSession?.id) return;
-            void syncPendingWorkoutSets(activeSession.id)
+            if (!ownerId || !commandSessionId) return;
+            void retryBlockedWorkoutCommand(ownerId, commandSessionId)
+              .then(() => syncPendingWorkoutSets(ownerId, commandSessionId))
               .then((result) => {
                 setPendingSetCount(result.remaining);
                 setPendingSyncBlocked(result.blocked);
                 if (result.blocked) {
                   Alert.alert(
-                    'Server rejected a saved set',
-                    result.errorMessage || 'The set remains saved on this device. Check the session and set details before retrying.'
+                    'Workout command needs attention',
+                    result.errorMessage || 'The command remains saved on this device. Check the session and retry SYNC.'
                   );
                 }
               })
@@ -1897,7 +1899,7 @@ function WorkoutHUD() {
         >
           <Ionicons name="cloud-upload-outline" size={16} color={COLORS.recoveryMed} />
           <Text style={S.pendingSyncText}>
-            {pendingSetCount} set{pendingSetCount === 1 ? '' : 's'} saved on this device · {pendingSyncBlocked ? 'server needs attention' : 'waiting to sync'}
+            {pendingSetCount} workout change{pendingSetCount === 1 ? '' : 's'} saved on this device · {pendingSyncBlocked ? 'server needs attention' : 'waiting to sync'}
           </Text>
           <Text style={S.pendingSyncAction}>SYNC</Text>
         </PressableScale>
@@ -1907,7 +1909,7 @@ function WorkoutHUD() {
         <View style={S.planUnavailableBanner}>
           <Ionicons name="cloud-offline-outline" size={15} color={COLORS.recoveryMed} />
           <Text style={S.planUnavailableText}>
-            Restored from this device because the server session list is unavailable. Saved sets remain on this device and will sync when online; session changes and finishing still require server confirmation.
+            Restored from this device. Sets, exercise changes, pause/resume and finish are saved in order and replayed when the server is reachable.
           </Text>
         </View>
       )}
