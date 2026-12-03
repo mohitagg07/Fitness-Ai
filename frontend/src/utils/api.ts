@@ -370,6 +370,12 @@ export const nutritionApi = {
     api.get('/nutrition/today', {
       params: { timezone_name: getLocalTimezoneName(), ...(is_training_day === undefined ? {} : { is_training_day }) },
     }),
+
+  updateLog: (entryId: string, data: Record<string, unknown>) =>
+    api.patch(`/nutrition/log/${entryId}`, data, { params: { timezone_name: getLocalTimezoneName() } }),
+
+  deleteLog: (entryId: string) =>
+    api.delete(`/nutrition/log/${entryId}`, { params: { timezone_name: getLocalTimezoneName() } }),
 };
 
 // Was previously missing entirely — DashboardScreen had no way to call
@@ -484,8 +490,8 @@ export const analyticsApi = {
 // Body Weight — dedicated weight-only read/write over progress_metrics.
 export const bodyWeightApi = {
   log: (weight_kg: number, recorded_date?: string, notes?: string) =>
-    api.post('/bodyweight/log', { weight_kg, recorded_date, notes }),
-  getHistory: (days = 90) => api.get('/bodyweight/history', { params: { days } }),
+    api.post('/bodyweight/log', { weight_kg, recorded_date, notes }, { params: { timezone_name: getLocalTimezoneName() } }),
+  getHistory: (days = 90) => api.get('/bodyweight/history', { params: { days, timezone_name: getLocalTimezoneName() } }),
   deleteEntry: (entryId: string) => api.delete(`/bodyweight/${entryId}`),
 };
 
