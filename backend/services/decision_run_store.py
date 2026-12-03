@@ -55,18 +55,27 @@ def build_public_decision_context(record: dict[str, Any], persisted: bool | None
     """Project a saved or in-memory mission run into the Home/Coach contract."""
     payload = record.get("decision_payload") or {}
     return {
+        # Original fields stay available to older Coach consumers.
+        "decision_run_id": record.get("id"),
         "run_id": record.get("id"),
+        "graph_version": record.get("graph_version"),
         "local_date": record.get("local_date"),
         "timezone_name": record.get("timezone_name"),
         "status": record.get("status"),
         "persisted": persisted,
+        "workout": payload.get("workout") or {},
+        "recovery": payload.get("recovery") or {},
+        "nutrition": {
+            **(payload.get("nutrition") or {}),
+            **(payload.get("nutrition_context") or {}),
+        },
+        "targets": payload.get("targets") or {},
+        "consumed": payload.get("consumed") or {},
+        "training": payload.get("training") or payload.get("workout") or {},
+        "progress": payload.get("progress") or {},
         "evidence": record.get("evidence") or [],
         "missing_inputs": record.get("missing_inputs") or [],
         "uncertainty": payload.get("uncertainty") or [],
-        "training": payload.get("training") or payload.get("workout") or {},
-        "recovery": payload.get("recovery") or {},
-        "nutrition": payload.get("nutrition_context") or {},
-        "progress": payload.get("progress") or {},
         "policy_events": record.get("policy_events") or [],
         "source_refs": record.get("source_refs") or [],
     }
