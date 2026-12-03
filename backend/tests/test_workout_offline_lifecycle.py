@@ -64,3 +64,25 @@ def test_offline_transition_migration_has_service_role_idempotency_contract():
     assert "session_transition_idempotency_conflict" in sql
     assert "to service_role" in sql
     assert "from public, anon, authenticated" in sql
+
+
+def test_offline_transition_migration_serializes_retry_and_rejects_request_reuse():
+    path = Path(__file__).resolve().parents[2] / "MIGRATION_v25_offline_workout_transitions.sql"
+    sql = path.read_text(encoding="utf-8").lower()
+    assert "pg_advisory_xact_lock" in sql
+    assert "for update" in sql
+    assert "return v_existing.result" in sql
+    assert "session_transition_idempotency_conflict" in sql
+    assert "status = 'abandoned'" in sql
+    assert "status = 'paused'" in sql
+    assert "status = 'active'" in sql
+
+
+def test_completed_session_can_recover_without_cached_completion_payload():
+    import inspect
+    from api.routes.workouts import _recover_completed_session_response
+
+    source = inspect.getsource(_recover_completed_session_response)
+    assert "exercise_logs" in source
+    assert "completion_recovered" in source
+    assert '"status": "completed"' in source

@@ -1895,11 +1895,11 @@ function WorkoutHUD() {
               .catch(() => setPendingSetCount((count) => Math.max(count, 1)));
           }}
           accessibilityRole="button"
-          accessibilityLabel="Retry syncing saved workout sets"
+          accessibilityLabel="Retry syncing saved workout changes"
         >
           <Ionicons name="cloud-upload-outline" size={16} color={COLORS.recoveryMed} />
           <Text style={S.pendingSyncText}>
-            {pendingSetCount} workout change{pendingSetCount === 1 ? '' : 's'} saved on this device · {pendingSyncBlocked ? 'server needs attention' : 'waiting to sync'}
+            {pendingSetCount} pending workout change{pendingSetCount === 1 ? '' : 's'} · {pendingSyncBlocked ? 'server needs attention' : 'waiting to sync'}
           </Text>
           <Text style={S.pendingSyncAction}>SYNC</Text>
         </PressableScale>

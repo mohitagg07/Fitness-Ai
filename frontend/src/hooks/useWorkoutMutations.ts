@@ -104,11 +104,17 @@ async function performWorkoutCommandSync(ownerId: string, localSessionId: string
           break;
         }
       }
-      await acknowledgeWorkoutCommand(ownerId, localSessionId, command.clientRequestId);
       synced += 1;
 
-      if (command.type === 'transition' && command.payload.action === 'abandon') {
-        abandoned = true;
+      // Terminal commands remove all session metadata/commands in one durable
+      // store write only after server confirmation. A crash before that write
+      // leaves the command available for an idempotent retry.
+      if (
+        (command.type === 'transition' && command.payload.action === 'abandon')
+        || command.type === 'complete_session'
+      ) {
+        abandoned = command.type === 'transition';
+        completed = command.type === 'complete_session';
         await clearWorkoutCommandSession(ownerId, localSessionId);
         await clearActiveWorkoutSnapshot(ownerId, localSessionId).catch(() => undefined);
         if (serverSessionId !== localSessionId) await clearActiveWorkoutSnapshot(ownerId, serverSessionId!).catch(() => undefined);
@@ -116,14 +122,8 @@ async function performWorkoutCommandSync(ownerId: string, localSessionId: string
         if (current?.id === localSessionId || current?.id === serverSessionId) actions.setActiveSession(null);
         break;
       }
-      if (command.type === 'complete_session') {
-        await clearWorkoutCommandSession(ownerId, localSessionId);
-        await clearActiveWorkoutSnapshot(ownerId, localSessionId).catch(() => undefined);
-        if (serverSessionId !== localSessionId) await clearActiveWorkoutSnapshot(ownerId, serverSessionId!).catch(() => undefined);
-        const current = actions.getActiveSession();
-        if (current?.id === localSessionId || current?.id === serverSessionId) actions.setActiveSession(null);
-        break;
-      }
+
+      await acknowledgeWorkoutCommand(ownerId, localSessionId, command.clientRequestId);
     } catch (error: any) {
       status = getHttpStatus(error);
       errorMessage = getApiErrorMessage(error);
