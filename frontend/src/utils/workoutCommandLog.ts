@@ -221,6 +221,21 @@ export async function blockWorkoutCommand(ownerId: string, requestId: string, me
     await writeStore(store);
   });
 }
+/** Explicit user retry clears the first blocked command without changing its payload or request ID. */
+export async function retryBlockedWorkoutCommand(ownerId: string, localSessionId: string): Promise<boolean> {
+  return serialize(async () => {
+    const store = await readStore(ownerId);
+    const command = store.commands
+      .filter((item) => item.localSessionId === localSessionId && item.state === 'blocked')
+      .sort((a, b) => a.sequence - b.sequence)[0];
+    if (!command) return false;
+    command.state = 'pending';
+    delete command.lastError;
+    await writeStore(store);
+    return true;
+  });
+}
+
 export async function acknowledgeWorkoutCommand(ownerId: string, localSessionId: string, requestId: string): Promise<void> {
   await serialize(async () => {
     const store = await readStore(ownerId);
