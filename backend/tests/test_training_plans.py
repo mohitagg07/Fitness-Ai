@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from api.routes.training_plans import PlanDraftRequest, WorkoutPrescription
+from api.routes.training_plans import PlanDraftRequest, PlannedExercise, WorkoutPrescription
 
 
 def _workout(kind: str, label: str | None = None) -> WorkoutPrescription:
@@ -31,6 +31,26 @@ def _workout(kind: str, label: str | None = None) -> WorkoutPrescription:
             "reps": "8-12",
         }],
     )
+
+
+def test_planned_exercise_preserves_load_source_in_approved_snapshot():
+    workout = WorkoutPrescription(
+        label="Push Day",
+        workout_type="push",
+        exercises=[{
+            "name": "Bench Press",
+            "sets": 3,
+            "reps": "8-12",
+            "load_guidance": "60kg",
+            "load_source": "athlete_adjusted",
+        }],
+    )
+
+    exercise = workout.model_dump()["exercises"][0]
+    assert exercise["load_source"] == "athlete_adjusted"
+
+    defaulted = PlannedExercise(name="Push-Up", sets=3, reps="8-12")
+    assert defaulted.load_source == "not_specified"
 
 
 def test_weekly_plan_requires_individual_prescription_for_every_training_day():

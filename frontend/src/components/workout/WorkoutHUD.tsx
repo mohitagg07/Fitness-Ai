@@ -60,6 +60,7 @@ interface ExerciseCard {
   sets: number;
   reps: string;
   load: string;
+  loadSource?: 'coach_suggestion' | 'athlete_adjusted' | 'approved_plan' | 'guidance_only' | 'not_specified';
   cue: string;
   rest: string;
   completed_sets: number;
@@ -72,6 +73,27 @@ interface ExerciseCard {
   tempo?: string;
   skipped?: boolean;
   replaced?: boolean;
+}
+
+interface PreviousExerciseSet {
+  weightKg: number;
+  reps: number;
+  rpe?: number | null;
+}
+
+interface PreviousComparableSession {
+  sessionDate: string | null;
+  workoutType: string;
+  totalVolumeKg: number | null;
+  durationMinutes: number | null;
+  setsLogged: number | null;
+  exerciseSetsByName: Record<string, PreviousExerciseSet>;
+}
+
+type PreviousSessionState = 'idle' | 'loading' | 'available' | 'none' | 'unavailable';
+
+function normaliseExerciseKey(value: string): string {
+  return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
 interface SetLog {
@@ -426,11 +448,106 @@ function WorkoutHUD() {
   const [isApprovingPlan, setIsApprovingPlan] = useState(false);
   const [planPreviewVisible, setPlanPreviewVisible] = useState(false);
   const [draftPlan, setDraftPlan] = useState<DraftPlanReference | null>(null);
+  const [previousComparableSession, setPreviousComparableSession] = useState<PreviousComparableSession | null>(null);
+  const [previousSessionState, setPreviousSessionState] = useState<PreviousSessionState>('idle');
   const [isSessionPaused, setIsSessionPaused] = useState(false);
   const [isExerciseChangeSaving, setIsExerciseChangeSaving] = useState(false);
   const [showReplacementInput, setShowReplacementInput] = useState(false);
   const [replacementExerciseName, setReplacementExerciseName] = useState('');
   const pendingSetWrites = useRef<Set<Promise<any>>>(new Set());
+
+  useEffect(() => {
+    if (!planPreviewVisible) {
+      setPreviousComparableSession(null);
+      setPreviousSessionState('idle');
+      return undefined;
+    }
+
+    const targetType = String(draftPlan?.workoutType || recommendedWorkout || '')
+      .trim().toLowerCase().replace(/[_-]+/g, ' ');
+    if (!targetType) {
+      setPreviousComparableSession(null);
+      setPreviousSessionState('none');
+      return undefined;
+    }
+
+    let alive = true;
+    setPreviousComparableSession(null);
+    setPreviousSessionState('loading');
+
+    // The comparison is read-only and athlete-scoped through the existing API.
+    workoutApi.getSessions(30).then((response) => {
+      if (!alive) return;
+      const sessions = Array.isArray(response.data) ? response.data : [];
+      const previous = sessions
+        .filter((session: any) => {
+          const completed = session?.completed === true || session?.status === 'completed';
+          const type = String(
+            session?.workout_type || session?.planned_workout_snapshot?.workout_type || ''
+          ).trim().toLowerCase().replace(/[_-]+/g, ' ');
+          return completed && type === targetType;
+        })
+        .sort((a: any, b: any) => {
+          const dateOrder = String(b?.session_date || '').localeCompare(String(a?.session_date || ''));
+          if (dateOrder !== 0) return dateOrder;
+          return String(b?.finished_at || b?.updated_at || b?.created_at || '')
+            .localeCompare(String(a?.finished_at || a?.updated_at || a?.created_at || ''));
+        })[0];
+
+      if (!previous) {
+        setPreviousComparableSession(null);
+        setPreviousSessionState('none');
+        return;
+      }
+
+      const logs = Array.isArray(previous.exercise_logs) ? previous.exercise_logs : [];
+      const workingLogs = logs
+        .filter((log: any) => {
+          if (log?.is_warmup) return false;
+          const weightValue = Number(log?.weight_kg);
+          const repsValue = Number(log?.reps);
+          return Boolean(String(log?.exercise_name || '').trim())
+            && Number.isFinite(weightValue) && weightValue >= 0
+            && Number.isFinite(repsValue) && repsValue > 0;
+        })
+        .slice()
+        .sort((a: any, b: any) => {
+          const timeOrder = String(a?.logged_at || a?.created_at || '')
+            .localeCompare(String(b?.logged_at || b?.created_at || ''));
+          if (timeOrder !== 0) return timeOrder;
+          return Number(a?.set_number || 0) - Number(b?.set_number || 0);
+        });
+
+      const exerciseSetsByName: Record<string, PreviousExerciseSet> = {};
+      workingLogs.forEach((log: any) => {
+        const key = normaliseExerciseKey(String(log.exercise_name));
+        if (!key) return;
+        const rpeValue = log.rpe == null ? null : Number(log.rpe);
+        exerciseSetsByName[key] = {
+          weightKg: Number(log.weight_kg),
+          reps: Number(log.reps),
+          rpe: rpeValue != null && Number.isFinite(rpeValue) ? rpeValue : null,
+        };
+      });
+
+      setPreviousComparableSession({
+        sessionDate: previous.session_date ? String(previous.session_date) : null,
+        workoutType: String(previous.workout_type || targetType),
+        totalVolumeKg: typeof previous.total_volume_kg === 'number' ? previous.total_volume_kg : null,
+        durationMinutes: typeof previous.duration_minutes === 'number' ? previous.duration_minutes : null,
+        setsLogged: workingLogs.length,
+        exerciseSetsByName,
+      });
+      setPreviousSessionState('available');
+    }).catch(() => {
+      if (!alive) return;
+      setPreviousComparableSession(null);
+      setPreviousSessionState('unavailable');
+    });
+
+    return () => { alive = false; };
+  }, [planPreviewVisible, draftPlan?.workoutType, recommendedWorkout]);
+
   const profile = useStore((state) => state.profile);
   const user = useStore((state) => state.user);
   const ownerId = String(user?.id || user?.user_id || '');
@@ -632,6 +749,13 @@ function WorkoutHUD() {
                   sets: Number(planned.sets) || 3,
                   reps: String(planned.reps || '8-12'),
                   load: loadText,
+                  loadSource: ['coach_suggestion', 'athlete_adjusted', 'approved_plan', 'guidance_only', 'not_specified'].includes(planned.load_source)
+                    ? planned.load_source
+                    : planned.load_kg != null
+                      ? 'approved_plan'
+                      : planned.load_guidance
+                        ? 'guidance_only'
+                        : 'not_specified',
                   cue: skipped
                     ? 'You skipped the remaining sets for this exercise.'
                     : event?.action === 'replace'
@@ -660,6 +784,7 @@ function WorkoutHUD() {
                   sets: Math.max(1, exerciseLogs.length + 1),
                   reps: last ? String(last.reps) : '',
                   load: last ? `${last.weight_kg}kg` : '',
+                  loadSource: 'not_specified',
                   cue: 'Original prescription unavailable. Use the previous logged set only as a reference; no target was saved for this session.',
                   rest: '90 sec default',
                   completed_sets: exerciseLogs.length,
@@ -866,6 +991,7 @@ function WorkoutHUD() {
           reps: exercise.reps.trim() || '8-12',
           load_kg: Number.isFinite(loadKg) ? loadKg : null,
           load_guidance: exercise.load.trim() || null,
+          load_source: exercise.loadSource || (exercise.load.trim() ? 'coach_suggestion' : 'not_specified'),
           rest_seconds: restMatch ? Math.max(0, Math.min(900, Number(restMatch[0]))) : 90,
           rpe_target: exercise.rpe_target ?? null,
           rir_target: exercise.rir_target ?? null,
@@ -889,6 +1015,11 @@ function WorkoutHUD() {
       sets: Math.max(1, Math.min(20, Number.parseInt(String(exercise.sets), 10) || 3)),
       reps: String(exercise.reps || '8-12'),
       load: String(exercise.weight || exercise.load_guidance || ''),
+      loadSource: String(exercise.weight || '').trim()
+        ? 'coach_suggestion'
+        : String(exercise.load_guidance || '').trim()
+          ? 'guidance_only'
+          : 'not_specified',
       cue: String(exercise.focus || exercise.cue || ''),
       rest: String(exercise.rest || '90 sec'),
       rpe_target: exercise.rpe_target != null ? Number(exercise.rpe_target) : null,
@@ -938,6 +1069,7 @@ function WorkoutHUD() {
             reps: exercise.reps,
             load_kg: loadMatch ? Number(loadMatch[0]) : null,
             load_guidance: exercise.load || null,
+            load_source: exercise.loadSource || (exercise.load.trim() ? 'coach_suggestion' : 'not_specified'),
             rest_seconds: restMatch ? Math.max(0, Math.min(900, Number(restMatch[0]))) : 90,
             rpe_target: exercise.rpe_target ?? null,
             rir_target: exercise.rir_target ?? null,
@@ -1633,6 +1765,21 @@ function WorkoutHUD() {
           saving={isApprovingPlan}
           reason={draftPlan ? 'This proposal is not active until you approve it.' : undefined}
           muscleGroups={draftPlan?.muscleGroups}
+          readiness={{
+            action: missionSummary?.recovery?.action ?? null,
+            scorePct: typeof missionSummary?.recovery?.score_pct === 'number'
+              ? missionSummary.recovery.score_pct
+              : null,
+            completenessPct: typeof missionSummary?.recovery?.data_completeness_pct === 'number'
+              ? missionSummary.recovery.data_completeness_pct
+              : null,
+            message: missionSummary?.recovery?.message ?? null,
+            missingSignals: Array.isArray(missionSummary?.recovery?.missing_signals)
+              ? missionSummary.recovery.missing_signals
+              : [],
+          }}
+          previousSession={previousComparableSession}
+          previousSessionState={previousSessionState}
           warmupNotes={warmupNotes}
           cooldownNotes={cooldownNotes}
           onWarmupNotesChange={setWarmupNotes}

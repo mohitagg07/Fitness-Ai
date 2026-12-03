@@ -31,6 +31,10 @@ class PlannedExercise(BaseModel):
     reps: str = Field(min_length=1, max_length=30)
     load_kg: float | None = Field(default=None, ge=0, le=1000)
     load_guidance: str | None = Field(default=None, max_length=240)
+    load_source: Literal[
+        "coach_suggestion", "athlete_adjusted", "approved_plan",
+        "guidance_only", "not_specified",
+    ] = "not_specified"
     rest_seconds: int = Field(default=90, ge=0, le=900)
     rpe_target: float | None = Field(default=None, ge=1, le=10)
     rir_target: float | None = Field(default=None, ge=0, le=10)

@@ -23,6 +23,7 @@ export interface WorkoutExerciseDraft {
   sets: number;
   reps: string;
   load: string;
+  loadSource?: 'coach_suggestion' | 'athlete_adjusted' | 'approved_plan' | 'guidance_only' | 'not_specified';
   cue: string;
   rest: string;
   completed_sets: number;
@@ -30,6 +31,28 @@ export interface WorkoutExerciseDraft {
   rir_target?: number | null;
   tempo?: string;
 }
+
+interface PreviousExerciseSet {
+  weightKg: number;
+  reps: number;
+  rpe?: number | null;
+}
+interface PreviousComparableSession {
+  sessionDate: string | null;
+  workoutType: string;
+  totalVolumeKg: number | null;
+  durationMinutes: number | null;
+  setsLogged: number | null;
+  exerciseSetsByName: Record<string, PreviousExerciseSet>;
+}
+interface ReadinessSnapshot {
+  action?: string | null;
+  scorePct?: number | null;
+  completenessPct?: number | null;
+  message?: string | null;
+  missingSignals?: string[];
+}
+type PreviousSessionState = 'idle' | 'loading' | 'available' | 'none' | 'unavailable';
 
 interface Props {
   visible: boolean;
@@ -43,6 +66,9 @@ interface Props {
   saving: boolean;
   reason?: string;
   muscleGroups?: string[];
+  readiness?: ReadinessSnapshot | null;
+  previousSession?: PreviousComparableSession | null;
+  previousSessionState?: PreviousSessionState;
   warmupNotes?: string;
   cooldownNotes?: string;
   onWarmupNotesChange?: (value: string) => void;
@@ -61,6 +87,9 @@ function WorkoutPlanPreview({
   saving,
   reason,
   muscleGroups,
+  readiness,
+  previousSession,
+  previousSessionState = 'idle',
   warmupNotes,
   cooldownNotes,
   onWarmupNotesChange,
@@ -91,6 +120,7 @@ function WorkoutPlanPreview({
       sets: 3,
       reps: '8-12',
       load: '',
+      loadSource: 'not_specified',
       cue: '',
       rest: '90 sec',
       completed_sets: 0,
@@ -132,6 +162,75 @@ function WorkoutPlanPreview({
           {!!muscleGroups?.length && (
             <Text style={styles.muscles}>FOCUS · {muscleGroups.join(' · ').toUpperCase()}</Text>
           )}
+          <View style={styles.readinessCard}>
+            <View style={styles.readinessHeader}>
+              <View style={styles.readinessHeadingCopy}>
+                <Text style={styles.readinessEyebrow}>READINESS & RECENT TRAINING</Text>
+                <Text style={styles.readinessTitle}>Check the context before you approve</Text>
+              </View>
+              <Ionicons name="pulse-outline" size={18} color={COLORS.primaryGreen} />
+            </View>
+            <View style={styles.readinessMetrics}>
+              <View style={styles.readinessMetric}>
+                <Text style={styles.readinessLabel}>READINESS</Text>
+                <Text style={styles.readinessValue}>
+                  {readiness?.scorePct == null ? 'Unavailable' : Math.round(readiness.scorePct) + '%'}
+                </Text>
+                <Text style={styles.readinessMeta}>
+                  {readiness?.completenessPct == null
+                    ? 'Coverage not available'
+                    : Math.round(readiness.completenessPct) + '% of weighted inputs'}
+                </Text>
+              </View>
+              <View style={styles.readinessDivider} />
+              <View style={styles.readinessMetric}>
+                <Text style={styles.readinessLabel}>PREVIOUS SESSION</Text>
+                <Text style={styles.readinessValue}>
+                  {previousSessionState === 'loading'
+                    ? 'Checking…'
+                    : previousSessionState === 'available'
+                      ? previousSession?.sessionDate
+                        ? new Date(previousSession.sessionDate + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                        : 'Completed'
+                      : previousSessionState === 'none'
+                        ? 'No match yet'
+                        : previousSessionState === 'unavailable'
+                          ? 'Unavailable'
+                          : 'Not checked'}
+                </Text>
+                <Text style={styles.readinessMeta} numberOfLines={2}>
+                  {previousSessionState === 'available'
+                    ? [
+                        previousSession?.totalVolumeKg == null ? null : Math.round(previousSession.totalVolumeKg).toLocaleString('en-IN') + ' kg',
+                        previousSession?.durationMinutes == null ? null : previousSession.durationMinutes + ' min',
+                        previousSession?.setsLogged == null ? null : previousSession.setsLogged + ' sets',
+                      ].filter(Boolean).join(' · ') || 'Session saved; no comparable metrics were recorded'
+                    : previousSessionState === 'loading'
+                      ? 'Looking for this workout type'
+                      : previousSessionState === 'none'
+                        ? 'No completed session of this type'
+                        : previousSessionState === 'unavailable'
+                          ? 'History could not be loaded'
+                          : 'No comparison loaded'}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.readinessMessageRow}>
+              <Text style={styles.readinessAction}>
+                {readiness?.action
+                  ? String(readiness.action).replace(/[_-]+/g, ' ').toUpperCase()
+                  : 'RECOVERY STATUS UNKNOWN'}
+              </Text>
+              <Text style={styles.readinessMessage}>
+                {readiness?.message || 'No recovery guidance was returned for today.'}
+              </Text>
+            </View>
+            {!!readiness?.missingSignals?.length && (
+              <Text style={styles.readinessMissing}>
+                Missing recovery inputs · {readiness.missingSignals.map(item => item.replace(/_/g, ' ')).join(' · ')}
+              </Text>
+            )}
+          </View>
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.list}
@@ -223,6 +322,32 @@ function WorkoutPlanPreview({
                   </View>
                 </View>
 
+                <View style={styles.exerciseContextRow}>
+                  <View style={styles.loadSourceBadge}>
+                    <Text style={styles.loadSourceText}>
+                      {exercise.loadSource === 'athlete_adjusted'
+                        ? 'ATHLETE ADJUSTED'
+                        : exercise.loadSource === 'coach_suggestion'
+                          ? 'COACH SUGGESTION'
+                          : exercise.loadSource === 'approved_plan'
+                            ? 'APPROVED PLAN'
+                            : exercise.loadSource === 'guidance_only'
+                              ? 'GUIDANCE ONLY'
+                              : 'NOT SPECIFIED'}
+                    </Text>
+                  </View>
+                  {previousSession?.exerciseSetsByName?.[String(exercise.name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '')] ? (
+                    <View style={styles.previousSetBadge}>
+                      <Text style={styles.previousSetLabel}>LAST COMPARABLE SET</Text>
+                      <Text style={styles.previousSetValue}>
+                        {previousSession.exerciseSetsByName[String(exercise.name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '')].weightKg}kg × {previousSession.exerciseSetsByName[String(exercise.name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '')].reps}
+                        {previousSession.exerciseSetsByName[String(exercise.name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '')].rpe == null
+                          ? ''
+                          : ' · RPE ' + previousSession.exerciseSetsByName[String(exercise.name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '')].rpe}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
                 <View style={styles.prescriptionRow}>
                   <View style={styles.field}>
                     <Text style={styles.fieldLabel}>SETS</Text>
@@ -260,7 +385,10 @@ function WorkoutPlanPreview({
                     <Text style={styles.fieldLabel}>LOAD (KG)</Text>
                     <TextInput
                       value={exercise.load}
-                      onChangeText={(value) => patchExercise(index, { load: value })}
+                      onChangeText={(value) => patchExercise(index, {
+                        load: value,
+                        loadSource: value.trim() ? 'athlete_adjusted' : 'not_specified',
+                      })}
                       style={styles.input}
                       placeholder="As appropriate"
                       placeholderTextColor={COLORS.textDim}
@@ -431,6 +559,27 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: alpha(COLORS.primaryGreen, 0.2), marginBottom: SPACING.md,
   },
   summaryText: { flex: 1, gap: 4 },
+  readinessCard: { padding: SPACING.md, borderRadius: RADIUS.card, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, gap: SPACING.md },
+  readinessHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  readinessHeadingCopy: { flex: 1, minWidth: 0, gap: 3 },
+  readinessEyebrow: { ...EYEBROW, color: COLORS.primaryGreen, fontSize: 9, letterSpacing: 1 },
+  readinessTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 16 },
+  readinessMetrics: { flexDirection: 'row', alignItems: 'stretch', gap: SPACING.md },
+  readinessMetric: { flex: 1, minWidth: 0, gap: 4 },
+  readinessDivider: { width: 1, backgroundColor: COLORS.border },
+  readinessLabel: { ...EYEBROW, color: COLORS.textMuted, fontSize: 8, letterSpacing: .8 },
+  readinessValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 16, lineHeight: 20 },
+  readinessMeta: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 13 },
+  readinessMessageRow: { gap: 3, paddingTop: SPACING.sm, borderTopWidth: 1, borderTopColor: COLORS.border },
+  readinessAction: { color: COLORS.recoveryMed, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: .8 },
+  readinessMessage: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 15 },
+  readinessMissing: { color: COLORS.textMuted, fontFamily: FONTS.medium, fontSize: 9, lineHeight: 13 },
+  exerciseContextRow: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', gap: SPACING.xs, marginTop: SPACING.sm },
+  loadSourceBadge: { borderRadius: RADIUS.badge, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.cardElevated, paddingHorizontal: 8, paddingVertical: 5 },
+  loadSourceText: { color: COLORS.textMuted, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: .65 },
+  previousSetBadge: { flex: 1, minWidth: 150, borderRadius: 10, borderWidth: 1, borderColor: alpha(COLORS.strain, .22), backgroundColor: alpha(COLORS.strain, .06), paddingHorizontal: 9, paddingVertical: 6, gap: 2 },
+  previousSetLabel: { color: COLORS.strain, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: .7 },
+  previousSetValue: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 10, lineHeight: 14 },
   planName: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 14 },
   planMeta: { ...EYEBROW, color: COLORS.textMuted, fontSize: 10, letterSpacing: 0.7 },
   scroll: { flex: 1, minHeight: 0 },
