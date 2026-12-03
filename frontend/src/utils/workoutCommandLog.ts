@@ -18,6 +18,8 @@ export interface OfflineWorkoutSession {
   localSessionId: string;
   serverSessionId: string | null;
   createPayload: Record<string, any>;
+  /** Device-restorable UI/session data; optional for legacy metadata rows. */
+  localSession?: Record<string, any>;
   status: 'active' | 'paused' | 'completion_pending' | 'abandon_pending';
   createdAt: string;
 }
@@ -49,6 +51,7 @@ function isOfflineSession(v: any): v is OfflineWorkoutSession {
   return !!v && typeof v.localSessionId === 'string' && v.localSessionId.length > 0
     && (v.serverSessionId === null || typeof v.serverSessionId === 'string')
     && !!v.createPayload && typeof v.createPayload === 'object'
+    && (v.localSession === undefined || (!!v.localSession && typeof v.localSession === 'object'))
     && ['active', 'paused', 'completion_pending', 'abandon_pending'].includes(v.status)
     && typeof v.createdAt === 'string';
 }
@@ -120,6 +123,7 @@ async function migrateLegacySets(ownerId: string, localSessionId: string): Promi
     if (!store.sessions.some((s) => s.localSessionId === localSessionId)) {
       store.sessions.push({
         localSessionId, serverSessionId: localSessionId, createPayload: {},
+        localSession: { id: localSessionId, status: 'active', logs: [] },
         status: 'active', createdAt: matches[0].queued_at || new Date().toISOString(),
       });
     }
@@ -139,7 +143,7 @@ async function migrateLegacySets(ownerId: string, localSessionId: string): Promi
 
 export async function createOfflineWorkoutSession(
   ownerId: string,
-  input: { localSessionId: string; createPayload: Record<string, any>; createRequestId: string },
+  input: { localSessionId: string; createPayload: Record<string, any>; createRequestId: string; localSession: Record<string, any> },
 ): Promise<OfflineWorkoutSession> {
   if (!ownerId || !input.localSessionId || !input.createRequestId) throw new Error('An authenticated owner and stable session request ID are required.');
   return serialize(async () => {
@@ -149,7 +153,7 @@ export async function createOfflineWorkoutSession(
     const createdAt = new Date().toISOString();
     const session: OfflineWorkoutSession = {
       localSessionId: input.localSessionId, serverSessionId: null,
-      createPayload: input.createPayload, status: 'active', createdAt,
+      createPayload: input.createPayload, localSession: input.localSession, status: 'active', createdAt,
     };
     store.sessions.push(session);
     queueCommand(store, input.localSessionId, 'create_session', input.createPayload, input.createRequestId, createdAt);
@@ -169,6 +173,7 @@ export async function enqueueWorkoutCommand(
     if (!session && !localSessionId.startsWith('local:')) {
       session = {
         localSessionId, serverSessionId: localSessionId, createPayload: {},
+        localSession: { id: localSessionId, status: 'active', logs: [] },
         status: 'active', createdAt: new Date().toISOString(),
       };
       store.sessions.push(session);

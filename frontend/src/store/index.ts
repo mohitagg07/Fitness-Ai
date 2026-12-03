@@ -86,6 +86,7 @@ export const actions = {
         ..._state.activeSession,
         ...(serverSession || {}),
         id: serverSessionId,
+        offline_local_id: localSessionId,
         logs: _state.activeSession.logs || [],
       },
     });
