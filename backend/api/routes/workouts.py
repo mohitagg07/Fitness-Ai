@@ -91,6 +91,7 @@ class SessionCompleteRequest(BaseModel):
 
 class SessionTransitionRequest(BaseModel):
     action: str = Field(pattern="^(pause|resume|abandon)$")
+    client_request_id: Optional[str] = Field(None, min_length=8, max_length=240)
 
 
 class SessionExerciseEventRequest(BaseModel):
@@ -294,24 +295,39 @@ async def transition_session_state(
     current_user: dict = Depends(get_current_user),
 ):
     try:
-        result = get_supabase().rpc(
-            "transition_workout_session",
-            {
-                "p_user_id": current_user["user_id"],
-                "p_session_id": session_id,
-                "p_action": payload.action,
-            },
-        ).execute()
+        if payload.client_request_id:
+            result = get_supabase().rpc(
+                "transition_workout_session_idempotent",
+                {
+                    "p_user_id": current_user["user_id"],
+                    "p_session_id": session_id,
+                    "p_action": payload.action,
+                    "p_client_request_id": payload.client_request_id,
+                },
+            ).execute()
+        else:
+            # Backward-compatible path for older app builds. New clients send
+            # a durable request ID so ambiguous retries cannot double-apply.
+            result = get_supabase().rpc(
+                "transition_workout_session",
+                {
+                    "p_user_id": current_user["user_id"],
+                    "p_session_id": session_id,
+                    "p_action": payload.action,
+                },
+            ).execute()
     except Exception as exc:
         message = str(exc).upper()
         if "SESSION_NOT_FOUND" in message:
             raise HTTPException(404, "Workout session not found") from exc
+        if "SESSION_TRANSITION_IDEMPOTENCY_CONFLICT" in message:
+            raise HTTPException(409, "This transition request ID was already used for a different action") from exc
         if "INVALID_SESSION_TRANSITION" in message:
             raise HTTPException(409, "That workout session action is not valid in its current state") from exc
         raise HTTPException(500, "Could not update the workout session state") from exc
     if not result.data:
         raise HTTPException(409, "Could not update the workout session state")
-    return result.data[0]
+    return result.data[0] if isinstance(result.data, list) else result.data
 
 
 @router.post("/sessions/{session_id}/exercise-events", status_code=201)
@@ -593,6 +609,66 @@ async def list_sessions(
 
 
 @router.patch("/sessions/{session_id}/complete")
+def _recover_completed_session_response(sb, session: dict, user_id: str) -> dict:
+    """Rebuild a truthful minimal response when completion committed but its reply was lost."""
+    session_id = str(session.get("id") or "")
+    logs = (
+        sb.table("exercise_logs")
+        .select("exercise_name, weight_kg, reps, rpe, is_warmup")
+        .eq("session_id", session_id)
+        .eq("user_id", user_id)
+        .order("logged_at", desc=False)
+        .execute()
+    ).data or []
+    names = list(dict.fromkeys(
+        str(row.get("exercise_name") or "").strip()
+        for row in logs if str(row.get("exercise_name") or "").strip()
+    ))
+    working = [row for row in logs if not row.get("is_warmup")]
+    volume = round(sum(
+        float(row.get("weight_kg") or 0) * int(row.get("reps") or 0)
+        for row in working
+    ), 1)
+    best = max(
+        working,
+        key=lambda row: (float(row.get("weight_kg") or 0), int(row.get("reps") or 0)),
+        default=None,
+    )
+    summary = {
+        "id": session_id,
+        "status": "completed",
+        "total_volume_kg": volume,
+        "sets_logged": len(logs),
+        "exercises": names,
+        "exercise_count": len(names),
+        "best_set": ({
+            "exercise": best.get("exercise_name"),
+            "weight_kg": best.get("weight_kg"),
+            "reps": best.get("reps"),
+            "rpe": best.get("rpe"),
+        } if best else None),
+        "session_minutes": session.get("duration_minutes"),
+        "duration_minutes": session.get("duration_minutes"),
+        "calories_burned": session.get("calories_burned"),
+        "calories_is_estimate": True,
+        "new_prs": [],
+        "reward_events": [],
+        "reward_points_earned": 0,
+        "recovery_prediction": "Unavailable",
+        "recovery_pct": None,
+        "coach_message": "Your workout was completed. Its summary was reconstructed after a connection interruption.",
+        "completion_recovered": True,
+    }
+    response = {**session, **summary, "summary": summary}
+    try:
+        sb.table("workout_sessions").update({
+            "completion_result": response
+        }).eq("id", session_id).eq("user_id", user_id).execute()
+    except Exception:
+        pass
+    return response
+
+
 async def complete_session(
     session_id: str,
     cns_fatigue_after: Optional[int] = None,
@@ -619,7 +695,7 @@ async def complete_session(
         cached = session.get("completion_result")
         if isinstance(cached, dict):
             return cached
-        raise HTTPException(409, "This workout was already completed. Open Workout History to view the saved session.")
+        return _recover_completed_session_response(sb, session, user_id)
     if session.get("status") in ("abandoned", "skipped", "draft", "approved"):
         raise HTTPException(409, "This workout is not in a completable state.")
 
@@ -682,7 +758,7 @@ async def complete_session(
         cached = session.get("completion_result")
         if isinstance(cached, dict):
             return cached
-        raise HTTPException(409, "This workout was already completed. Refresh Workout History.")
+        return _recover_completed_session_response(sb, session, user_id)
 
     total_volume_kg = float(session.get("total_volume_kg") or 0)
     duration_minutes = session.get("duration_minutes")
