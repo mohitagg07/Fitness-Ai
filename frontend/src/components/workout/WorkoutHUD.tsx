@@ -22,8 +22,8 @@ import { workoutApi, coachApi, trainingPlanApi } from '../../utils/api';
 import { useMissionSummary } from '../../hooks/useDashboardQueries';
 import { confirmAsync } from '../../utils/confirm';
 import { useStore } from '../../store';
-import { useCompleteSession, useLogSet, syncPendingWorkoutSets } from '../../hooks/useWorkoutMutations';
-import { getPendingWorkoutSets } from '../../utils/workoutOutbox';
+import { useLogSet, syncPendingWorkoutSets } from '../../hooks/useWorkoutMutations';
+import { createOfflineWorkoutSession, getWorkoutCommandSessions, getPendingWorkoutCommands } from '../../utils/workoutCommandLog';
 import {
   getActiveWorkoutSnapshot,
   saveActiveWorkoutSnapshot,
@@ -427,6 +427,8 @@ function WorkoutHUD() {
   const pendingSetWrites = useRef<Set<Promise<any>>>(new Set());
   const profile = useStore((state) => state.profile);
   const user = useStore((state) => state.user);
+  const ownerId = String(user?.id || user?.user_id || '');
+  const commandSessionId = String(activeSession?.offline_local_id || activeSession?.id || '');
 
   // Restore an unfinished workout from the server after app restart. The
   // immutable prescription snapshot is authoritative; logged sets only update
@@ -442,10 +444,31 @@ function WorkoutHUD() {
 
     (async () => {
       try {
-        const ownerId = String(user?.id || user?.user_id || '');
+        const commandSessions = ownerId
+          ? await getWorkoutCommandSessions(ownerId).catch((error) => {
+              if (alive) setSessionSnapshotError(true);
+              if (__DEV__) console.warn('[Workout] Could not read offline command sessions', error?.message || error);
+              return [];
+            })
+          : [];
         let session: any = null;
         let localSnapshot: ActiveWorkoutSnapshot | null = null;
         let restoredFromOfflineSnapshot = false;
+        let commandSession: any = null;
+        let commandSessionId = '';
+        const unresolvedLocal = commandSessions
+          .filter((item) => !item.serverSessionId && item.status !== 'abandon_pending')
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] || null;
+        if (unresolvedLocal) {
+          commandSession = unresolvedLocal;
+          commandSessionId = unresolvedLocal.localSessionId;
+          localSnapshot = ownerId ? await getActiveWorkoutSnapshot(ownerId).catch(() => null) : null;
+          session = localSnapshot?.session || unresolvedLocal.localSession;
+          if (!session) throw new Error('The approved offline workout snapshot is unavailable. Keep app data intact and reconnect.');
+          session = { ...session, id: commandSessionId, offline_local_id: commandSessionId };
+          restoredFromOfflineSnapshot = true;
+          if (alive) setIsOfflineSnapshotRestore(true);
+        } else {
         try {
           const response = await workoutApi.getSessions(20);
           const pending = (Array.isArray(response.data) ? response.data : [])
@@ -458,7 +481,10 @@ function WorkoutHUD() {
               new Date(b.started_at || b.created_at || b.session_date || 0).getTime() -
               new Date(a.started_at || a.created_at || a.session_date || 0).getTime()
             );
-          session = pending[0] || null;
+          session = pending.find((candidate: any) => {
+            const meta = commandSessions.find((item) => item.serverSessionId === candidate.id || item.localSessionId === candidate.id);
+            return meta?.status !== 'abandon_pending';
+          }) || null;
           // A successful server response is authoritative. Do not revive a
           // cached session the server says is no longer active.
           if (!session) {
@@ -488,6 +514,9 @@ function WorkoutHUD() {
             }
           }
           if (alive) setIsOfflineSnapshotRestore(false);
+          commandSession = commandSessions.find((item) => item.serverSessionId === session.id || item.localSessionId === session.id) || null;
+          commandSessionId = commandSession?.localSessionId || session.id;
+          session = { ...session, offline_local_id: commandSessionId };
         } catch (serverError: any) {
           // Use the local copy only for connectivity/timeouts or server-side
           // outages. Never bypass 401/403/404 validation with cached private
@@ -514,8 +543,12 @@ function WorkoutHUD() {
               ? localSnapshot.session.logs
               : [],
           };
+          commandSession = commandSessions.find((item) => item.serverSessionId === session.id || item.localSessionId === session.id) || null;
+          commandSessionId = commandSession?.localSessionId || session.id;
+          session = { ...session, offline_local_id: commandSessionId };
           restoredFromOfflineSnapshot = true;
           if (alive) setIsOfflineSnapshotRestore(true);
+        }
         }
         if (!alive || !session) return;
 
@@ -533,20 +566,22 @@ function WorkoutHUD() {
         // session itself from being restored. Keep a visible fail-closed
         // pending marker; sync and completion will continue to reject until
         // the queue can be read safely.
-        const queuedPending = await getPendingWorkoutSets(session.id).catch(() => null);
-        if (queuedPending === null) setPendingSetCount(1);
-        else setPendingSetCount(queuedPending.length);
+        const queuedCommands = ownerId ? await getPendingWorkoutCommands(ownerId, commandSessionId).catch(() => null) : [];
+        if (queuedCommands === null) setPendingSetCount(1);
+        else setPendingSetCount(queuedCommands.length);
+        const queuedSetCommands = (queuedCommands || []).filter((item) => item.type === 'set_log');
         const serverRequestIds = new Set(serverLogs.map((log) => log.client_request_id).filter(Boolean));
-        const queuedLogs: SetLog[] = (queuedPending || [])
-          .filter((item) => !serverRequestIds.has(item.client_request_id))
+        const queuedLogs: SetLog[] = queuedSetCommands
+          .filter((item) => !serverRequestIds.has(item.clientRequestId))
           .map((item) => ({
-            exercise_name: item.exercise_name,
-            set_number: item.set_number,
-            weight_kg: item.weight_kg,
-            reps: item.reps,
-            rpe: item.rpe ?? 8,
-            client_request_id: item.client_request_id,
-          }));
+            exercise_name: String(item.payload.exercise_name || ''),
+            set_number: Number(item.payload.set_number || 1),
+            weight_kg: Number(item.payload.weight_kg || 0),
+            reps: Number(item.payload.reps || 0),
+            rpe: Number(item.payload.rpe ?? 8),
+            client_request_id: item.clientRequestId,
+          }))
+          .filter((item) => item.exercise_name.length > 0);
         const logs: SetLog[] = [...serverLogs, ...queuedLogs]
           .sort((a: SetLog, b: SetLog) => {
             const byExercise = a.exercise_name.localeCompare(b.exercise_name);
@@ -631,16 +666,31 @@ function WorkoutHUD() {
 
         }
 
+        (queuedCommands || []).filter((item) => item.type === 'exercise_event').forEach((item) => {
+          const payload = item.payload || {};
+          const index = restoredExercises.findIndex((exercise) =>
+            String(exercise.original_name || exercise.name).trim().toLowerCase() === String(payload.exercise_name || '').trim().toLowerCase()
+          );
+          if (index < 0) return;
+          restoredExercises[index] = payload.action === 'skip'
+            ? { ...restoredExercises[index], skipped: true, cue: 'You skipped the remaining sets for this exercise.' }
+            : {
+                ...restoredExercises[index],
+                name: String(payload.replacement_exercise || restoredExercises[index].name),
+                original_name: String(payload.exercise_name || restoredExercises[index].original_name || restoredExercises[index].name),
+                cue: 'Replacement for ' + String(payload.exercise_name || restoredExercises[index].name),
+                replaced: true, skipped: false,
+              };
+        });
         const startedAt = session.started_at || session.created_at;
         const startedAtMs = startedAt ? new Date(startedAt).getTime() : Date.now();
         setActiveSession({
-          ...session,
-          logs,
+          ...session, offline_local_id: commandSessionId, logs,
           startedAt: Number.isFinite(startedAtMs) ? startedAtMs : Date.now(),
         });
         setExercises(restoredExercises);
         const sessionPaused = restoredFromOfflineSnapshot
-          ? Boolean(localSnapshot?.isSessionPaused)
+          ? Boolean(localSnapshot?.isSessionPaused || commandSession?.status === 'paused')
           : session.status === 'paused';
         setIsSessionPaused(sessionPaused);
         setRestStartedAt(
@@ -679,8 +729,8 @@ function WorkoutHUD() {
 
   useEffect(() => {
     const sessionId = activeSession?.id;
-    const ownerId = String(user?.id || user?.user_id || '');
-    if (isRestoringSession || !sessionId || !ownerId) return undefined;
+    const queueId = commandSessionId;
+    if (isRestoringSession || !sessionId || !queueId || !ownerId) return undefined;
     let alive = true;
     void saveActiveWorkoutSnapshot(ownerId, {
       session: activeSession,
@@ -695,49 +745,65 @@ function WorkoutHUD() {
       if (alive) setSessionSnapshotError(true);
     });
     return () => { alive = false; };
-  }, [activeSession, exercises, activeIdx, isSessionPaused, restStartedAt, restTotal, isRestoringSession, user?.id, user?.user_id]);
+  }, [activeSession, exercises, activeIdx, isSessionPaused, restStartedAt, restTotal, isRestoringSession, ownerId, commandSessionId]);
 
   useEffect(() => {
-    const sessionId = activeSession?.id;
-    if (!sessionId) {
-      setPendingSetCount(0);
-      setPendingSyncBlocked(false);
+    if (isRestoringSession || !commandSessionId || !ownerId) {
+      if (!activeSession) { setPendingSetCount(0); setPendingSyncBlocked(false); }
       return undefined;
     }
-
     let alive = true;
     let syncing = false;
     const sync = async () => {
       if (syncing) return;
       syncing = true;
       try {
-        const before = await getPendingWorkoutSets(sessionId);
+        const before = await getPendingWorkoutCommands(ownerId, commandSessionId);
         if (alive) setPendingSetCount(before.length);
-        if (before.length > 0 && !isSessionPaused) {
-          const result = await syncPendingWorkoutSets(sessionId);
+        if (before.length > 0) {
+          const result = await syncPendingWorkoutSets(ownerId, commandSessionId);
           if (alive) {
             setPendingSetCount(result.remaining);
             setPendingSyncBlocked(result.blocked);
+            if (result.completed) Alert.alert('Workout completed', 'Your saved offline workout has synced and is now in Workout History.');
           }
         }
       } catch {
-        // Never discard unreadable pending writes. Keep a visible warning so
-        // the athlete knows not to finish or clear app data.
         if (alive) setPendingSetCount((count) => Math.max(count, 1));
-      } finally {
-        syncing = false;
-      }
+      } finally { syncing = false; }
     };
-
     void sync();
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void sync();
-    });
-    return () => {
-      alive = false;
-      subscription.remove();
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') void sync(); });
+    const interval = setInterval(() => void sync(), 15000);
+    return () => { alive = false; subscription.remove(); clearInterval(interval); };
+  }, [activeSession?.id, commandSessionId, ownerId, isRestoringSession]);
+
+  // Retry commands for sessions the athlete has already left, such as an
+  // abandon operation saved offline before leaving this screen.
+  useEffect(() => {
+    if (!ownerId || isRestoringSession) return undefined;
+    let alive = true;
+    let running = false;
+    const syncInactive = async () => {
+      if (running) return;
+      running = true;
+      try {
+        const saved = await getWorkoutCommandSessions(ownerId);
+        for (const item of saved) {
+          if (!alive) break;
+          if (item.localSessionId === commandSessionId) continue;
+          const commands = await getPendingWorkoutCommands(ownerId, item.localSessionId);
+          if (commands.length) await syncPendingWorkoutSets(ownerId, item.localSessionId);
+        }
+      } catch {
+        // Retain the local command log for a later foreground/interval pass.
+      } finally { running = false; }
     };
-  }, [activeSession?.id, isSessionPaused]);
+    void syncInactive();
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') void syncInactive(); });
+    const interval = setInterval(() => void syncInactive(), 20000);
+    return () => { alive = false; subscription.remove(); clearInterval(interval); };
+  }, [ownerId, commandSessionId, isRestoringSession]);
 
   // The elapsed clock and rest countdown update inside isolated child components.
 
@@ -1031,15 +1097,51 @@ function WorkoutHUD() {
       }
 
       const localSessionDate = approvedDraft.sessionDate || localDateKey();
-      // client_request_id is stable for this preview. A network retry returns
-      // the already-created session instead of opening a duplicate workout.
-      const created = await workoutApi.createSession({
+      const createPayload = {
         plan_id: approvedDraft.planId,
         plan_version_id: approvedDraft.versionId,
         client_request_id: approvedDraft.sessionRequestId,
         session_date: localSessionDate,
-      });
-      const serverSession = created.data;
+      };
+      let serverSession: any = null;
+      try {
+        const created = await workoutApi.createSession(createPayload);
+        serverSession = created.data;
+      } catch (createError: any) {
+        const status = Number(createError?.response?.status);
+        const transient = !createError?.response || status === 408 || status === 425
+          || status === 429 || (status >= 500 && status <= 599);
+        if (!transient || !ownerId) throw createError;
+        // Only a server-approved plan version can be started offline; the
+        // server revalidates that version when this command replays.
+        const localSessionId = 'local:' + approvedDraft.sessionRequestId;
+        const approvedWorkout = buildDraftPayload(exercises, approvedDraft).workout;
+        const createdAt = new Date().toISOString();
+        const localSession = {
+          id: localSessionId, offline_local_id: localSessionId,
+          client_request_id: approvedDraft.sessionRequestId,
+          plan_id: approvedDraft.planId, plan_version_id: approvedDraft.versionId,
+          session_date: localSessionDate, day_label: approvedDraft.name,
+          workout_type: approvedDraft.workoutType, muscle_groups: approvedDraft.muscleGroups,
+          planned_workout_snapshot: approvedWorkout,
+          status: 'active', completed: false,
+          started_at: createdAt, created_at: createdAt, logs: [], startedAt: Date.now(),
+        };
+        await createOfflineWorkoutSession(ownerId, {
+          localSessionId, createPayload, createRequestId: approvedDraft.sessionRequestId, localSession,
+        });
+        setActiveSession(localSession);
+        setIsOfflineSnapshotRestore(true);
+        setSessionSnapshotError(false);
+        setRestoredPlanUnavailable(false);
+        setActiveIdx(0);
+        setIsSessionPaused(false);
+        setRestStartedAt(null);
+        setPlanPreviewVisible(false);
+        setDraftPlan(null);
+        setPendingSetCount(1);
+        return;
+      }
       const startedAtValue = serverSession?.started_at || serverSession?.created_at;
       const startedAtMs = startedAtValue ? new Date(startedAtValue).getTime() : Date.now();
       setActiveSession({
@@ -1075,7 +1177,6 @@ function WorkoutHUD() {
   };
 
   const logSetMutation = useLogSet();
-  const completeSessionMutation = useCompleteSession();
 
   // PERF: this used to be `await workoutApi.logSet(...)` gating
   // *everything* — the haptic, the rest timer starting, the set counter
@@ -1125,15 +1226,17 @@ function WorkoutHUD() {
     setIsLogging(true);
     setTimeout(() => setIsLogging(false), 250);
 
+    const queueId = commandSessionId;
     const write = logSetMutation.mutateAsync({
-      sessionId: activeSession.id,
+      ownerId,
+      sessionId: queueId,
       ...logData,
-      client_request_id: `${activeSession.id}:${String(logData.exercise_name).toLowerCase()}:${logData.set_number}`,
+      client_request_id: `${queueId}:${String(logData.exercise_name).toLowerCase()}:${logData.set_number}`,
     });
     pendingSetWrites.current.add(write);
     void write.then(async (result) => {
       if (result.pending) {
-        const queued = await getPendingWorkoutSets(activeSession.id).catch(() => null);
+        const queued = await getPendingWorkoutCommands(ownerId, commandSessionId).catch(() => null);
         setPendingSetCount(queued ? queued.length : 1);
         setPendingSyncBlocked(Boolean(result.blocked));
         Alert.alert(
@@ -1147,7 +1250,7 @@ function WorkoutHUD() {
       // A queue-read failure after a successful network write must never be
       // mistaken for a failed set or decrement the visible exercise count.
       try {
-        const queued = await getPendingWorkoutSets(activeSession.id);
+        const queued = await getPendingWorkoutCommands(ownerId, commandSessionId);
         setPendingSetCount(queued.length);
         if (queued.length === 0) setPendingSyncBlocked(false);
       } catch {

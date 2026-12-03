@@ -74,7 +74,7 @@ export async function getActiveWorkoutSnapshot(ownerId: string): Promise<ActiveW
 export function saveActiveWorkoutSnapshot(ownerId: string, input: SnapshotInput): Promise<void> {
   return enqueueWrite(async () => {
     if (!ownerId || !input.session?.id) {
-      throw new Error('Only an authenticated, server-created workout session can be cached.');
+      throw new Error('Only an authenticated workout session with a durable local identity can be cached.');
     }
     // Preserve unreadable snapshots rather than overwriting a potentially
     // recoverable workout after a storage/JSON failure.
