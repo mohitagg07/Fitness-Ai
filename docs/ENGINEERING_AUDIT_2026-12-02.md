@@ -40,7 +40,8 @@ The complete source implementation for the first offline lifecycle pass is now o
 1. Apply v23 after migrations v21/v22 and verify decision_runs grants/RLS in the target Supabase project.
 2. Apply v24 after v19 before deploying the community leave endpoint.
 3. Configure one background worker instance. The API must not start APScheduler in each replica. Railway requires a separate worker service using `python worker.py` if scheduled automation is required.
-4. Test workout restoration, offline replay, push permissions/deep links and camera capture on physical iOS and Android devices.
+4. Apply `MIGRATION_v25_offline_workout_transitions.sql` after v14 before deploying the P1 client/server build.
+5. Test workout restoration, offline replay, duplicate retries, blocked-command recovery, push permissions/deep links and camera capture on physical iOS and Android devices.
 
 ## Verification boundaries
 
