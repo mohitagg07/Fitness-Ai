@@ -44,6 +44,10 @@ async def update_me(
     data = {k: v for k, v in payload.model_dump().items() if v is not None}
     if not data:
         raise HTTPException(400, "No fields to update")
+    if "full_name" in data:
+        data["full_name"] = data["full_name"].strip()
+        if not data["full_name"]:
+            raise HTTPException(422, "Full name cannot be empty")
     if "username" in data:
         data["username"] = data["username"].strip().lower()
     data["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -136,6 +140,48 @@ async def username_available(
     return {"available": len(res.data or []) == 0, "reason": None}
 
 
+@router.patch("/onboard/draft")
+async def save_onboarding_draft(
+    payload: ProfileUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    """Persist only validated fields while onboarding is still in progress."""
+    user_id = current_user["user_id"]
+    data = payload.model_dump(exclude_unset=True, exclude_none=True)
+    if not data:
+        raise HTTPException(400, "Add at least one profile detail before saving progress")
+
+    if "full_name" in data:
+        data["full_name"] = data["full_name"].strip()
+        if not data["full_name"]:
+            raise HTTPException(422, "Full name cannot be empty")
+
+    if "username" in data:
+        data["username"] = data["username"].strip().lower()
+        existing = (
+            get_supabase().table("profiles")
+            .select("id")
+            .eq("username", data["username"])
+            .neq("id", user_id)
+            .execute()
+        )
+        if existing.data:
+            raise HTTPException(409, "That username is already taken")
+
+    data.update({
+        "id": user_id,
+        "onboarding_complete": False,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    })
+    try:
+        result = get_supabase().table("profiles").upsert(data, on_conflict="id").execute()
+    except Exception as exc:
+        if "profiles_username_unique_idx" in str(exc) or "duplicate key" in str(exc).lower():
+            raise HTTPException(409, "That username is already taken") from exc
+        raise
+    return result.data[0] if result.data else data
+
+
 @router.post("/onboard", status_code=201)
 async def onboard(
     payload: ProfileCreate,
@@ -150,6 +196,8 @@ async def onboard(
     # profiles_username_unique_idx, and the raw Postgres unique-violation
     # was never caught below, so a taken username during onboarding
     # previously surfaced as a raw 500 instead of a clean 409.
+    if data.get("full_name"):
+        data["full_name"] = data["full_name"].strip()
     if data.get("username"):
         data["username"] = data["username"].strip().lower()
     data["id"] = user_id

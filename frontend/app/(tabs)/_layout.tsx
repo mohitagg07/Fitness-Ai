@@ -110,7 +110,8 @@ export default function TabsLayout() {
     };
 
     const redirectForOnboarding = (profile: any) => {
-      if (profile?.onboarding_complete !== false) return false;
+      // New accounts may not have a profiles row until their first draft save.
+      if (profile?.onboarding_complete !== false && profile?.id) return false;
       router.replace('/onboarding');
       return true;
     };

@@ -1,3 +1,5 @@
+import re
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Optional, List, Any, Literal
 from datetime import date, datetime
@@ -146,6 +148,20 @@ class TokenResponse(BaseModel):
     user_id: str
 
 
+_CLOCK_TIME_PATTERN = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+
+
+def _validate_profile_clock_time(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if not _CLOCK_TIME_PATTERN.fullmatch(cleaned):
+        raise ValueError("Time must use 24-hour HH:MM format (for example, 06:30).")
+    return cleaned
+
+
 # ─── Onboarding ──────────────────────────────────────────────────────────────
 
 class OnboardingCreate(BaseModel):
@@ -242,6 +258,11 @@ class ProfileCreate(BaseModel):
     workout_time_preference: Optional[WorkoutTimePreference] = None
     coach_style: CoachStyle = CoachStyle.friendly
 
+    @field_validator("wake_time", "sleep_time")
+    @classmethod
+    def validate_clock_fields(cls, value):
+        return _validate_profile_clock_time(value)
+
 
 class ProfileUpdate(BaseModel):
     """Partial profile update — all fields optional."""
@@ -275,6 +296,11 @@ class ProfileUpdate(BaseModel):
     sleep_time: Optional[str] = None
     workout_time_preference: Optional[WorkoutTimePreference] = None
     coach_style: Optional[CoachStyle] = None
+
+    @field_validator("wake_time", "sleep_time")
+    @classmethod
+    def validate_clock_fields(cls, value):
+        return _validate_profile_clock_time(value)
 
 
 # ─── Injury Profile ───────────────────────────────────────────────────────────

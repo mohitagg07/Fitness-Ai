@@ -27,7 +27,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { profileApi } from '../../utils/api';
-import { actions } from '../../store';
+import { actions, useStore } from '../../store';
+import { storage } from '../../utils/storage';
 import { queryClient } from '../../lib/queryClient';
 import { qk } from '../../lib/queryKeys';
 import { COLORS, alpha } from '../../theme/colors';
@@ -161,8 +162,55 @@ function isSlideValid(slide: number, form: FormState, usernameStatus: UsernameSt
   }
 }
 
+function formFromProfile(profile: any): FormState {
+  return {
+    ...initialForm,
+    full_name: String(profile?.full_name || ""),
+    username: String(profile?.username || ""),
+    // The server stores age, not DOB. Never guess a calendar date from age.
+    // DOB is restored only from the encrypted local onboarding draft.
+    dob: "",
+    gender: profile?.gender || null,
+    height_cm: profile?.height_cm == null ? "" : String(profile.height_cm),
+    weight_kg: profile?.weight_kg == null ? "" : String(profile.weight_kg),
+    target_weight_kg: profile?.target_weight_kg == null ? "" : String(profile.target_weight_kg),
+    goal: profile?.goal || null,
+    experience_level: profile?.experience_level || null,
+    gym_or_home: profile?.gym_or_home || null,
+    equipment: Array.isArray(profile?.equipment) ? profile.equipment : [],
+    workout_days_per_week: Number(profile?.workout_days_per_week) || 4,
+    food_preference: profile?.food_preference || null,
+    coach_style: profile?.coach_style || null,
+  };
+}
+
+function onboardingDraftPayload(form: FormState): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    full_name: form.full_name.trim(),
+    username: form.username.trim().toLowerCase(),
+    age: ageFromDob(form.dob),
+    gender: form.gender,
+    height_cm: form.height_cm.trim() ? Number(form.height_cm) : undefined,
+    weight_kg: form.weight_kg.trim() ? Number(form.weight_kg) : undefined,
+    target_weight_kg: form.target_weight_kg.trim() ? Number(form.target_weight_kg) : undefined,
+    goal: form.goal,
+    experience_level: form.experience_level,
+    gym_or_home: form.gym_or_home,
+    equipment: form.equipment,
+    workout_days_per_week: form.workout_days_per_week,
+    food_preference: form.food_preference,
+    coach_style: form.coach_style,
+  };
+  return Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined && value !== null));
+}
+
 export default function OnboardingScreen() {
   const scrollRef = useRef<ScrollView>(null);
+  const user = useStore((state) => state.user);
+  const userId = String(user?.id || user?.user_id || "current");
+  const draftStorageKey = `vyrn_onboarding_draft_v1:${userId}`;
+  const draftWriteRef = useRef<Promise<void>>(Promise.resolve());
+  const [draftReady, setDraftReady] = useState(false);
   const [slide, setSlide] = useState(0);
   const [form, setForm] = useState<FormState>(initialForm);
   // Lives here (not inside SlideWelcome) because handleNext's validity gate
@@ -177,6 +225,64 @@ export default function OnboardingScreen() {
   // away — a bare instant redirect reads as the app not having registered
   // the tap at all.
   const [showSuccess, setShowSuccess] = useState(false);
+
+  // Restore the local draft before persisting anything. A damaged draft does
+  // not block onboarding; saved server fields are a fallback on other devices.
+  useEffect(() => {
+    let active = true;
+    const restoreDraft = async () => {
+      let restoredLocalDraft = false;
+      try {
+        const raw = await storage.getItem(draftStorageKey);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved?.version === 1 && saved.form && typeof saved.form === "object") {
+            setForm({
+              ...initialForm,
+              ...saved.form,
+              equipment: Array.isArray(saved.form.equipment) ? saved.form.equipment : [],
+            });
+            setSlide(Math.max(0, Math.min(SLIDE_COUNT - 1, Number(saved.slide) || 0)));
+            restoredLocalDraft = true;
+          }
+        }
+      } catch {
+        // A damaged local draft must not prevent fresh onboarding.
+      }
+
+      if (!restoredLocalDraft) {
+        try {
+          const response = await profileApi.getMe();
+          const savedProfile = response.data?.profile || {};
+          if (savedProfile.id || savedProfile.full_name) setForm(formFromProfile(savedProfile));
+        } catch {
+          // The blank form remains usable when the network is unavailable.
+        }
+      }
+      if (active) setDraftReady(true);
+    };
+    void restoreDraft();
+    return () => { active = false; };
+  }, [draftStorageKey]);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    scrollRef.current?.scrollTo({ x: slide * SCREEN_W, animated: false });
+  }, [draftReady, slide]);
+
+  // SecureStore (native) / local device storage (web) keeps the latest
+  // partially completed form and slide position, even before Next is tapped.
+  useEffect(() => {
+    if (!draftReady) return;
+    const snapshot = JSON.stringify({ version: 1, slide, form });
+    const timer = setTimeout(() => {
+      draftWriteRef.current = draftWriteRef.current
+        .catch(() => undefined)
+        .then(() => storage.setItem(draftStorageKey, snapshot))
+        .catch(() => undefined);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [draftReady, draftStorageKey, form, slide]);
 
   // Session-lifetime cache: once a username has been checked, never hit the
   // backend for that exact string again in this onboarding session — covers
@@ -267,6 +373,23 @@ export default function OnboardingScreen() {
     Keyboard.dismiss();
 
     if (slide < SLIDE_COUNT - 1) {
+      try {
+        const response = await profileApi.saveOnboardingDraft(onboardingDraftPayload(form));
+        const savedProfile = response.data || {};
+        actions.updateProfile(savedProfile);
+        queryClient.setQueryData(qk.profile.me(), (current: any) => ({
+          ...(current || {}),
+          profile: { ...(current?.profile || {}), ...savedProfile },
+        }));
+      } catch (draftError: any) {
+        if (draftError?.response?.status === 409) {
+          setUsernameStatus("taken");
+          setError("That username has just been taken. Choose another one before continuing.");
+          return;
+        }
+        // Device-local progress remains available; don't trap the user offline.
+        setError("Progress is saved on this device. Account sync is unavailable right now; it will retry when you continue.");
+      }
       goToSlide(slide + 1);
       return;
     }
@@ -292,6 +415,12 @@ export default function OnboardingScreen() {
         food_preference: form.food_preference ?? undefined,
         coach_style: form.coach_style,
       });
+      try {
+        await draftWriteRef.current;
+        await storage.deleteItem(draftStorageKey);
+      } catch {
+        // The server's completed profile is authoritative if local cleanup fails.
+      }
       // Previously the store was never updated here, so the Dashboard
       // (which reads profile.goal / profile.full_name from the store, not
       // from a fetch of its own) showed stale/empty values immediately
@@ -323,7 +452,7 @@ export default function OnboardingScreen() {
       );
       setSubmitting(false);
     }
-  }, [slide, form, usernameStatus, goToSlide]);
+  }, [slide, form, usernameStatus, goToSlide, draftStorageKey]);
 
   const handleBack = useCallback(() => {
     if (slide === 0) return;
@@ -335,9 +464,11 @@ export default function OnboardingScreen() {
   // narrate what's happening instead of leaving a bare spinner to guess at.
   const footerCaption = submitting
     ? 'Creating account…'
+    : !draftReady
+    ? 'Restoring saved progress…'
     : isCheckingUsername
     ? 'Checking username…'
-    : null;
+    : 'Progress saves on this device as you go.';
 
   return (
     <View style={styles.bg}>
@@ -414,7 +545,7 @@ export default function OnboardingScreen() {
           <ProgressRing progress={(slide + 1) / SLIDE_COUNT}>
             <Pressable
               onPress={handleNext}
-              disabled={submitting || isCheckingUsername}
+              disabled={submitting || isCheckingUsername || !draftReady}
               style={[
                 styles.nextButton,
                 (submitting || isCheckingUsername) && styles.nextButtonBusy,

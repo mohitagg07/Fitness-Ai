@@ -120,6 +120,26 @@ interface PR { id: string; exercise_name: string; weight_kg: number; reps: numbe
 // reuse the exact same useMissionSummary/useWeeklyStats queries Home
 // already fires, so Profile and Home de-dupe into one request instead of
 // two, and a warm return to this tab renders instantly from cache.
+function missingProfileContext(profile: Profile): string[] {
+  const missing: string[] = [];
+  if (!profile.goal) missing.push("training goal");
+  if (!profile.experience_level) missing.push("experience level");
+  if (!profile.gym_or_home) missing.push("training location");
+  if (!profile.workout_days_per_week) missing.push("training days");
+  if (!profile.equipment?.length && profile.gym_or_home !== "home") missing.push("available equipment");
+  if (!profile.workout_time_preference) missing.push("preferred workout time");
+  if (!profile.food_preference) missing.push("diet preference");
+  return missing;
+}
+
+function optionalNumber(value: string): number | undefined {
+  if (!value.trim()) return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+const CLOCK_TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
 export default function ProfileScreen() {
   const responsive = useResponsiveLayout();
   const insets = useSafeAreaInsets();
@@ -251,6 +271,7 @@ export default function ProfileScreen() {
   const bmi = profile.height_cm && profile.weight_kg
     ? +(profile.weight_kg / ((profile.height_cm / 100) ** 2)).toFixed(1)
     : null;
+  const missingProfileItems = missingProfileContext(profile);
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.background }}>
@@ -345,6 +366,24 @@ export default function ProfileScreen() {
           <Stat label="AGE" value={profile.age ? `${profile.age}` : '—'} />
           <Stat label="BMI" value={bmi ? `${bmi}` : '—'} />
         </View></Reveal>
+
+        {missingProfileItems.length > 0 && (
+          <View style={[styles.card, styles.completionCard]}>
+            <View style={styles.cardLabelRow}>
+              <Ionicons name="options-outline" size={14} color={COLORS.primaryBlue} />
+              <Text style={styles.cardLabel}>PERSONALISATION</Text>
+              <Text style={styles.completionCount}>{7 - missingProfileItems.length}/7</Text>
+            </View>
+            <Text style={styles.completionTitle}>Make your coaching more personal</Text>
+            <Text style={styles.emptyHint}>
+              VYRN may keep suggestions general or ask follow-up questions until you add {missingProfileItems.slice(0, 3).join(", ")}{missingProfileItems.length > 3 ? " and other details" : ""}.
+            </Text>
+            <PressableScale style={styles.completionAction} onPress={() => setEditVisible(true)} accessibilityRole="button" accessibilityLabel="Complete profile details">
+              <Text style={styles.completionActionText}>Complete profile</Text>
+              <Ionicons name="arrow-forward" size={14} color={COLORS.background} />
+            </PressableScale>
+          </View>
+        )}
 
         <Reveal delay={135}>
         {/* Training preferences */}
@@ -592,15 +631,39 @@ function EditProfileModal({
   };
 
   const save = async () => {
-    if (form.height_cm != null && (form.height_cm < 100 || form.height_cm > 250)) {
-      Alert.alert('Check height', 'Height should be between 100–250 cm.'); return;
+    const name = String(form.full_name || "").trim();
+    if (!name || name.length > 100) {
+      Alert.alert("Check name", "Enter a name between 1 and 100 characters."); return;
     }
-    if (form.weight_kg != null && (form.weight_kg < 30 || form.weight_kg > 300)) {
-      Alert.alert('Check weight', 'Weight should be between 30–300 kg.'); return;
+    if (form.username && !/^[a-zA-Z0-9_.]{3,30}$/.test(form.username.trim())) {
+      Alert.alert("Check username", "Use 3–30 letters, numbers, underscores or dots."); return;
+    }
+    if (form.age != null && (!Number.isInteger(form.age) || form.age < 13 || form.age > 80)) {
+      Alert.alert("Check age", "Age must be a whole number from 13 to 80."); return;
+    }
+    if (form.height_cm != null && (!Number.isFinite(form.height_cm) || form.height_cm <= 100 || form.height_cm >= 250)) {
+      Alert.alert("Check height", "Height must be greater than 100 cm and less than 250 cm."); return;
+    }
+    if (form.weight_kg != null && (!Number.isFinite(form.weight_kg) || form.weight_kg <= 30 || form.weight_kg >= 300)) {
+      Alert.alert("Check weight", "Weight must be greater than 30 kg and less than 300 kg."); return;
+    }
+    if (form.target_weight_kg != null && (!Number.isFinite(form.target_weight_kg) || form.target_weight_kg <= 30 || form.target_weight_kg >= 300)) {
+      Alert.alert("Check target weight", "Target weight must be greater than 30 kg and less than 300 kg."); return;
+    }
+    if (form.body_fat_pct != null && (!Number.isFinite(form.body_fat_pct) || form.body_fat_pct < 0 || form.body_fat_pct > 60)) {
+      Alert.alert("Check body fat", "Body fat must be between 0 and 60 percent."); return;
+    }
+    if (form.wake_time && !CLOCK_TIME_RE.test(form.wake_time)) {
+      Alert.alert("Check wake time", "Use 24-hour HH:MM format, for example 06:30."); return;
+    }
+    if (form.sleep_time && !CLOCK_TIME_RE.test(form.sleep_time)) {
+      Alert.alert("Check sleep time", "Use 24-hour HH:MM format, for example 22:30."); return;
     }
     try {
       const payload: any = {
-        full_name: form.full_name, age: form.age, gender: form.gender,
+        full_name: name,
+        username: form.username?.trim() || undefined,
+        age: form.age, gender: form.gender,
         height_cm: form.height_cm, weight_kg: form.weight_kg,
         target_weight_kg: form.target_weight_kg, body_fat_pct: form.body_fat_pct,
         goal: form.goal, experience_level: form.experience_level, activity_level: form.activity_level,
@@ -634,19 +697,21 @@ function EditProfileModal({
           <Section title="BASICS">
             <FieldLabel text="Full name" />
             <TextInput style={styles.input} value={form.full_name || ''} onChangeText={(v) => set('full_name', v)} placeholder="Your name" placeholderTextColor={COLORS.textMuted} />
+            <FieldLabel text="Username" />
+            <TextInput style={styles.input} value={form.username || ''} onChangeText={(v) => set('username', v)} autoCapitalize="none" autoCorrect={false} placeholder="Your username" placeholderTextColor={COLORS.textMuted} />
 
             <Row>
-              <Col><FieldLabel text="Age" /><TextInput style={styles.input} value={form.age ? String(form.age) : ''} onChangeText={(v) => set('age', parseInt(v, 10) || undefined)} keyboardType="number-pad" placeholder="—" placeholderTextColor={COLORS.textMuted} /></Col>
+              <Col><FieldLabel text="Age" /><TextInput style={styles.input} value={form.age ? String(form.age) : ''} onChangeText={(v) => set('age', v.trim() === '' ? undefined : Number(v))} keyboardType="number-pad" placeholder="—" placeholderTextColor={COLORS.textMuted} /></Col>
               <Col><FieldLabel text="Gender" /><SegmentedRow options={GENDERS} value={form.gender} onChange={(v) => set('gender', v)} /></Col>
             </Row>
 
             <Row>
-              <Col><FieldLabel text="Height (cm)" /><TextInput style={styles.input} value={form.height_cm ? String(form.height_cm) : ''} onChangeText={(v) => set('height_cm', parseFloat(v) || undefined)} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={COLORS.textMuted} /></Col>
-              <Col><FieldLabel text="Weight (kg)" /><TextInput style={styles.input} value={form.weight_kg ? String(form.weight_kg) : ''} onChangeText={(v) => set('weight_kg', parseFloat(v) || undefined)} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={COLORS.textMuted} /></Col>
+              <Col><FieldLabel text="Height (cm)" /><TextInput style={styles.input} value={form.height_cm ? String(form.height_cm) : ''} onChangeText={(v) => set('height_cm', optionalNumber(v))} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={COLORS.textMuted} /></Col>
+              <Col><FieldLabel text="Weight (kg)" /><TextInput style={styles.input} value={form.weight_kg ? String(form.weight_kg) : ''} onChangeText={(v) => set('weight_kg', optionalNumber(v))} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={COLORS.textMuted} /></Col>
             </Row>
             <Row>
-              <Col><FieldLabel text="Target weight (kg)" /><TextInput style={styles.input} value={form.target_weight_kg ? String(form.target_weight_kg) : ''} onChangeText={(v) => set('target_weight_kg', parseFloat(v) || undefined)} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={COLORS.textMuted} /></Col>
-              <Col><FieldLabel text="Body fat %" /><TextInput style={styles.input} value={form.body_fat_pct ? String(form.body_fat_pct) : ''} onChangeText={(v) => set('body_fat_pct', parseFloat(v) || undefined)} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={COLORS.textMuted} /></Col>
+              <Col><FieldLabel text="Target weight (kg)" /><TextInput style={styles.input} value={form.target_weight_kg ? String(form.target_weight_kg) : ''} onChangeText={(v) => set('target_weight_kg', optionalNumber(v))} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={COLORS.textMuted} /></Col>
+              <Col><FieldLabel text="Body fat %" /><TextInput style={styles.input} value={form.body_fat_pct ? String(form.body_fat_pct) : ''} onChangeText={(v) => set('body_fat_pct', optionalNumber(v))} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={COLORS.textMuted} /></Col>
             </Row>
           </Section>
 
@@ -806,6 +871,11 @@ const styles = StyleSheet.create({
     padding: 16, marginHorizontal: 14, marginBottom: 11,
     borderWidth: 1, borderColor: COLORS.border,
   },
+  completionCard: { borderColor: alpha(COLORS.primaryBlue, 0.35) },
+  completionCount: { marginLeft: "auto", color: COLORS.primaryBlue, fontFamily: FONTS.bold, fontSize: 10 },
+  completionTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 14, marginBottom: 6 },
+  completionAction: { minHeight: 40, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 13, marginTop: 12, borderRadius: 10, backgroundColor: COLORS.primaryGreen },
+  completionActionText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 11 },
   cardLabel: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 11, fontWeight: '700', letterSpacing: 1.0 },
   cardLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
 

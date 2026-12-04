@@ -175,6 +175,7 @@ export const profileApi = {
   getMe: () => api.get('/profile/me'),
   updateMe: (data: any) => api.put('/profile/me', data),
   onboard: (data: any) => api.post('/profile/onboard', data),
+  saveOnboardingDraft: (data: any) => api.patch('/profile/onboard/draft', data),
   // Live check backing the identity screen's "✓ Available" indicator.
   // Debounce the caller side — this fires one request per call.
   checkUsername: (username: string) =>

@@ -242,6 +242,7 @@ export default function CoachMemoryModal({ visible, onClose }: { visible: boolea
             )}
 
             <Text style={styles.sectionLabel}>ADD A FACT</Text>
+            <Text style={styles.privacyNote}>Save durable training preferences here. Keep medical details, injuries, diagnoses, medication and allergies in the structured profile controls instead.</Text>
             <View style={styles.card}>
               <TextInput value={memoryDraft} onChangeText={setMemoryDraft}
                 placeholder="Example: I prefer training after work."

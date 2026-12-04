@@ -1464,15 +1464,6 @@ _MEMORY_CAPTURE_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
 
     ),
     (
-        "injury",
-        re.compile(
-            r"^(?:i have (?:a )?(?:(?:recurring|chronic|ongoing|diagnosed) )?"
-            r"(?:pain|injury|restriction) in\b"
-            r"|my (?:left |right )?(?:knee|shoulder|back|wrist|hip|ankle) "
-            r"(?:has a chronic issue|is chronically injured)\b)"
-        ),
-    ),
-    (
         "equipment",
         re.compile(
             r"^(?:i (?:train|work out) at home\b|i only have\b|my gym has\b"
@@ -1499,8 +1490,11 @@ _MEMORY_CAPTURE_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
 _MEMORY_UNCERTAINTY = re.compile(
     r"\b(?:if i|what if|suppose|hypothetically|imagine|my friend|someone else)\b"
 )
-_MEMORY_NEGATION = re.compile(
-    r"\b(?:no longer|does not|doesn't|is not|isn't|was not|wasn't|never had)\b"
+_MEMORY_SENSITIVE_CONTENT = re.compile(
+    r"\\b(?:allerg(?:y|ies|ic)|intoleran(?:t|ce)|diagnos(?:ed|is)|medication|medicine|"
+    r"prescription|doctor|medical|injur(?:y|ies|ed)|pain|symptom|condition|disorder|"
+    r"disease|pregnan(?:t|cy)|disabilit(?:y|ies)|mental health|depress(?:ed|ion)|"
+    r"anxiety|adhd|autism|asthma|diabetes|hypertension|thyroid|epilepsy|cancer)\\b"
 )
 _MEMORY_FOOD_CONTEXT = re.compile(
     r"\b(?:vegetarian|vegan|paneer|oats|milk|dairy|egg|eggs|chicken|fish|meat|"
@@ -1511,9 +1505,11 @@ _MEMORY_FOOD_CONTEXT = re.compile(
 def _auto_extract_memories(user_id: str, message: str) -> None:
     """Store only explicit, durable first-person facts when consent is enabled.
 
-    This deliberately avoids an LLM extraction call: speculative questions,
-    negated symptoms and hypothetical examples must not become remembered
-    facts. Less certain facts can still be saved manually by the athlete.
+    This deliberately avoids an LLM extraction call. Speculative statements and
+    sensitive health details (including injuries, symptoms, diagnoses, medication
+    and allergies) are never auto-saved, even after opt-in. Those details belong
+    in the explicit structured profile controls. Less certain facts can still be
+    saved manually by the athlete.
     """
     if not isinstance(message, str):
         return
@@ -1522,7 +1518,7 @@ def _auto_extract_memories(user_id: str, message: str) -> None:
         return
 
     msg_lower = fact.lower()
-    if _MEMORY_UNCERTAINTY.search(msg_lower):
+    if _MEMORY_UNCERTAINTY.search(msg_lower) or _MEMORY_SENSITIVE_CONTENT.search(msg_lower):
         return
 
     for category, pattern in _MEMORY_CAPTURE_RULES:
@@ -1530,8 +1526,6 @@ def _auto_extract_memories(user_id: str, message: str) -> None:
             continue
         if category == "food_preference" and not _MEMORY_FOOD_CONTEXT.search(msg_lower):
             continue
-        if category == "injury" and _MEMORY_NEGATION.search(msg_lower):
-            return
         # Store the athlete's own words, not a model-generated paraphrase.
         remember(user_id, fact, category=category)
         return
