@@ -1491,10 +1491,10 @@ _MEMORY_UNCERTAINTY = re.compile(
     r"\b(?:if i|what if|suppose|hypothetically|imagine|my friend|someone else)\b"
 )
 _MEMORY_SENSITIVE_CONTENT = re.compile(
-    r"\\b(?:allerg(?:y|ies|ic)|intoleran(?:t|ce)|diagnos(?:ed|is)|medication|medicine|"
+    r"\b(?:allerg(?:y|ies|ic)|intoleran(?:t|ce)|diagnos(?:ed|is)|medication|medicine|"
     r"prescription|doctor|medical|injur(?:y|ies|ed)|pain|symptom|condition|disorder|"
     r"disease|pregnan(?:t|cy)|disabilit(?:y|ies)|mental health|depress(?:ed|ion)|"
-    r"anxiety|adhd|autism|asthma|diabetes|hypertension|thyroid|epilepsy|cancer)\\b"
+    r"anxiety|adhd|autism|asthma|diabetes|hypertension|thyroid|epilepsy|cancer)\b"
 )
 _MEMORY_FOOD_CONTEXT = re.compile(
     r"\b(?:vegetarian|vegan|paneer|oats|milk|dairy|egg|eggs|chicken|fish|meat|"
