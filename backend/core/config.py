@@ -1,10 +1,12 @@
 import logging
 from pydantic import Field, AliasChoices
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
     # LLM
     openai_api_key: str = ""
     gemini_api_key: str = ""
@@ -65,11 +67,6 @@ class Settings(BaseSettings):
             "http://127.0.0.1:8081",
         })
         return sorted(origins)
-
-    class Config:
-        env_file = ".env"
-        extra = "ignore"
-
 
 @lru_cache()
 def get_settings() -> Settings:

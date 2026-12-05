@@ -325,7 +325,7 @@ export default function WeeklyReviewScreen() {
             Comparisons use the same exercise and rep band. Volume is logged load × reps, not a direct measure of muscle growth. RPE includes only sets you rated.
           </Text>
           {review.performance_summary.current_window && (
-            <Text style={{ color: COLORS.textDim, fontSize: 9, marginTop: 5 }}>
+            <Text style={{ color: COLORS.textDim, fontSize: 10, marginTop: 5 }}>
               Current window: {review.performance_summary.current_window.start} to {review.performance_summary.current_window.end}
             </Text>
           )}
@@ -592,7 +592,7 @@ const styles = StyleSheet.create({
   performanceMeta: { color: COLORS.textDim, fontSize: 10 },
   performanceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   performanceTile: { flex: 1, minWidth: 125, padding: 11, borderRadius: 12, backgroundColor: '#101820', borderWidth: 1, borderColor: '#202B31', gap: 4 },
-  performanceLabel: { color: COLORS.textDim, fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
+  performanceLabel: { color: COLORS.textDim, fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
   performanceValue: { color: COLORS.text, fontSize: 17, fontWeight: '800' },
   performanceDetail: { color: COLORS.textMuted, fontSize: 10, lineHeight: 14 },
   performanceCompareHeader: { marginTop: 15, marginBottom: 6, gap: 3 },

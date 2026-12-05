@@ -143,7 +143,7 @@ Recall fetches the athlete's saved facts and ranks them with local token/categor
 │  │  parse_input_node                                │   │
 │  │    → evaluate_fatigue_node                       │   │
 │  │      → retrieve_guardrails_node  (ChromaDB)      │   │
-│  │        → recall_memory_node      (ChromaDB)      │   │
+│  │        → recall_memory_node      (Supabase)       │   │
 │  │          → build_workout_node    (Groq LLM)      │   │
 │  └──────────────────────────────────────────────────┘   │
 │                                                         │
@@ -186,7 +186,8 @@ Recall fetches the athlete's saved facts and ranks them with local token/categor
 14. [Production Roadmap](#14-production-roadmap)
 15. [Deployment](#15-deployment)
 16. [Security](#16-security)
-17. [Current Engineering Audit](docs/ENGINEERING_AUDIT_2026-12-02.md)
+17. [Current Engineering Audit](docs/ENGINEERING_AUDIT_2026-12-05.md)
+18. [Previous Engineering Audit](docs/ENGINEERING_AUDIT_2026-12-02.md)
 
 ---
 
@@ -362,7 +363,7 @@ run_coach() → LangGraph graph:
   parse_input_node
     → evaluate_fatigue_node
       → retrieve_guardrails_node  (ChromaDB: injury-specific safety rules)
-        → recall_memory_node      (ChromaDB: user long-term preferences)
+        → recall_memory_node      (Supabase: consented user memory)
           → build_workout_node    (Groq LLM → structured JSON)
   ↓
 Returns structured_decision:
@@ -377,14 +378,13 @@ CoachScreen picks card based on response_type:
   └── "chat"            → ChatBubble
 ```
 
-### ChromaDB — two collections
+### ChromaDB — safety guardrails
 
 | Collection | Purpose | Populated by |
 |---|---|---|
 | `vyrn_guardrails` | Biomechanical safety rules (e.g. "barbell OHP contraindicated for shoulder impingement") | `seed_guardrails()` on startup |
-| `vyrn_user_memory` | Per-user durable facts (schedule, food preferences, injuries from chat) | `_auto_extract_memories()` after every coach message |
 
-Both use `LocalHashEmbeddingFunction` (256-dim deterministic hash — no ONNX model download required). Both self-heal dimension mismatches on first use.
+The collection uses `LocalHashEmbeddingFunction` (256-dim deterministic hash — no ONNX model download required) and self-heals dimension mismatches on first use. Personal Coach memory is stored in Supabase, scoped by `user_id`, and protected by the database policies described above.
 
 ---
 
@@ -713,7 +713,7 @@ All routes require `Authorization: Bearer <token>` except `/api/auth/*`.
 parse_input_node          Extract exercise data from message (LLM JSON parse)
 evaluate_fatigue_node     Update CNS fatigue based on RPE + compound lift flags
 retrieve_guardrails_node  ChromaDB query: injury-relevant safety rules
-recall_memory_node        ChromaDB query: user's stored habits and preferences
+recall_memory_node        Supabase query: the user's consented, saved preferences
 build_workout_node        Groq LLM call → structured JSON response
 ```
 
@@ -769,7 +769,7 @@ The system prompt in `build_workout_node` injects:
 - Current CNS fatigue and computed recovery percentage
 - Weight caps = `PR × 1.05` — the LLM cannot prescribe weights above this (anti-hallucination guardrail)
 - Relevant safety rules retrieved from ChromaDB (injury-specific)
-- Long-term memory facts recalled from ChromaDB
+- Consented long-term memory facts recalled from Supabase
 - Last 10 conversation turns for continuity
 
 ### Coach personality system
@@ -798,12 +798,12 @@ The personality injects a tone modifier into the system prompt — same intellig
 
 ### Memory extraction
 
-After every coach message, `_auto_extract_memories()` runs:
+Memory capture runs only when the athlete enables it in their profile. After a coach message:
 
 1. **Fast path:** keyword matching for schedule / food / injury / equipment signals
-2. **LLM path:** for messages over 8 words, Groq decides if there's a durable fact worth storing
-3. **Storage:** facts stored in `vyrn_user_memory` with category tags
-4. **Recall:** retrieved on next conversation via `recall_memory_node`
+2. **Capture:** conservative first-person pattern rules identify a durable fact; no LLM summarizer reviews every conversation
+3. **Storage:** facts are stored in the user's Supabase conversation records with category tags
+4. **Recall:** the user-scoped records are retrieved by `recall_memory_node`; lexical relevance and recency are used, not vector search
 
 ### AI Decision Center — confidence calculation
 
@@ -1000,7 +1000,7 @@ Unpinned `fastapi` and `starlette` caused all registered routes to disappear aft
 | Item | Impact | Suggested approach |
 |---|---|---|
 | Rate limiting on `/api/coach/chat` | Prevents Groq API cost abuse | `slowapi` per-user limiter, 20 req/hour |
-| ChromaDB persistence across Render deploys | User memories survive redeployment | Mount a Render disk, or migrate to Pinecone/Qdrant |
+| ChromaDB persistence across Render deploys | Safety guardrails are re-seeded on startup; Coach memory is stored in Supabase | A persistent disk is optional for local guardrail state |
 | JWT refresh token | Silent re-auth after 30-day expiry | Add `/api/auth/refresh` + axios interceptor |
 | Coach Brain LLM call (still serial) | Dashboard cold start ~5–8s | Move to `asyncio.gather()` alongside other agents |
 | Onboarding resume support | Users stuck if they close mid-flow | Add `onboarding_step` field, resume from last step |
@@ -1008,13 +1008,9 @@ Unpinned `fastapi` and `starlette` caused all registered routes to disappear aft
 | AI simulation ("What if?") | "What if I add 250 calories?" → predicted outcome | Extend DecisionCenter with scenario projection |
 | Decision history log | Every recommendation saved with evidence trail | Extend `ai_timeline_events` with `evidence` JSON column |
 
-### ChromaDB on Render (free tier)
+### ChromaDB on Render
 
-Render's free tier has no persistent disk — `chroma_store/` is wiped on every deploy. Guardrails are auto-reseeded (no problem). User memories are lost. Options:
-
-1. **Render disk (paid):** mount at `/chroma_store`, set `CHROMA_PERSIST_DIR=/chroma_store`
-2. **Pinecone:** replace `LocalHashEmbeddingFunction` with Pinecone SDK; update `chroma_client.py` and `memory_client.py`
-3. **Accept loss during free tier:** guardrails always recover; only personal memory is lost
+ChromaDB stores the static safety-guardrail collection, which is re-seeded on startup. Personal Coach memory is persisted in Supabase, so it does not depend on a Render disk. A persistent disk is only needed if local guardrail state must survive restarts.
 
 ---
 
@@ -1116,15 +1112,13 @@ uvicorn main:app --reload --log-level debug
 # Test Groq directly
 python backend/test_groq.py
 
-# Inspect ChromaDB state
+# Inspect the safety guardrail collection
 python3 -c "
 import chromadb
 c = chromadb.PersistentClient('./chroma_store')
 print(c.list_collections())
 g = c.get_collection('vyrn_guardrails')
-m = c.get_collection('vyrn_user_memory')
 print(g.count(), 'guardrail docs')
-print(m.count(), 'memory facts')
 "
 ```
 

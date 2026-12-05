@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   headingText: {
     color: COLORS.textSecondary,
     fontFamily: FONTS.bold,
-    fontSize: 9,
+    fontSize: 10,
     letterSpacing: 1.2,
   },
   description: {
@@ -332,5 +332,5 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryGreen,
   },
   saveText: { color: COLORS.background, fontFamily: FONTS.bold, fontSize: 10 },
-  footer: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 14 },
+  footer: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14 },
 });

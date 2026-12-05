@@ -66,6 +66,9 @@ jobs:
       - name: TypeScript check
         run: npm run typecheck
 
+      - name: Check UI text legibility
+        run: npm run check:ui-typography
+
       - name: Check Expo package compatibility
         run: npx expo install --check
 

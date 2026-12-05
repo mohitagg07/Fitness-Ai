@@ -1,5 +1,7 @@
 # VYRN Engineering Audit — 2 December 2026
 
+> Historical audit for the 2 December main revision. The repository has since advanced through the 4 December Sprint 5 work; see [the current engineering audit](ENGINEERING_AUDIT_2026-12-05.md) for the 5 December state.
+
 This report records the source-level engineering audit completed against `main`. It separates changes implemented in source from migration and real-world validation requirements.
 
 ## Implemented

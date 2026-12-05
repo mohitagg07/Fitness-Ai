@@ -141,6 +141,7 @@ export default function RegisterScreen() {
               onChangeText={setFullName}
               placeholder="Your name"
               placeholderTextColor={COLORS.textDim}
+              accessibilityLabel="Full name"
               style={styles.input}
               autoCapitalize="words"
               autoCorrect={false}
@@ -157,6 +158,7 @@ export default function RegisterScreen() {
               onChangeText={setEmail}
               placeholder="you@example.com"
               placeholderTextColor={COLORS.textDim}
+              accessibilityLabel="Email address"
               style={styles.input}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -174,13 +176,20 @@ export default function RegisterScreen() {
               onChangeText={setPassword}
               placeholder="At least 8 characters"
               placeholderTextColor={COLORS.textDim}
+              accessibilityLabel="Password, at least 8 characters"
               style={styles.input}
               secureTextEntry={!showPassword}
               textContentType="newPassword"
               returnKeyType="go"
               onSubmitEditing={() => void handleRegister()}
             />
-            <PressableScale onPress={() => setShowPassword((value) => !value)} hitSlop={8}>
+            <PressableScale
+              onPress={() => setShowPassword((value) => !value)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              accessibilityState={{ selected: showPassword }}
+            >
               <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={COLORS.textMuted} />
             </PressableScale>
           </View>
@@ -214,7 +223,7 @@ const styles = StyleSheet.create({
   heroBrand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wordmark: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 17, letterSpacing: 2.2 },
   heroCopy: { gap: 6, paddingBottom: 2 },
-  eyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1.4 },
+  eyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.4 },
   heroTitle: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 33, letterSpacing: -0.6, maxWidth: 330 },
   heroBody: { color: 'rgba(255,255,255,0.84)', fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17, maxWidth: 340 },
   formSection: { paddingHorizontal: 3, gap: 11 },
@@ -222,11 +231,11 @@ const styles = StyleSheet.create({
   formSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, marginTop: -7 },
   separator: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 1 },
   line: { height: 1, flex: 1, backgroundColor: COLORS.border },
-  separatorText: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1 },
-  label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.1 },
+  separatorText: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1 },
+  label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1 },
   inputWrap: { minHeight: 50, paddingHorizontal: 13, gap: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.inputBg, borderRadius: 13, borderWidth: 1, borderColor: COLORS.border },
   input: { flex: 1, minHeight: 49, color: COLORS.text, fontFamily: FONTS.regular, fontSize: 13, paddingVertical: 10 },
-  legalText: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 9, lineHeight: 14, marginTop: 0 },
+  legalText: { color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 10, lineHeight: 14, marginTop: 0 },
   footerRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 2 },
   footerText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11 },
   footerLink: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 11 },

@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
   accountHero: { minHeight: 90, borderRadius: 16, overflow: 'hidden', backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.borderLight, padding: 13, flexDirection: 'row', alignItems: 'center', gap: 11 },
   accountHeroAvatar: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(COLORS.actionGradientStart, 0.13), borderWidth: 1, borderColor: alpha(COLORS.actionGradientStart, 0.34) },
   accountHeroCopy: { flex: 1, minWidth: 0, gap: 3 },
-  accountHeroEyebrow: { color: COLORS.actionGradientStart, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.25 },
+  accountHeroEyebrow: { color: COLORS.actionGradientStart, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.25 },
   accountHeroName: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 20 },
   accountHeroEmail: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
   accountHeroAction: { width: 31, height: 31, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.actionGradientEnd },

@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   confidencePct: { fontSize: 22, fontWeight: '800' },
   confidenceLabel: { color: COLORS.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.8, marginTop: 1 },
   signalFitHint: { color: COLORS.textMuted, fontSize: 10, lineHeight: 14, marginTop: -8, marginBottom: 10 },
-  signalCoverageHint: { color: COLORS.textMuted, fontSize: 9, lineHeight: 13, marginTop: 4, marginBottom: 6 },
+  signalCoverageHint: { color: COLORS.textMuted, fontSize: 10, lineHeight: 13, marginTop: 4, marginBottom: 6 },
 
   signalsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
   signalPill: {

@@ -70,6 +70,7 @@ export default function ResetPasswordScreen() {
                 onChangeText={setEmail}
                 placeholder="you@example.com"
                 placeholderTextColor={COLORS.textDim}
+                accessibilityLabel="Email address"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -95,13 +96,13 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   content: { flexGrow: 1, paddingHorizontal: 24, justifyContent: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', marginBottom: 42 },
-  backText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1 },
+  backText: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 30 },
   wordmark: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 19, letterSpacing: 2.4 },
   iconBox: { width: 58, height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, marginBottom: 20 },
   title: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 34, marginBottom: 8 },
   subtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 13, lineHeight: 20, marginBottom: 27 },
-  label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1, marginBottom: 7 },
+  label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1, marginBottom: 7 },
   inputWrap: { minHeight: 52, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.inputBg, borderWidth: 1, borderColor: COLORS.border, borderRadius: 13 },
   input: { flex: 1, color: COLORS.text, fontFamily: FONTS.regular, fontSize: 13, minHeight: 50 },
 });

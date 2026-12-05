@@ -40,4 +40,3 @@ apscheduler==3.11.3
 # Testing
 pytest==9.2.0
 pytest-asyncio==1.5.0
-httpx[testing]==0.28.1

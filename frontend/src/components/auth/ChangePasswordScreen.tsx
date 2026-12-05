@@ -65,9 +65,16 @@ export default function ChangePasswordScreen() {
             secureTextEntry={!showPassword}
             placeholder="At least 8 characters"
             placeholderTextColor={COLORS.textDim}
+            accessibilityLabel="New password, at least 8 characters"
             textContentType="newPassword"
           />
-          <PressableScale onPress={() => setShowPassword((value) => !value)} hitSlop={8}>
+          <PressableScale
+            onPress={() => setShowPassword((value) => !value)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? 'Hide passwords' : 'Show passwords'}
+            accessibilityState={{ selected: showPassword }}
+          >
             <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={COLORS.textMuted} />
           </PressableScale>
         </View>
@@ -82,6 +89,7 @@ export default function ChangePasswordScreen() {
             secureTextEntry={!showPassword}
             placeholder="Repeat new password"
             placeholderTextColor={COLORS.textDim}
+            accessibilityLabel="Confirm new password"
             textContentType="newPassword"
           />
         </View>
@@ -107,7 +115,7 @@ const styles = StyleSheet.create({
   iconBox: { width: 58, height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, marginBottom: 20 },
   title: { color: COLORS.text, fontFamily: FONTS.numericBold, fontSize: 27, lineHeight: 34, marginBottom: 8 },
   subtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 13, lineHeight: 20, marginBottom: 25 },
-  label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1, marginBottom: 7 },
+  label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1, marginBottom: 7 },
   inputWrap: { minHeight: 52, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.inputBg, borderWidth: 1, borderColor: COLORS.border, borderRadius: 13 },
   input: { flex: 1, color: COLORS.text, fontFamily: FONTS.regular, fontSize: 13, minHeight: 50 },
 });

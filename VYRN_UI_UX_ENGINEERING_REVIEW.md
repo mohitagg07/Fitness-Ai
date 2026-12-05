@@ -1,5 +1,7 @@
 # VYRN UI/UX and Front-End Engineering Review
 
+> **Historical review:** source-only review of the 30 November feature branch. Current main includes subsequent Sprint 2–5 changes; see the [5 December engineering audit](docs/ENGINEERING_AUDIT_2026-12-05.md) for the latest inspection and visual-validation limits.
+
 **Branch:** `feature/vyrn-live-analysis-community-offline`  
 **Scope:** visual hierarchy, typography, navigation, shared component sizing and high-traffic mobile surfaces  
 **Review basis:** source-level inspection of the Expo React Native implementation; not a simulator screenshot review

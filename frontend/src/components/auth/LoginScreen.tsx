@@ -125,6 +125,7 @@ export default function LoginScreen() {
               onChangeText={setEmail}
               placeholder="you@example.com"
               placeholderTextColor={COLORS.textDim}
+              accessibilityLabel="Email address"
               style={styles.input}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -147,13 +148,20 @@ export default function LoginScreen() {
               onChangeText={setPassword}
               placeholder="Your password"
               placeholderTextColor={COLORS.textDim}
+              accessibilityLabel="Password"
               style={styles.input}
               secureTextEntry={!showPassword}
               textContentType="password"
               returnKeyType="go"
               onSubmitEditing={() => void handleLogin()}
             />
-            <PressableScale onPress={() => setShowPassword((value) => !value)} hitSlop={8}>
+            <PressableScale
+              onPress={() => setShowPassword((value) => !value)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              accessibilityState={{ selected: showPassword }}
+            >
               <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={COLORS.textMuted} />
             </PressableScale>
           </View>
@@ -189,7 +197,7 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wordmark: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 17, letterSpacing: 2.2 },
   heroCopy: { gap: 6, paddingBottom: 2 },
-  heroEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1.5 },
+  heroEyebrow: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.5 },
   heroTitle: { color: '#FFFFFF', fontFamily: FONTS.numericBold, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, maxWidth: 310 },
   heroBody: { color: 'rgba(255,255,255,0.82)', fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17, maxWidth: 310 },
   formSection: { paddingHorizontal: 3, gap: 11 },
@@ -197,8 +205,8 @@ const styles = StyleSheet.create({
   formSubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 17, marginTop: -7, marginBottom: 3 },
   separator: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 2 },
   separatorLine: { flex: 1, height: 1, backgroundColor: COLORS.border },
-  separatorText: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 8, letterSpacing: 1.1 },
-  label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 1.1 },
+  separatorText: { color: COLORS.textDim, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1 },
+  label: { color: COLORS.textSecondary, fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 1.1 },
   inputWrap: { minHeight: 51, paddingHorizontal: 13, gap: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.inputBg, borderRadius: 13, borderWidth: 1, borderColor: COLORS.border },
   input: { color: COLORS.text, flex: 1, minHeight: 50, fontFamily: FONTS.regular, fontSize: 13, paddingVertical: 10 },
   passwordLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -206,5 +214,5 @@ const styles = StyleSheet.create({
   signupRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 2 },
   signupText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11 },
   signupLink: { color: COLORS.primaryGreen, fontFamily: FONTS.bold, fontSize: 11 },
-  securityNote: { textAlign: 'center', color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 9, marginTop: 2 },
+  securityNote: { textAlign: 'center', color: COLORS.textDim, fontFamily: FONTS.regular, fontSize: 10, marginTop: 2 },
 });

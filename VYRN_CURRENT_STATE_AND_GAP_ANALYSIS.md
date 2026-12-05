@@ -1,5 +1,7 @@
 # VYRN — Current Product Snapshot & Gap Analysis
 
+> **Historical snapshot:** this report describes `main` at `44b0df3` on 30 November 2026 and a then-unmerged feature branch. `main` has since advanced through the Sprint 5 work. Use [README.md](README.md) and the [5 December engineering audit](docs/ENGINEERING_AUDIT_2026-12-05.md) for current implementation status.
+
 **Snapshot date:** 30 November 2026  
 **Repository:** `mohitagg07/Fitness-Ai`  
 **Baseline:** `main` at `44b0df3a9cd5d61804bc472a32aa5cd5e9883154`  
