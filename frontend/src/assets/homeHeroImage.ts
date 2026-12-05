@@ -1,2 +1,2 @@
-// Original VYRN Home hero portrait, bundled locally for offline-first rendering.
-export const HOME_HERO_IMAGE = require('./home-hero.jpg');
+// Crisp, locally bundled editorial image for fast and reliable first paint.
+export const HOME_HERO_IMAGE = require('./vyrn-welcome-hero.jpg');

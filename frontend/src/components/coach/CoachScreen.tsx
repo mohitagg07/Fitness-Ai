@@ -1018,6 +1018,70 @@ function weekdayKeyLocal(): string {
   return ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date().getDay()];
 }
 
+function buildOfflineCoachReply(message: string, mission: any, profile: any, activeSession: any): string {
+  const question = message.toLowerCase();
+  const prefix = 'Offline note · using information currently available on this device.\n\n';
+  const workout = String(mission?.workout_today?.type || '').replace(/[_-]+/g, ' ').trim();
+  const recoveryAction = String(mission?.recovery?.action || '').toLowerCase();
+  const recoveryMessage = typeof mission?.recovery?.message === 'string' ? mission.recovery.message.trim() : '';
+  const nutrition = mission?.nutrition_status;
+  const painQuestion = /\b(pain|hurt|injur|sharp|worsen|sore)\b/.test(question);
+
+  if (painQuestion) {
+    const savedSafety = recoveryAction === 'pain_review' && recoveryMessage
+      ? ` Your saved recovery plan also says: ${recoveryMessage}`
+      : '';
+    return prefix + 'I can’t assess symptoms or diagnose an injury offline. Stop the movement that causes sharp or worsening pain, and seek qualified medical guidance if symptoms are severe, persistent, or affect normal movement.' + savedSafety + '\n\nI haven’t changed your training plan.';
+  }
+
+  if (/\b(food|meal|nutrition|protein|calorie|calories|water|hydration|eat)\b/.test(question)) {
+    const facts: string[] = [];
+    if (typeof nutrition?.calories_remaining === 'number') facts.push(`${Math.max(0, Math.round(nutrition.calories_remaining)).toLocaleString()} kcal remaining`);
+    if (typeof nutrition?.protein_remaining_g === 'number') facts.push(`${Math.max(0, Math.round(nutrition.protein_remaining_g))} g protein remaining`);
+    if (typeof nutrition?.water_remaining_ml === 'number') facts.push(`${Math.max(0, Math.round(nutrition.water_remaining_ml)).toLocaleString()} ml water remaining`);
+    const estimateNote = mission?.nutrition_target_source === 'estimated_defaults'
+      ? ' These targets are estimates until your profile measurements are complete.'
+      : '';
+    if (facts.length) return prefix + `The last nutrition summary available here shows ${facts.join(', ')}.${estimateNote} Reopen Nutrition when you’re connected to refresh the log.`;
+    return prefix + 'I don’t have a saved nutrition summary on this device, so I can’t give you a reliable remaining target. Open Nutrition when connected to refresh your targets and food log.';
+  }
+
+  if (/\b(workout|train|session|exercise|plan|lift)\b/.test(question)) {
+    if (activeSession) {
+      const sessionName = String(activeSession.day_label || activeSession.workout_type || activeSession.name || '').replace(/[_-]+/g, ' ').trim();
+      const title = sessionName ? ` (${sessionName})` : '';
+      return prefix + `A workout is already in progress${title}. Continue only exercises in that approved session. Your set changes use the local workout queue while offline; check the SYNC status in Train when you reconnect.`;
+    }
+    if (recoveryAction === 'pain_review') {
+      return prefix + `Your saved plan is asking for a safety review before training${recoveryMessage ? `: ${recoveryMessage}` : '.'} Open Coach or Train when connected to review the current guidance. I haven’t altered the approved plan.`;
+    }
+    if (recoveryAction === 'rest' || workout.toLowerCase() === 'rest') {
+      return prefix + 'Your saved daily plan marks today for recovery. Keep the day easy and return to the approved schedule at its next planned session.';
+    }
+    if (workout) {
+      return prefix + `Your last available daily plan lists ${workout} today. Open Train to review the approved exercise list before starting; I can’t check for newer plan changes until you reconnect.`;
+    }
+    return prefix + 'I don’t have a saved daily workout on this device. Use Train to review an already approved plan; wait until you’re connected before creating or changing a plan.';
+  }
+
+  if (/\b(recover|recovery|ready|fatigue|sleep|rest)\b/.test(question)) {
+    const score = mission?.recovery?.score_pct ?? (typeof mission?.recovery?.score === 'number' ? mission.recovery.score * 10 : null);
+    if (typeof score === 'number' && Number.isFinite(score)) {
+      return prefix + `The last available recovery score is ${Math.round(Math.max(0, Math.min(100, score)))}/100.${recoveryMessage ? ` ${recoveryMessage}` : ''} This may be out of date, so refresh it when connected.`;
+    }
+    return prefix + 'There is no saved recovery check-in available here, so I can’t estimate readiness. Keep today conservative if you feel unwell, and log a check-in in Progress when available.';
+  }
+
+  const goal = String(profile?.goal || '').replace(/[_-]+/g, ' ').trim();
+  const context: string[] = [];
+  if (activeSession) context.push('an approved workout is in progress');
+  else if (workout) context.push(`the last daily plan lists ${workout}`);
+  if (goal) context.push(`your saved goal is ${goal}`);
+  return prefix + (context.length
+    ? `I can work from this saved context: ${context.join('; ')}. Ask me about today’s workout, recovery, or nutrition for a specific next step.`
+    : 'I don’t have enough saved context to personalize this yet. I can still offer general guidance, or you can reconnect to refresh your plan and logs.') + '\n\nI haven’t logged anything or changed your plan.';
+}
+
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function CoachScreen() {
   const responsive = useResponsiveLayout();
@@ -1225,9 +1289,10 @@ export default function CoachScreen() {
     onError: (message) => {
       const pendingMessage = pendingUserMessageRef.current;
       pendingUserMessageRef.current = null;
-      setServerStatus('offline');
+      const connectionUnavailable = /connection|network|timeout|failed to fetch/i.test(message);
+      setServerStatus(connectionUnavailable ? 'offline' : 'unknown');
       const detail = pendingMessage
-        ? 'I could not complete that coaching request. Your logged data has not been changed. Please try again when the connection is available.'
+        ? buildOfflineCoachReply(pendingMessage, missionSummary, profile, activeSession)
         : message;
       addChatMessage('assistant', detail);
     },
@@ -1643,7 +1708,7 @@ export default function CoachScreen() {
         <View style={S.offlineBanner}>
           <Ionicons name="cloud-offline-outline" size={13} color={COLORS.recoveryMed} />
           <Text style={S.offlineBannerText}>
-            Coach is offline. Your request could not be completed; reconnect to continue.
+            Local guidance uses information on this device. This reply stays in this session and is not sent to your account.
           </Text>
         </View>
       )}
@@ -1980,7 +2045,7 @@ const S = StyleSheet.create({
     backgroundColor: alpha(COLORS.recoveryMed, 0.10), paddingVertical: 9, paddingHorizontal: 16,
     borderBottomWidth: 1, borderBottomColor: alpha(COLORS.recoveryMed, 0.24),
   },
-  offlineBannerText: { fontFamily: FONTS.regular,  color: COLORS.recoveryMed, fontSize: 11, flex: 1, lineHeight: 16 },
+  offlineBannerText: { fontFamily: FONTS.regular, color: COLORS.recoveryMed, fontSize: 12, flex: 1, lineHeight: 18 },
 
   emptyScroll: { flex: 1 },
   emptyContent: { paddingHorizontal: 0, paddingTop: 15, paddingBottom: 16 },

@@ -190,7 +190,8 @@ async def onboard(
     """Full onboarding — upserts profile and marks onboarding_complete=True."""
     sb = get_supabase()
     user_id = current_user["user_id"]
-    data = payload.model_dump()
+    # Preserve omitted optional measurements on an existing profile row.
+    data = payload.model_dump(exclude_unset=True)
     # Same normalization as update_me() — without this, "Mohit" and "mohit"
     # would be treated as different usernames here but collide against the
     # profiles_username_unique_idx, and the raw Postgres unique-violation

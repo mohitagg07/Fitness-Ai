@@ -114,9 +114,9 @@ export default function RegisterScreen() {
               <Text style={styles.wordmark}>VYRN</Text>
             </View>
             <View style={styles.heroCopy}>
-              <Text style={styles.eyebrow}>YOUR PERSONAL AI FITNESS SYSTEM</Text>
-              <Text style={styles.heroTitle}>Start your personal AI fitness journey.</Text>
-              <Text style={styles.heroBody}>Build your athlete profile once. VYRN connects your training, food and recovery from day one.</Text>
+              <Text style={styles.eyebrow}>TRAINING THAT FITS YOUR WEEK</Text>
+              <Text style={styles.heroTitle}>Start with a plan that fits.</Text>
+              <Text style={styles.heroBody}>Choose a goal, training days and setup. Add the rest when it is useful.</Text>
             </View>
           </View>
         </Reveal>

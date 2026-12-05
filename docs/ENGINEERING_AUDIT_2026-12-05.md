@@ -35,6 +35,24 @@ This report records a source and local validation audit of `main` for the 5 Dece
 
 No real API failure was hidden with a mock in the UI review. Automated tests use isolated test doubles by design; they do not establish that configured third-party services are reachable.
 
+## Product experience follow-up — 5 December 2026
+
+### Findings and changes
+
+- The welcome page was a three-panel neon carousel, while its fallback photograph was a small remote image. Replaced it with one VYRN-led welcome composition and a locally bundled, optimized editorial image (170 KB). The primary action now starts the shorter plan setup.
+- Registration repeated generic “personal AI fitness” language. Updated welcome, registration and sign-in copy to describe the actual product: a plan around the athlete's week, with the coach already using available context.
+- Onboarding had four slides and asked for a username, birth date, body measurements and preferences before a first plan. It now uses two steps: goal/experience and training schedule. Age remains a safety input; equipment is optional; measurements, diet preferences and coach style can be completed later. Legacy draft restoration converts birth date to age and writes back only the current fields, removing obsolete personal fields from the draft. The profile API omits unprovided measurements so an existing athlete's measurements are preserved.
+- Home repeated recovery, streak and progress information across several cards and loaded unrelated challenges/reward summaries at the same time. It now prioritizes the daily recommendation and its single next action, a compact factual snapshot, three direct actions, a small set of secondary tool links, and collapsible adaptive-plan history. Existing progress, reward, challenge and plan features remain reachable through their respective destinations.
+- Coach previously returned a generic failure when its server could not reply. It now gives a clearly labeled, deterministic local note from information already available in the current app session (saved plan, profile, active workout or latest loaded nutrition/recovery summary). Pain questions receive cautious safety guidance. It never claims a live model response, edits an approved plan, logs data, or sends the local note to the account. Local replies are session-only and are not persisted or synchronized.
+- The repository already uses open-source LangGraph for agent orchestration. This pass did not add CrewAI or another hosted model dependency. VYRN's current 3D anatomy view remains an instructional visualization, not a body scan; recorded-set form analysis retains its existing limited scope.
+
+### Follow-up validation
+
+- `npm ci` installed the committed frontend lockfile. TypeScript, UI typography guard, Expo package compatibility, Expo Doctor and Android, iOS and web exports passed. Expo Doctor reported 18/18 checks.
+- The configured backend requirements were already satisfied in the project environment. `python -m compileall -q .` passed and `pytest -q tests` passed **342 tests**, including the new minimal-onboarding preservation regression.
+- `npm audit --omit=dev --audit-level=critical` exited successfully. npm still reports 26 advisories (20 moderate, 6 high, no critical); automatic remediation would require a breaking Expo / React Native upgrade, so no forced dependency changes were made.
+- The exported web app was visually reviewed at 320×800 and 390×844 phone viewports for welcome and authentication. The primary actions and registration fields fit without horizontal overflow. No authenticated session or backend credentials were available, so signed-in Home and Coach screens could not be visually exercised. No simulator or physical device was available; native exports verify bundling only.
+
 ## Visual review and limits
 
 The Expo web preview rendered the welcome, login and registration screens at a narrow 320 px viewport. Registration scrolling kept its submit action and account footer reachable. The initial development preview displayed the navigation resolver error recorded above; the production web export and Android/iOS exports built. The minimum-size correction was applied across the component source tree and is guarded in CI. A signed-in review was not possible because this workspace had no configured backend credentials or user session. No native simulator or physical-device session was available, so the exports establish bundle compatibility rather than device-level visual or interaction validation.

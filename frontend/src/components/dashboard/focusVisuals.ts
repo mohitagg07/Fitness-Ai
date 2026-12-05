@@ -1,4 +1,5 @@
 import { COLORS } from '../../theme/colors';
+import type { ImageSourcePropType } from 'react-native';
 
 export type FocusIcon =
   | 'barbell-outline'
@@ -10,7 +11,7 @@ export type FocusIcon =
   | 'fitness-outline';
 
 export interface FocusVisual {
-  imageUri: string | null;
+  imageSource: ImageSourcePropType | null;
   imageAlt: string;
   icon: FocusIcon;
   label: string;
@@ -19,22 +20,22 @@ export interface FocusVisual {
 
 const PHOTOGRAPHY = {
   strength: {
-    imageUri: 'https://images.unsplash.com/photo-1744551472900-d23f4997e1cd?auto=format&fit=crop&w=900&q=80',
+    imageSource: require('../../assets/vyrn-welcome-hero.jpg'),
     imageAlt: 'Athlete performing a deadlift in a strength training gym',
     icon: 'barbell-outline',
     label: 'STRENGTH',
     accent: COLORS.primaryGreen,
   },
   cardio: {
-    imageUri: 'https://images.unsplash.com/photo-1726195221456-7e104a23bbff?auto=format&fit=crop&w=900&q=80',
-    imageAlt: 'Athlete sprinting on a running track at night',
+    imageSource: null,
+    imageAlt: '',
     icon: 'walk-outline',
     label: 'CONDITIONING',
     accent: COLORS.strain,
   },
   mobility: {
-    imageUri: 'https://images.unsplash.com/photo-1770026136858-6f12670dd131?auto=format&fit=crop&w=900&q=80',
-    imageAlt: 'Athlete stretching with arms extended in a gym',
+    imageSource: null,
+    imageAlt: '',
     icon: 'body-outline',
     label: 'MOBILITY',
     accent: COLORS.water,
@@ -43,7 +44,7 @@ const PHOTOGRAPHY = {
 
 function fallback(label: string, icon: FocusIcon, accent: string): FocusVisual {
   return {
-    imageUri: null,
+    imageSource: null,
     imageAlt: '',
     icon,
     label,

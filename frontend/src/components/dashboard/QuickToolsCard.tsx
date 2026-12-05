@@ -1,11 +1,7 @@
 // VYRN — Quick Tools
 //
-// Secondary navigation grid for Decision History, What If? simulation,
-// Vision Coach, and Athlete Community. The primary tab bar stays focused
-// on Home, Train, Coach, Nutrition and Progress. Purely navigational — no data
-// fetching of its own — built on GlassCard so it reads as a lighter,
-// floating row rather than another full opaque card competing with the
-// content sections above it.
+// Secondary navigation for tools that do not have a primary tab. Kept as
+// simple rows inside one surface so it does not read like four more dashboard cards.
 
 import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
@@ -16,7 +12,6 @@ import { COLORS, alpha } from '../../theme/colors';
 import { SPACING } from '../../theme/spacing';
 import Text from '../ui/Text';
 import SectionLabel from '../ui/SectionLabel';
-import GlassCard from '../ui/GlassCard';
 
 const TOOLS: Array<{
   icon: keyof typeof Ionicons.glyphMap;
@@ -34,16 +29,26 @@ const TOOLS: Array<{
 function QuickToolsCard() {
   return (
     <View style={styles.wrap}>
-      <SectionLabel label="MORE TOOLS" />
-      <View style={styles.row}>
-        {TOOLS.map((tool) => (
-          <GlassCard key={tool.route} onPress={() => { blurWebFocus(); router.push(tool.route as any); }} style={styles.tile}>
+      <SectionLabel label="MORE IN VYRN" />
+      <View style={styles.panel}>
+        {TOOLS.map((tool, index) => (
+          <TouchableOpacity
+            key={tool.route}
+            onPress={() => { blurWebFocus(); router.push(tool.route as any); }}
+            style={[styles.row, index < TOOLS.length - 1 && styles.rowDivider]}
+            accessibilityRole="button"
+            accessibilityLabel={`${tool.label}. ${tool.sub}`}
+            activeOpacity={0.75}
+          >
             <View style={[styles.iconWrap, { backgroundColor: alpha(tool.color, 0.14) }]}>
-              <Ionicons name={tool.icon} size={20} color={tool.color} />
+              <Ionicons name={tool.icon} size={18} color={tool.color} />
             </View>
-            <Text variant="caption" weight="bold" color={COLORS.text} style={{ marginTop: SPACING.sm }}>{tool.label}</Text>
-            <Text variant="caption" color={COLORS.textMuted} style={styles.sub} numberOfLines={2}>{tool.sub}</Text>
-          </GlassCard>
+            <View style={styles.copy}>
+              <Text variant="caption" weight="bold" color={COLORS.text}>{tool.label}</Text>
+              <Text variant="caption" color={COLORS.textMuted} style={styles.sub} numberOfLines={1}>{tool.sub}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          </TouchableOpacity>
         ))}
       </View>
     </View>
@@ -52,13 +57,15 @@ function QuickToolsCard() {
 
 const styles = StyleSheet.create({
   wrap: { marginBottom: SPACING.md },
-  row: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: 0, gap: SPACING.sm },
-  tile: { flexGrow: 1, flexBasis: '46%', maxWidth: '49%', alignItems: 'center', padding: SPACING.md },
+  panel: { borderRadius: 16, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.card, overflow: 'hidden' },
+  row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, paddingVertical: 8 },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  copy: { flex: 1, gap: 2 },
   iconWrap: {
-    width: 40, height: 40, borderRadius: 20,
+    width: 34, height: 34, borderRadius: 11,
     alignItems: 'center', justifyContent: 'center',
   },
-  sub: { textAlign: 'center', marginTop: 2, fontSize: 10, lineHeight: 13 },
+  sub: { fontSize: 12, lineHeight: 16 },
 });
 
 export default React.memo(QuickToolsCard);

@@ -32,16 +32,16 @@ export const COLORS = {
 
   // Performance and recovery data families.
   strain:         '#00CDEB',
-  strainGlow:     '#A8FF00',
+  strainGlow:     '#B6D36A',
   sleep:          '#B5A2FF',
   recoveryBlue:   '#70BFFF',
 
   // VYRN action accent.
-  primaryGreen:   '#A8FF00',
+  primaryGreen:   '#B6D36A',
   primaryBlue:    '#00CFF0',
   // Primary action gradient sampled from the original emblem palette.
-  actionGradientStart: '#00CFF0',
-  actionGradientEnd:   '#A8FF00',
+  actionGradientStart: '#B6D36A',
+  actionGradientEnd:   '#B6D36A',
 
   // Coach intelligence.
   // Coach UI uses the same lime-to-cyan identity as the VYRN emblem.
@@ -59,7 +59,7 @@ export const COLORS = {
   info:    '#69D5F5',
 
   // Persistent bottom navigation.
-  tabActive:   '#A8FF00',
+  tabActive:   '#B6D36A',
   tabInactive: '#8795A3',
   tabBg:       '#0B171B',
   tabBorder:   '#254145',

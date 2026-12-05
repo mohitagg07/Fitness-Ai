@@ -98,9 +98,9 @@ export default function LoginScreen() {
               <Text style={styles.wordmark}>VYRN</Text>
             </View>
             <View style={styles.heroCopy}>
-              <Text style={styles.heroEyebrow}>YOUR PERFORMANCE, CONNECTED</Text>
-              <Text style={styles.heroTitle}>A coach that gets to know you.</Text>
-              <Text style={styles.heroBody}>Training, nutrition and recovery — built around your real history.</Text>
+              <Text style={styles.heroEyebrow}>YOUR WEEK, IN CONTEXT</Text>
+              <Text style={styles.heroTitle}>Your coach, already caught up.</Text>
+              <Text style={styles.heroBody}>Training, recovery and food stay together in one plan.</Text>
             </View>
           </View>
         </Reveal>

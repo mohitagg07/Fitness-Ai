@@ -4,7 +4,7 @@ from pydantic import ValidationError
 from types import SimpleNamespace
 
 from api.routes import profile
-from schemas.models import ProfileUpdate
+from schemas.models import ProfileCreate, ProfileUpdate
 
 
 class ProfileQuery:
@@ -47,6 +47,22 @@ class ProfileSupabase:
 
     def table(self, _name):
         return self.query
+
+
+class ExistingProfileSupabase:
+    def __init__(self, profile_row):
+        self.profile_row = profile_row
+        self.payload = None
+
+    def table(self, _name):
+        return self
+
+    def upsert(self, payload, **_kwargs):
+        self.payload = payload
+        return self
+
+    def execute(self):
+        return SimpleNamespace(data=[{**self.profile_row, **self.payload}])
 
 
 @pytest.mark.asyncio
@@ -97,3 +113,34 @@ def test_profile_update_treats_blank_optional_clock_as_unset():
     profile_update = ProfileUpdate(wake_time="", sleep_time=" ")
     assert profile_update.wake_time is None
     assert profile_update.sleep_time is None
+
+
+@pytest.mark.asyncio
+async def test_minimal_onboarding_preserves_existing_optional_measurements(monkeypatch):
+    fake = ExistingProfileSupabase({
+        "id": "athlete-1",
+        "height_cm": 181,
+        "weight_kg": 79.5,
+        "gender": "male",
+    })
+    monkeypatch.setattr(profile, "get_supabase", lambda: fake)
+
+    response = await profile.onboard(
+        payload=ProfileCreate(
+            full_name="Athlete",
+            age=24,
+            goal="bulk",
+            experience_level="beginner",
+            gym_or_home="home",
+            workout_days_per_week=3,
+        ),
+        current_user={"user_id": "athlete-1"},
+    )
+
+    assert "height_cm" not in fake.payload
+    assert "weight_kg" not in fake.payload
+    assert "gender" not in fake.payload
+    assert response["height_cm"] == 181
+    assert response["weight_kg"] == 79.5
+    assert response["gender"] == "male"
+    assert response["onboarding_complete"] is True

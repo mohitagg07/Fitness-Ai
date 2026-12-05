@@ -167,9 +167,9 @@ def _validate_profile_clock_time(value: Optional[str]) -> Optional[str]:
 class OnboardingCreate(BaseModel):
     full_name: str = Field(min_length=1, max_length=100)
     age: int = Field(ge=13, le=80)
-    gender: Gender
-    height_cm: float = Field(gt=100, lt=250)
-    weight_kg: float = Field(gt=30, lt=300)
+    gender: Optional[Gender] = None
+    height_cm: Optional[float] = Field(None, gt=100, lt=250)
+    weight_kg: Optional[float] = Field(None, gt=30, lt=300)
     target_weight_kg: Optional[float] = Field(None, gt=30, lt=300)
     body_fat_pct: Optional[float] = Field(None, ge=0, le=60)
     goal: Goal
@@ -236,9 +236,12 @@ class ProfileCreate(BaseModel):
     full_name: str = Field(min_length=1, max_length=100)
     username: Optional[str] = Field(None, min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_.]+$")
     age: int = Field(ge=13, le=80)
-    gender: Gender
-    height_cm: float = Field(gt=100, lt=250)
-    weight_kg: float = Field(gt=30, lt=300)
+    # Measurements are useful for nutrition targets, but they are not needed
+    # to build an initial training plan. Keep them optional and label derived
+    # nutrition estimates as estimates until the athlete adds them.
+    gender: Optional[Gender] = None
+    height_cm: Optional[float] = Field(None, gt=100, lt=250)
+    weight_kg: Optional[float] = Field(None, gt=30, lt=300)
     target_weight_kg: Optional[float] = Field(None, gt=30, lt=300)
     body_fat_pct: Optional[float] = Field(None, ge=0, le=60)
     goal: Goal

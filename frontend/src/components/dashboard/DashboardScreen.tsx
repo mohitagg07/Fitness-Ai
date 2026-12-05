@@ -18,10 +18,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '../../store';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
-import { HOME_HERO_IMAGE } from '../../assets/homeHeroImage';
-import { useMissionSummary, useRefreshDashboard, useWeeklyStats } from '../../hooks/useDashboardQueries';
+import { useMissionSummary, useRefreshDashboard } from '../../hooks/useDashboardQueries';
 import { describeApiError, notificationsApi, progressApi, recoveryApi } from '../../utils/api';
-import { useCommunityFeed } from '../../hooks/useCommunityQueries';
 import { COLORS, alpha, recoveryColor } from '../../theme/colors';
 import { FONTS } from '../../theme/typography';
 import ProfileAvatar from '../shared/ProfileAvatar';
@@ -30,15 +28,9 @@ import PressableScale from '../ui/PressableScale';
 import Button from '../ui/Button';
 import RecoveryCheckInModal, { RecoveryCheckInValues } from './RecoveryCheckInModal';
 import ProgramEvolutionCard from './ProgramEvolutionCard';
-import RewardsSummaryCard from '../rewards/RewardsSummaryCard';
-import ConsistencyScoreCard from './ConsistencyScoreCard';
-import MomentumCard from './MomentumCard';
 import Reveal from '../shared/Reveal';
 import { resolveFocusVisual } from './focusVisuals';
-import SinceYesterdayCard from './SinceYesterdayCard';
-import HabitRhythmCard from './HabitRhythmCard';
 import QuickToolsCard from './QuickToolsCard';
-import DailyMissionEvidenceCard from './DailyMissionEvidenceCard';
 import { blurWebFocus } from '../../utils/blurWebFocus';
 
 interface DashboardSummary {
@@ -174,10 +166,6 @@ export default function DashboardScreen() {
     isRefetching: boolean;
   };
   const refreshDashboard = useRefreshDashboard();
-  const { data: weeklyStats } = useWeeklyStats() as {
-    data?: { sessions_completed?: number };
-  };
-  const { data: communityFeed } = useCommunityFeed();
   const [loggingWater, setLoggingWater] = useState(false);
   const [recoveryCheckInVisible, setRecoveryCheckInVisible] = useState(false);
   const [savingRecoveryCheckIn, setSavingRecoveryCheckIn] = useState(false);
@@ -189,6 +177,7 @@ export default function DashboardScreen() {
   const [notificationsError, setNotificationsError] = useState<string | null>(null);
   const [coachReasonVisible, setCoachReasonVisible] = useState(false);
   const [focusImageFailed, setFocusImageFailed] = useState(false);
+  const [programEvolutionVisible, setProgramEvolutionVisible] = useState(false);
 
   const loadNotifications = useCallback(async () => {
     setNotificationsLoading(true);
@@ -376,7 +365,7 @@ export default function DashboardScreen() {
 
   useEffect(() => {
     setFocusImageFailed(false);
-  }, [focusVisual.imageUri]);
+  }, [focusVisual.imageSource]);
 
   const onRefresh = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
@@ -480,10 +469,9 @@ export default function DashboardScreen() {
             ) : (
               <>
             <View style={styles.todayPlanHero}>
-              {focusVisual.imageUri && !focusImageFailed ? (
+              {focusVisual.imageSource && !focusImageFailed ? (
                 <Image
-                  key={focusVisual.imageUri}
-                  source={{ uri: focusVisual.imageUri }}
+                  source={focusVisual.imageSource}
                   style={styles.todayPlanHeroImage}
                   contentFit="cover"
                   transition={220}
@@ -499,26 +487,8 @@ export default function DashboardScreen() {
                     backgroundColor: alpha(focusVisual.accent, 0.075),
                   },
                 ]}>
-                  <Image
-                    source={HOME_HERO_IMAGE}
-                    style={StyleSheet.absoluteFillObject}
-                    contentFit="cover"
-                    transition={320}
-                    cachePolicy="memory-disk"
-                    accessibilityLabel="VYRN training and recovery background"
-                  />
-                  <LinearGradient
-                    colors={['rgba(4,11,13,0.12)', 'rgba(4,11,13,0.68)']}
-                    style={[StyleSheet.absoluteFillObject, { pointerEvents: 'none' }]}
-                  />
-                  <View style={[styles.signalOrbit, { borderColor: alpha(focusVisual.accent, 0.25) }]}>
-                    <View style={[styles.signalOrbitInner, { borderColor: alpha(focusVisual.accent, 0.34) }]} />
-                    <View style={[styles.signalOrbitCore, { backgroundColor: alpha(focusVisual.accent, 0.13), borderColor: alpha(focusVisual.accent, 0.45) }]}>
-                      <Ionicons name={focusVisual.icon} size={22} color={focusVisual.accent} />
-                    </View>
-                    <View style={[styles.signalNode, styles.signalNodeTop, { backgroundColor: focusVisual.accent }]} />
-                    <View style={[styles.signalNode, styles.signalNodeRight, { backgroundColor: COLORS.actionGradientStart }]} />
-                    <View style={[styles.signalNode, styles.signalNodeBottom, { backgroundColor: COLORS.actionGradientEnd }]} />
+                  <View style={[styles.focusIconTile, { borderColor: alpha(focusVisual.accent, 0.28), backgroundColor: alpha(focusVisual.accent, 0.1) }]}>
+                    <Ionicons name={focusVisual.icon} size={26} color={focusVisual.accent} />
                   </View>
                 </View>
               )}
@@ -566,13 +536,6 @@ export default function DashboardScreen() {
                 <Text style={styles.todayPlanMetaLabel}>TRAINING WINDOW</Text>
                 <Text style={styles.todayPlanMetaValue} numberOfLines={1}>
                   {summary?.training_time?.display_label || 'Not set'}
-                </Text>
-              </View>
-              <View style={styles.todayPlanMetaDivider} />
-              <View style={styles.todayPlanMeta}>
-                <Text style={styles.todayPlanMetaLabel}>READINESS</Text>
-                <Text style={[styles.todayPlanMetaValue, { color: scoreColor }]} numberOfLines={1}>
-                  {score === null ? 'Not enough data' : `${Math.round(score)} / 100`}
                 </Text>
               </View>
             </View>
@@ -623,12 +586,10 @@ export default function DashboardScreen() {
           </View>
         </Reveal>
 
-        <DailyMissionEvidenceCard context={summary?.decision_context} />
-
         <View style={styles.sectionHeading}>
           <View style={styles.sectionHeadingCopy}>
-            <Text style={styles.sectionEyebrow}>LIVE SNAPSHOT</Text>
-            <Text style={styles.sectionTitle} numberOfLines={2}>Your day at a glance</Text>
+            <Text style={styles.sectionEyebrow}>AT A GLANCE</Text>
+            <Text style={styles.sectionTitle} numberOfLines={2}>Your day</Text>
           </View>
           <View style={styles.snapshotCaption}>
             <View style={styles.snapshotLiveDot} />
@@ -692,11 +653,6 @@ export default function DashboardScreen() {
             </PressableScale>
           </View>
         </Reveal>
-
-        <SinceYesterdayCard
-          workoutStreak={Number(summary?.workout_streak) || 0}
-          proteinStreak={Number(summary?.protein_streak) || 0}
-        />
 
         {summary?.nutrition_target_source === 'estimated_defaults' ? (
           <PressableScale
@@ -806,99 +762,36 @@ export default function DashboardScreen() {
           </>
         ) : null}
 
-        <View style={styles.sectionHeading}>
-          <View style={styles.sectionHeadingCopy}>
-            <Text style={styles.sectionEyebrow}>QUICK ACTIONS</Text>
-            <Text style={styles.sectionTitle} numberOfLines={2}>The essentials, one tap away</Text>
-          </View>
-        </View>
         <View style={[styles.quickActions, responsive.width < 520 && styles.quickActionsCompact]}>
           <QuickAction
-            compact={responsive.isCompact}
+            compact={responsive.width < 520}
             icon="barbell-outline"
             title={activeSession ? 'Continue' : 'Train'}
-            subtitle={activeSession ? 'Resume session' : 'Today’s plan'}
+            subtitle={activeSession ? 'Resume' : 'Today’s plan'}
             accent={COLORS.primaryGreen}
-            divider
             onPress={() => navigateTo('/(tabs)/workout')}
           />
           <QuickAction
-            compact={responsive.isCompact}
+            compact={responsive.width < 520}
             icon="nutrition-outline"
             title="Log food"
-            subtitle="Add a meal"
+            subtitle="Nutrition"
             accent={COLORS.carbs}
-            divider
             onPress={() => navigateTo({ pathname: '/(tabs)/nutrition', params: { openLog: '1' } } as any)}
           />
           <QuickAction
-            compact={responsive.isCompact}
+            compact={responsive.width < 520}
             icon="heart-outline"
             title="Check-in"
             subtitle="Recovery"
             accent={COLORS.recoveryHigh}
-            divider
             onPress={openRecoveryCheckIn}
-          />
-          <QuickAction
-            compact={responsive.isCompact}
-            icon="moon-outline"
-            title="Recovery"
-            subtitle="Readiness & trends"
-            accent={COLORS.sleep}
-            onPress={() => navigateTo({ pathname: '/(tabs)/progress', params: { tab: 'recovery' } } as any)}
           />
         </View>
 
-        <RewardsSummaryCard />
-        <PressableScale
-          style={styles.challengePreview}
-          onPress={() => navigateTo('/(tabs)/challenges' as any)}
-          accessibilityRole="button"
-          accessibilityLabel="Open challenges and events"
-        >
-          <View style={styles.challengePreviewIcon}>
-            <Ionicons name="flag-outline" size={17} color={COLORS.primaryGreen} />
-          </View>
-          <View style={styles.challengePreviewCopy}>
-            <Text style={styles.challengePreviewEyebrow}>CHALLENGES & EVENTS</Text>
-            <Text style={styles.challengePreviewTitle}>
-              {communityFeed?.challenges.find((item) => item.status === 'active')?.title
-                || communityFeed?.events?.[0]?.title
-                || 'Find your next challenge.'}
-            </Text>
-            <Text style={styles.challengePreviewMeta}>
-              {(() => {
-                const active = communityFeed?.challenges.find((item) => item.status === 'active');
-                const nextEvent = communityFeed?.events?.[0];
-                if (active) {
-                  return String(active.completed_workouts) + ' / ' + String(active.target_workouts) + ' verified workouts · ' + String(active.progress_pct) + '% complete';
-                }
-                if (nextEvent) {
-                  return String(nextEvent.format) + ' · ' + String(nextEvent.duration_minutes) + ' min · ' + String(nextEvent.time_label);
-                }
-                return 'Explore guided challenges and self-paced events';
-              })()}
-            </Text>
-          </View>
-          <Ionicons name="arrow-forward" size={16} color={COLORS.primaryGreen} />
-        </PressableScale>
-        <ConsistencyScoreCard />
-        {summary ? (
-          <MomentumCard
-            workoutStreak={Number(summary.workout_streak) || 0}
-            proteinStreak={Number(summary.protein_streak) || 0}
-            weeklySessions={typeof weeklyStats?.sessions_completed === 'number'
-              ? weeklyStats.sessions_completed
-              : null}
-          />
-        ) : null}
-
-        <HabitRhythmCard />
-
         <QuickToolsCard />
 
-        <View style={styles.coachNote}>
+        {(coachMessage || summary?.proactive_brief?.why_summary) ? <View style={styles.coachNote}>
           <View style={styles.coachNoteHeader}>
             <View style={styles.coachNoteHeading}>
               <Text style={styles.coachNoteEyebrow}>COACH NOTE</Text>
@@ -915,10 +808,7 @@ export default function DashboardScreen() {
             </PressableScale>
           </View>
 
-          <Text style={styles.coachNoteMessage}>
-            {coachMessage
-              || 'After your next logged session or recovery check-in, VYRN can give you a more specific recommendation.'}
-          </Text>
+          {coachMessage ? <Text style={styles.coachNoteMessage}>{coachMessage}</Text> : null}
 
           {summary?.proactive_brief?.why_summary ? (
             <>
@@ -947,9 +837,21 @@ export default function DashboardScreen() {
               ) : null}
             </>
           ) : null}
-        </View>
+        </View> : null}
 
-        <ProgramEvolutionCard />
+        <PressableScale
+          style={styles.planHistoryToggle}
+          onPress={() => setProgramEvolutionVisible((current) => !current)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: programEvolutionVisible }}
+        >
+          <View style={styles.planHistoryCopy}>
+            <Text style={styles.planHistoryTitle}>Adaptive plan history</Text>
+            <Text style={styles.planHistorySubtitle}>Review evidence before approving changes</Text>
+          </View>
+          <Ionicons name={programEvolutionVisible ? 'chevron-up' : 'chevron-down'} size={18} color={COLORS.textSecondary} />
+        </PressableScale>
+        {programEvolutionVisible ? <ProgramEvolutionCard /> : null}
       </ScrollView>
       <RecoveryCheckInModal
         visible={recoveryCheckInVisible}
@@ -1125,7 +1027,7 @@ const styles = StyleSheet.create({
   },
   todayPlanHero: {
     position: 'relative',
-    height: 180,
+    height: 164,
     borderRadius: 15,
     overflow: 'hidden',
     backgroundColor: COLORS.backgroundTop,
@@ -1140,38 +1042,10 @@ const styles = StyleSheet.create({
   todayPlanHeroFallback: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingTop: 5,
-    borderWidth: 1,
-  },
-  signalOrbit: {
-    width: 102,
-    height: 102,
-    borderRadius: 51,
-    borderWidth: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(5,14,17,0.16)',
-  },
-  signalOrbitInner: {
-    position: 'absolute',
-    width: 72,
-    height: 72,
-    borderRadius: 36,
     borderWidth: 1,
   },
-  signalOrbitCore: {
-    width: 42,
-    height: 42,
-    borderRadius: 15,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  signalNode: { position: 'absolute', width: 6, height: 6, borderRadius: 3 },
-  signalNodeTop: { top: 8, left: 48 },
-  signalNodeRight: { right: 7, top: 49 },
-  signalNodeBottom: { bottom: 8, left: 48 },
+  focusIconTile: { width: 58, height: 58, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   todayPlanHeroContent: {
     flex: 1,
     minWidth: 0,
@@ -1244,7 +1118,7 @@ const styles = StyleSheet.create({
   snapshotCaptionText: { color: COLORS.textSecondary, fontFamily: FONTS.semibold, fontSize: 10.5, letterSpacing: 0.45, includeFontPadding: false },
   snapshotPanel: { flexDirection: 'row', alignItems: 'stretch', minHeight: 0, backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, marginBottom: 22, gap: 8 },
   snapshotPanelCompact: { flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
-  snapshotCellCompact: { flexBasis: '48%', minHeight: 98, paddingHorizontal: 7 },
+  snapshotCellCompact: { flexBasis: '48%', minHeight: 82, paddingHorizontal: 7 },
   estimatedTargetsNotice: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: -7, marginBottom: 20, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, backgroundColor: alpha(COLORS.recoveryMed, 0.07), borderWidth: 1, borderColor: alpha(COLORS.recoveryMed, 0.18) },
   estimatedTargetsText: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 15 },
   estimatedTargetsAction: { color: COLORS.recoveryMed, fontFamily: FONTS.semibold, fontSize: 11, marginTop: 4 },
@@ -1297,12 +1171,16 @@ const styles = StyleSheet.create({
   coachReasonText: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 17 },
   quickActions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 22, paddingVertical: 0, gap: 8 },
   quickActionsCompact: { flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
-  quickAction: { flex: 1, minWidth: 0, minHeight: 102, paddingHorizontal: 7, paddingVertical: 11, gap: 6, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 15 },
-  quickActionCompact: { flexBasis: '48%', minHeight: 88 },
+  quickAction: { flex: 1, minWidth: 0, minHeight: 88, paddingHorizontal: 7, paddingVertical: 9, gap: 5, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 14 },
+  quickActionCompact: { flexBasis: '31%', minHeight: 76, paddingHorizontal: 4 },
   quickActionDivider: { borderRightWidth: 0 },
   quickIcon: { width: 29, height: 28, borderRadius: 9, backgroundColor: COLORS.backgroundTop, alignItems: 'center', justifyContent: 'center' },
   quickTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 15, flexShrink: 1, textAlign: 'center', includeFontPadding: false },
   quickSubtitle: { color: COLORS.textSecondary, fontFamily: FONTS.regular, fontSize: 11, lineHeight: 14, flexShrink: 1, textAlign: 'center', includeFontPadding: false },
+  planHistoryToggle: { minHeight: 60, marginBottom: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border },
+  planHistoryCopy: { flex: 1, gap: 3 },
+  planHistoryTitle: { color: COLORS.text, fontFamily: FONTS.semibold, fontSize: 14 },
+  planHistorySubtitle: { color: COLORS.textMuted, fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16 },
   errorScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background, paddingHorizontal: 28 },
   errorIcon: { width: 58, height: 58, borderRadius: 19, backgroundColor: COLORS.cardElevated, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
   errorTitle: { color: COLORS.text, fontFamily: FONTS.numericSemibold, fontSize: 22, textAlign: 'center', marginBottom: 8 },
